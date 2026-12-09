@@ -3,22 +3,27 @@
 Kotlin + Jetpack Compose (Material 3) ilovasi. Asosiy g'oya: **internet bo'lmasa ham ishlaydi** (telefon ichidagi LLM),
 internet bo'lsa — ixtiyoriy onlayn provayder bilan kuchaytiriladi.
 
-## Hozirgi holat (v0.1.0 — MVP)
+## Hozirgi holat (v0.2.0)
 
-| Qism | Holat |
+| Bo'lim | Imkoniyatlar |
 |---|---|
-| Chat UI (streaming, to'xtatish, tarix saqlash) | ✅ yozilgan |
-| Umumiy `LlmRuntime` API | ✅ |
-| LiteRT-LM lokal runtime (`.litertlm`, CPU/GPU, GPU→CPU fallback) | ✅ yozilgan, qurilmada sinalishi kerak |
-| llama.cpp (GGUF) runtime | ⏳ 2-bosqich (NDK/JNI) |
-| Model menejeri (import, SHA-256, atomik o'rnatish, joy tekshiruvi, o'chirish) | ✅ |
-| Onlayn provayder (OpenAI-mos API, streaming SSE) | ✅ |
-| Orkestrator (intent → marshrut: lokal/onlayn, resurs bosimi) | ✅ + unit-testlar |
-| API kalitni Android Keystore bilan shifrlash | ✅ |
-| Tizim monitori (RAM, batareya, harorat, internet, SoC) | ✅ |
-| Ovoz, OCR, kamera tarjimon, xotira grafi, Code Studio | ⏳ keyingi bosqichlar (`docs/ROADMAP.md`) |
+| **Chat** | Bir nechta suhbat (yon menyu), streaming, to'xtatish, kod bloklari + nusxalash, javobni ovoz chiqarib o'qish |
+| **Xotira** | "eslab qol: ...", "mening ismim ...", "men ... ishlayman" kabi faktlarni avtomatik o'rganadi; mosini har savolga qo'shadi; ko'rish/tahrirlash/o'chirish/eksport |
+| **Ovoz** | Qo'lsiz ovozli suhbat (STT → AI → TTS → yana tinglash), kamera rasmini kontekst sifatida qo'shish |
+| **Tarjimon** | Matn va ovoz, 9 til, ikki tomonlama suhbat rejimi, tarjimani o'qib berish |
+| **Studiya · Ko'rish/OCR** | Kamera yoki galereyadan: matnni o'qish (ML Kit, offlayn), obyektlarni aniqlash, AI tasvirlashi, tarjima, xulosa |
+| **Studiya · Foto** | 7 filtr, yorqinlik/kontrast/to'yinganlik, aylantirish, ko'zgu, rasmga yozuv, galereyaga saqlash |
+| **Studiya · GIF/Video** | Rasmlardan animatsion GIF (o'z kodlovchimiz) va MP4 video (MediaCodec H.264) |
+| **Lab** | HTML/CSS/JS muharriri (qator raqamlari), xavfsiz WebView sandbox'da ishga tushirish, konsol, JS REPL, shablonlar (Ilon o'yini, vazifalar, kalkulyator), AI bilan ilova/o'yin yaratish va xatolarni tuzatish, saqlash, ZIP eksport |
+| **Modellar** | LiteRT-LM (.litertlm) import, SHA-256, GPU→CPU fallback; onlayn OpenAI-mos provayder (ixtiyoriy) |
+| **Tizim** | RAM, batareya, harorat, internet, protsessor monitoringi; resurs bosimida onlaynga o'tish |
 
-> NPU (Hexagon) tezlatish **e'lon qilinmaydi**: u qurilmada sinovdan o'tmaguncha.
+**Hozircha yo'q (halol):** noldan rasm/video yaratuvchi diffuziya AI, AI bilan jonli video konferensiya
+(o'rniga ovozli suhbat + kamera rasmi), GGUF/llama.cpp, Python bajarish, kirill OCR.
+
+**Tekshiruv:** 35 ta unit-test (marshrutlash, intent, SSE, prompt, xotira, Lab, GIF kodlovchi — GIF fayl qayta o'qib
+tekshiriladi). UI va Android kodi Compose 1.8 + Android 16 API'lariga qarshi kompilyatsiya qilib tekshirilgan.
+To'liq APK build Codemagic'da.
 
 ## Model haqida muhim
 

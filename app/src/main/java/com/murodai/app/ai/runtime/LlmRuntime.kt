@@ -20,7 +20,8 @@ data class GenerationStats(val chunks: Int, val millis: Long) {
 
 /**
  * Barcha lokal AI dvigatellari uchun umumiy shartnoma (LiteRT-LM, kelajakda llama.cpp, ONNX...).
- * UI va Orchestrator faqat shu interfeysni biladi.
+ * Runtime "holatsiz": har chaqiriqda to'liq prompt (tizim ko'rsatmasi + suhbat tarixi) beriladi.
+ * Shu sababli bir nechta suhbat va bir martalik vazifalar (tarjima, OCR tushuntirish) bir-biriga aralashmaydi.
  */
 interface LlmRuntime {
     val id: String
@@ -29,18 +30,11 @@ interface LlmRuntime {
     val state: StateFlow<RuntimeState>
     val lastStats: StateFlow<GenerationStats?>
 
-    /** Modelni yuklaydi. Asosiy oqimda chaqirmang (uzoq davom etadi). */
+    /** Modelni yuklaydi. Asosiy oqimda chaqirmang. */
     suspend fun load(modelPath: String, backend: BackendPreference)
 
-    /**
-     * Javobni bo'laklab (stream) qaytaradi. Flow'ni bekor qilish = generatsiyani to'xtatish.
-     * Lokal runtime suhbat kontekstini o'zi saqlaydi, shuning uchun faqat yangi xabar yuboriladi.
-     */
-    fun generate(userMessage: String, systemPrompt: String): Flow<String>
+    /** Javobni bo'laklab qaytaradi. Flow'ni bekor qilish = generatsiyani to'xtatish. */
+    fun generate(prompt: String): Flow<String>
 
-    /** Suhbat kontekstini tozalaydi (yangi suhbat). */
-    suspend fun resetContext()
-
-    /** Xotirani bo'shatadi. */
     suspend fun unload()
 }

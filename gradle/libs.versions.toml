@@ -10,6 +10,8 @@ coroutines = "1.10.2"
 okhttp = "4.12.0"
 junit = "4.13.2"
 orgJson = "20240303"
+mlkitText = "16.0.1"
+mlkitLabeling = "17.0.9"
 # LiteRT-LM rasmiy hujjatda faqat "latest.release" berilgan (versiya pin qilinmagan).
 # Birinchi muvaffaqiyatli build'dan keyin Gradle log'idagi aniq versiyani shu yerga yozing.
 litertlm = "latest.release"
@@ -29,6 +31,8 @@ androidx-datastore-preferences = { group = "androidx.datastore", name = "datasto
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
+mlkit-text-recognition = { group = "com.google.mlkit", name = "text-recognition", version.ref = "mlkitText" }
+mlkit-image-labeling = { group = "com.google.mlkit", name = "image-labeling", version.ref = "mlkitLabeling" }
 org-json = { group = "org.json", name = "json", version.ref = "orgJson" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 litertlm-android = { group = "com.google.ai.edge.litertlm", name = "litertlm-android", version.ref = "litertlm" }

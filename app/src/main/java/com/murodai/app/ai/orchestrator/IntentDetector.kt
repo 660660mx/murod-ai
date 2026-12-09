@@ -1,6 +1,6 @@
 package com.murodai.app.ai.orchestrator
 
-enum class Intent { CHAT, CODE, TRANSLATE, SUMMARIZE }
+enum class Intent { CHAT, CODE, TRANSLATE, SUMMARIZE, DESCRIBE }
 
 /**
  * Yengil, qoidaga asoslangan intent aniqlovchi (LLM chaqirmaydi).
@@ -35,5 +35,7 @@ object IntentDetector {
         Intent.CODE -> "Sen tajribali dasturchisan. To'liq, ishlaydigan kod ber, kod bloklaridan foydalan, qisqa izohla."
         Intent.TRANSLATE -> "Sen professional tarjimonsan. Faqat tarjimani ber, ma'noni saqla."
         Intent.SUMMARIZE -> "Matnni asosiy fikrlarini saqlab, punktlar bilan qisqa xulosa qil."
+        Intent.DESCRIBE -> "Senga rasm haqida avtomatik aniqlangan belgilar va rasmdagi matn beriladi. " +
+            "Faqat shu ma'lumotlarga tayanib rasmni tasvirla va tushuntir; taxmin qilsang, buni ochiq ayt."
     }
 }

@@ -14,8 +14,8 @@ android {
         applicationId = "com.murodai.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         ndk { abiFilters += listOf("arm64-v8a") }
         buildConfigField("boolean", "LITERT_ENABLED", liteRtEnabled.toString())
     }
@@ -61,6 +61,9 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.okhttp)
+    // Offlayn OCR va rasm belgilari (modellar APK ichida)
+    implementation(libs.mlkit.text.recognition)
+    implementation(libs.mlkit.image.labeling)
     if (liteRtEnabled) implementation(libs.litertlm.android)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
