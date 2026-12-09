@@ -1,86 +1,59 @@
-# Murod AI — Offline-first gibrid AI (Android)
+# Murod AI 1.0 — offlayn + onlayn super agent (Android)
 
-Kotlin + Jetpack Compose (Material 3) ilovasi. Asosiy g'oya: **internet bo'lmasa ham ishlaydi** (telefon ichidagi LLM),
-internet bo'lsa — ixtiyoriy onlayn provayder bilan kuchaytiriladi.
+Kotlin + Jetpack Compose (Material 3). v1.0 noldan yangi arxitekturada qayta yozilgan.
 
-## Hozirgi holat (v0.2.0)
+## Imkoniyatlar
 
-| Bo'lim | Imkoniyatlar |
+| Bo'lim | Nima qiladi |
 |---|---|
-| **Chat** | Bir nechta suhbat (yon menyu), streaming, to'xtatish, kod bloklari + nusxalash, javobni ovoz chiqarib o'qish |
-| **Xotira** | "eslab qol: ...", "mening ismim ...", "men ... ishlayman" kabi faktlarni avtomatik o'rganadi; mosini har savolga qo'shadi; ko'rish/tahrirlash/o'chirish/eksport |
-| **Ovoz** | Qo'lsiz ovozli suhbat (STT → AI → TTS → yana tinglash), kamera rasmini kontekst sifatida qo'shish |
-| **Tarjimon** | Matn va ovoz, 9 til, ikki tomonlama suhbat rejimi, tarjimani o'qib berish |
-| **Studiya · Ko'rish/OCR** | Kamera yoki galereyadan: matnni o'qish (ML Kit, offlayn), obyektlarni aniqlash, AI tasvirlashi, tarjima, xulosa |
-| **Studiya · Foto** | 7 filtr, yorqinlik/kontrast/to'yinganlik, aylantirish, ko'zgu, rasmga yozuv, galereyaga saqlash |
-| **Studiya · GIF/Video** | Rasmlardan animatsion GIF (o'z kodlovchimiz) va MP4 video (MediaCodec H.264) |
-| **Lab** | HTML/CSS/JS muharriri (qator raqamlari), xavfsiz WebView sandbox'da ishga tushirish, konsol, JS REPL, shablonlar (Ilon o'yini, vazifalar, kalkulyator), AI bilan ilova/o'yin yaratish va xatolarni tuzatish, saqlash, ZIP eksport |
-| **Modellar** | LiteRT-LM (.litertlm) import, SHA-256, GPU→CPU fallback; onlayn OpenAI-mos provayder (ixtiyoriy) |
-| **Tizim** | RAM, batareya, harorat, internet, protsessor monitoringi; resurs bosimida onlaynga o'tish |
+| **🧠 Super agent** | Asboblar bilan ishlovchi agent: internetdan qidiradi, sahifa o'qiydi, bilim bazasidan foydalanadi, boshqa AI'lardan so'raydi, hisoblaydi, ekranda chizadi, yangi agent yaratadi. Bir nechta suhbat, ovozli kiritish |
+| **📚 Avto-o'rganish** | Har 6 soatda (internet bo'lsa) RSS yangiliklar va kuzatilayotgan mavzularni o'qib, ichki bazaga (SQLite FTS) saqlaydi; agent o'qigan foydali sahifalar ham saqlanadi. Offlaynda ham shu bilimdan foydalanadi |
+| **⚡ AI'lar** | Offlayn: **GGUF (llama.cpp)** va **LiteRT-LM** modellari — fayldan, URL'dan yoki katalogdan o'rnatish, SHA-256. Onlayn: OpenAI, Gemini, Claude, OpenRouter, Groq, DeepSeek, Mistral, Together yoki istalgan OpenAI-mos API. Har biriga **bir nechta kalit** (limit tugasa avtomatik keyingisi) |
+| **🤖 Agentlar** | O'z mutaxassis agentlaringiz: xarakter, asboblar, qaysi AI ishlatishi. Agent o'zi ham chat orqali yangi agent yarata oladi |
+| **🌐 Brauzer** | Ichki brauzer: sahifani AI'ga tushuntirtirish, faktlarni ajratish, bilim bazasiga "o'rgatish". Agent ham sizga sahifa ochib beradi |
+| **🖥 AI ekrani** | AI fikrini so'zsiz — rang, harakat, SVG, animatsiya, mini-o'yin bilan ko'rsatadi. Siz kayfiyat tanlaysiz — AI so'zsiz javob beradi |
+| **🇬🇧 English ustoz** | Daraja testi (A1–C2), darajaga moslashgan ovozli suhbat, xatolarni tuzatish, shaxsiy darslar, so'z kartochkalari (SM-2 takrorlash), XP/streak, AI baholash va darajani yangilash |
+| **🎲 O'yinlar** | X-O (3 daraja, yengilmas minimax), AI o'yin ustasi: yangi o'yin ixtiro qilish, 20 savol, topishmoq, so'z zanjiri, viktorina, interaktiv hikoya, inglizcha so'z o'yini, AI yasagan HTML o'yinlar |
+| **🎙 Ovoz va tarjimon** | Qo'lsiz ovozli suhbat (STT → agent → TTS), kamera rasmi kontekst sifatida, 9 tilli tarjimon |
+| **🎨 Studiya** | OCR va obyekt aniqlash (ML Kit, offlayn), foto muharrir, GIF va MP4 yaratish |
+| **🧪 Laboratoriya** | HTML/CSS/JS muharrir, sandbox'da ishga tushirish, konsol, JS REPL, AI bilan ilova/o'yin yaratish va tuzatish, ZIP eksport |
 
-**Hozircha yo'q (halol):** noldan rasm/video yaratuvchi diffuziya AI, AI bilan jonli video konferensiya
-(o'rniga ovozli suhbat + kamera rasmi), GGUF/llama.cpp, Python bajarish, kirill OCR.
-
-**Tekshiruv:** 35 ta unit-test (marshrutlash, intent, SSE, prompt, xotira, Lab, GIF kodlovchi — GIF fayl qayta o'qib
-tekshiriladi). UI va Android kodi Compose 1.8 + Android 16 API'lariga qarshi kompilyatsiya qilib tekshirilgan.
-To'liq APK build Codemagic'da.
-
-## Model haqida muhim
-
-Model fayllari (1–5 GB) **APK ichiga joylanmaydi** va GitHub'ga yuklanmaydi (`.gitignore`).
-Ilovani o'rnatgach: Hugging Face'dagi `litert-community` sahifasidan `.litertlm` model yuklab oling
-(masalan Gemma 3n E2B/E4B yoki yangiroq Gemma `.litertlm` varianti; ba'zilari litsenziyani qabul qilishni talab qiladi),
-so'ng ilovada **Modellar → Model import qilish** tugmasini bosing.
-
----
-
-## 1-qadam: GitHub'ga yuklash
-
-1. https://github.com/new — yangi repo yarating, nomi masalan `murod-ai` (Private bo'lishi mumkin). README qo'shmang.
-2. Kompyuterda (Git o'rnatilgan bo'lsa) zip'ni oching va papka ichida:
-   ```bash
-   git init
-   git add .
-   git commit -m "Murod AI v0.1.0"
-   git branch -M main
-   git remote add origin https://github.com/<LOGIN>/murod-ai.git
-   git push -u origin main
-   ```
-   **Faqat telefon bo'lsa:** GitHub sahifasida *Add file → Upload files* orqali barcha fayl va papkalarni yuklang
-   (`gradle/wrapper/gradle-wrapper.jar` fayli ham albatta yuklanishi kerak).
-
-## 2-qadam: Codemagic'da APK olish
-
-1. https://codemagic.io ga kiring → **Sign up with GitHub**.
-2. **Add application** → GitHub → `murod-ai` repo'ni tanlang → loyiha turi: **Android** (yoki "Other").
-3. Codemagic `codemagic.yaml` faylini o'zi topadi. **Start new build** → workflow: **Murod AI - Debug APK (LiteRT-LM bilan)**.
-4. Build tugagach (≈5–10 daqiqa) **Artifacts** bo'limidan `app-debug.apk` ni yuklab oling.
-5. Telefonda APK'ni oching → "Noma'lum manbalardan o'rnatish"ga ruxsat bering → o'rnating.
-
-Har safar `main` branch'ga push qilsangiz, Codemagic avtomatik yangi APK yasaydi.
-
-### Agar build xato bersa
-- **LiteRT-LM bilan bog'liq xato** (masalan `com.google.ai.edge.litertlm` topilmadi yoki Kotlin versiya xatosi):
-  **Murod AI - Debug APK (faqat onlayn, zaxira)** workflow'ini ishga tushiring — ilova lokal runtime'siz yig'iladi.
-  Yoki `gradle.properties` da `murod.litert=false` qiling. Xato log'ini menga yuboring — tuzataman.
-- Muvaffaqiyatli build log'ida "LiteRT-LM aniq versiyasi" qadamidagi versiyani `gradle/libs.versions.toml` dagi
-  `litertlm = "latest.release"` o'rniga yozib qo'ying (takrorlanadigan build uchun).
-
-## Loyiha tuzilishi
+## Arxitektura
 
 ```
-app/src/main/java/com/murodai/app/
-├── ai/runtime/        LlmRuntime API (umumiy shartnoma)
-├── ai/provider/       Onlayn OpenAI-mos provayder + SSE parser
-├── ai/orchestrator/   IntentDetector, RoutingPolicy, AiOrchestrator
-├── ai/model/          ModelManager (import, SHA-256, atomik o'rnatish)
-├── core/security/     SecretStore (Android Keystore AES-GCM)
-├── core/settings/     DataStore sozlamalari
-├── core/system/       DeviceMonitor (RAM, batareya, harorat, tarmoq)
-├── data/              Chat tarixi (lokal JSON)
-└── ui/                Compose ekranlar: Chat, Modellar, Holat, Sozlamalar
-app/src/litert/        LiteRT-LM adapteri (murod.litert=true)
-app/src/nolitert/      Lokal runtime'siz variant (murod.litert=false)
+ui/ (Compose)  ──  ChatController / TutorController
+      │
+agent/  AgentRunner ── ToolProtocol ── BuiltinTools (13 asbob) ── AgentProfiles
+      │
+engine/ EngineHub ── LlamaEngine (GGUF, :llama NDK modul) · LiteRtEngine · RemoteEngine (kalitlar puli)
+      │
+knowledge/ KnowledgeDb (SQLite FTS4) · WebAccess (qidiruv, o'qish, RSS) · Learner (WorkManager)
+tutor/ · games/ · voice/ · vision/ · media/ · lab/
 ```
 
-Lokal tekshirish (Android Studio yoki SDK bor kompyuterda): `./gradlew testDebugUnitTest assembleDebug`
+Yangi model formati = `LocalEngine` adapteri. Yangi imkoniyat = `Tool`. Yangi provayder = sozlamada URL + kalit.
+
+## APK olish (Codemagic)
+
+1. Kodni GitHub'ga yuklang (main).
+2. Codemagic → murod-ai → **Start new build** → workflow tanlang:
+   - `murod-ai-full` — to'liq (birinchi build llama.cpp tufayli 15–30 daqiqa).
+   - `murod-ai-gguf` — LiteRT muammo bersa.
+   - `murod-ai-lite` — native kod muammo bersa (faqat onlayn AI).
+3. Artifacts'dan `app-debug.apk` ni yuklab o'rnating.
+
+Build bayroqlari: `-Pmurod.llama=false`, `-Pmurod.litert=false`.
+
+## Halol cheklovlar
+
+- Model fayllari (1–5 GB) APK ichida emas — ilova ichidan yuklab olinadi yoki fayldan o'rnatiladi.
+- API kalitlarni foydalanuvchi o'zi kiritadi; ilova kalitlarni hech qayerdan "olmaydi".
+- Noldan rasm/video yaratuvchi diffuziya modeli va jonli AI video-qo'ng'iroq yo'q.
+- Kichik lokal modellar asboblarni katta onlayn modellarchalik aniq ishlatmaydi; agent shunga mos qilib qurilgan.
+
+## Tekshiruv
+
+58 ta unit-test (marshrutlash, asbob protokoli, kalkulyator, matn/xotira, veb-parserlar, SSE, transkript,
+agent prompti, so'zsiz ifoda xavfsizligi, URL, daraja testi, SM-2, ustoz teglari, X-O minimax).
+Butun Kotlin kodi Android 16 API + Compose'ga qarshi kompilyatsiya qilib tekshirilgan. llama.cpp C++ qismi va to'liq APK
+faqat Codemagic'da build qilinadi.

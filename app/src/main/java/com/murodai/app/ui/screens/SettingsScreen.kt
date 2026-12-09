@@ -9,90 +9,93 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.murodai.app.ui.MainViewModel
+import com.murodai.app.AppGraph
+import com.murodai.app.BuildConfig
+import com.murodai.app.core.AppSettings
+import com.murodai.app.core.DeviceMonitor
+import com.murodai.app.core.DeviceSnapshot
+import com.murodai.app.ui.Routes
+import kotlinx.coroutines.delay
 
 @Composable
-fun SettingsScreen(vm: MainViewModel) {
-    val s by vm.settings.collectAsStateWithLifecycle()
-    val apiKeySet by vm.apiKeySet.collectAsStateWithLifecycle()
-    var baseUrl by remember(s.providerBaseUrl) { mutableStateOf(s.providerBaseUrl) }
-    var model by remember(s.providerModel) { mutableStateOf(s.providerModel) }
-    var apiKey by remember { mutableStateOf("") }
-    var prompt by remember(s.systemPrompt) { mutableStateOf(s.systemPrompt) }
-    var saved by remember { mutableStateOf<String?>(null) }
+fun SettingsScreen(g: AppGraph, onBack: (() -> Unit)?, go: (String) -> Unit) {
+    val ctx = LocalContext.current
+    val s by g.settings.collectAsStateWithLifecycle()
+    var name by rememberSaveable(s.userName) { mutableStateOf(s.userName) }
+    var persona by rememberSaveable(s.persona) { mutableStateOf(s.persona) }
+    var snap by remember { mutableStateOf<DeviceSnapshot?>(null) }
+    LaunchedEffect(Unit) { while (true) { snap = g.monitor.snapshot(); delay(3000) } }
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text("Sozlamalar", style = MaterialTheme.typography.titleLarge)
-
-        SwitchRow("Faqat offlayn (hech narsa internetga yuborilmaydi)", s.offlineOnly, vm::setOfflineOnly)
-        SwitchRow("Onlayn provayderni afzal ko'rish", s.preferOnline, vm::setPreferOnline)
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Mavzu: ")
-            FilterChip(selected = s.darkTheme == null, onClick = { vm.setTheme(null) }, label = { Text("Tizim") })
-            FilterChip(selected = s.darkTheme == false, onClick = { vm.setTheme(false) }, label = { Text("Yorug'") },
-                modifier = Modifier.padding(start = 4.dp))
-            FilterChip(selected = s.darkTheme == true, onClick = { vm.setTheme(true) }, label = { Text("Qorong'i") },
-                modifier = Modifier.padding(start = 4.dp))
-        }
-
-        HorizontalDivider()
-        Text("Onlayn provayder (OpenAI-mos API)", style = MaterialTheme.typography.titleMedium)
-        Text("Masalan: https://api.openai.com/v1, https://openrouter.ai/api/v1, https://api.groq.com/openai/v1",
-            style = MaterialTheme.typography.bodySmall)
-        OutlinedTextField(baseUrl, { baseUrl = it }, Modifier.fillMaxWidth(), label = { Text("Base URL (https://)") }, singleLine = true)
-        OutlinedTextField(model, { model = it }, Modifier.fillMaxWidth(), label = { Text("Model nomi") }, singleLine = true)
-        OutlinedTextField(
-            apiKey, { apiKey = it }, Modifier.fillMaxWidth(),
-            label = { Text(if (apiKeySet) "API kalit saqlangan (yangilash uchun kiriting)" else "API kalit") },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-        )
-        val urlOk = baseUrl.trim().startsWith("https://")
-        if (!urlOk) Text("Faqat https:// manzillar qabul qilinadi", color = MaterialTheme.colorScheme.error)
-        Row {
-            Button(onClick = {
-                vm.saveProvider(baseUrl, model, apiKey); apiKey = ""; saved = "Saqlandi (kalit Android Keystore bilan shifrlangan)"
-            }, enabled = urlOk) { Text("Saqlash") }
-            if (apiKeySet) {
-                OutlinedButton(onClick = { vm.removeApiKey(); saved = "API kalit o'chirildi" }, modifier = Modifier.padding(start = 8.dp)) {
-                    Text("Kalitni o'chirish")
+    Column(Modifier.fillMaxSize()) {
+        ScreenBar("⚙ Sozlamalar", onBack)
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            SectionTitle("Siz haqingizda")
+            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Ismingiz") }, singleLine = true)
+            SectionTitle("AI xarakteri")
+            OutlinedTextField(persona, { persona = it }, Modifier.fillMaxWidth(), minLines = 3)
+            Row {
+                Button(onClick = { g.updateSettings { it.copy(userName = name.trim(), persona = persona.trim().ifBlank { AppSettings.DEFAULT_PERSONA }) }; toast(ctx, "Saqlandi") }) { Text("Saqlash") }
+                TextButton(onClick = { persona = AppSettings.DEFAULT_PERSONA }) { Text("Standart") }
+            }
+            SectionTitle("Ishlash rejimi")
+            Toggle("Faqat offlayn (internetga hech narsa yuborilmaydi)", s.offlineOnly) { v -> g.updateSettings { it.copy(offlineOnly = v) } }
+            Toggle("Lokal modelni birinchi ishlatish", s.preferLocal) { v -> g.updateSettings { it.copy(preferLocal = v) } }
+            Toggle("GPU tezlatish (mavjud bo'lsa)", s.preferGpu) { v -> g.updateSettings { it.copy(preferGpu = v) } }
+            Toggle("Avto-o'rganish: yangiliklar va mavzular (har 6 soat)", s.autoLearn) { v -> g.updateSettings { it.copy(autoLearn = v) } }
+            Toggle("Agent o'qigan sahifalarni bazaga saqlash", s.learnFromSearch) { v -> g.updateSettings { it.copy(learnFromSearch = v) } }
+            Text("Agent qadamlari (asbob chaqiruvlari): ${s.agentMaxSteps}")
+            Slider(s.agentMaxSteps.toFloat(), { v -> g.updateSettings { it.copy(agentMaxSteps = v.toInt()) } }, valueRange = 1f..12f, steps = 10)
+            SectionTitle("Mavzu")
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(s.darkTheme == null, { g.updateSettings { it.copy(darkTheme = null) } }, label = { Text("Tizim") })
+                FilterChip(s.darkTheme == false, { g.updateSettings { it.copy(darkTheme = false) } }, label = { Text("Yorug'") })
+                FilterChip(s.darkTheme == true, { g.updateSettings { it.copy(darkTheme = true) } }, label = { Text("Qorong'i") })
+            }
+            SectionTitle("Boshqaruv")
+            Row {
+                TextButton(onClick = { go(Routes.AIHUB) }) { Text("⚡ AI'lar") }
+                TextButton(onClick = { go(Routes.KNOWLEDGE) }) { Text("📚 Bilim bazasi") }
+                TextButton(onClick = { go(Routes.AGENTS) }) { Text("🤖 Agentlar") }
+            }
+            SectionTitle("Qurilma holati")
+            snap?.let { d ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text("Murod AI ${BuildConfig.VERSION_NAME} · GGUF: ${if (BuildConfig.LLAMA_ENABLED) "bor" else "yo'q"} · LiteRT: ${if (BuildConfig.LITERT_ENABLED) "bor" else "yo'q"}")
+                        Text("${d.socModel} · Android ${d.androidVersion} · ${d.abis.joinToString()}")
+                        Text("RAM: ${d.availRamMb} / ${d.totalRamMb} MB bo'sh · Xotira: ${d.freeStorageMb} MB bo'sh")
+                        Text("Batareya: ${d.batteryPercent}%${if (d.charging) " ⚡" else ""} · Harorat: ${DeviceMonitor.thermalLabel(d.thermalStatus)}")
+                        Text("Internet: ${if (d.networkAvailable) "bor" else "yo'q"}")
+                    }
                 }
             }
         }
-        saved?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-
-        HorizontalDivider()
-        Text("Tizim ko'rsatmasi (system prompt)", style = MaterialTheme.typography.titleMedium)
-        OutlinedTextField(prompt, { prompt = it }, Modifier.fillMaxWidth(), minLines = 3)
-        Button(onClick = { vm.saveSystemPrompt(prompt) }) { Text("Ko'rsatmani saqlash") }
     }
 }
 
 @Composable
-private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+private fun Toggle(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(value, onChange)
     }
 }

@@ -51,12 +51,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import com.murodai.app.ai.orchestrator.Intent
-import com.murodai.app.ai.orchestrator.PromptBuilder
+import com.murodai.app.agent.AgentRunner
 import com.murodai.app.lab.LabFiles
 import com.murodai.app.lab.LabProject
 import com.murodai.app.lab.LabTemplates
-import com.murodai.app.ui.MainViewModel
+import com.murodai.app.AppGraph
 import kotlinx.coroutines.launch
 
 /**
@@ -64,8 +63,8 @@ import kotlinx.coroutines.launch
  * konsol, JavaScript REPL, AI bilan ilova/o'yin yaratish va xatolarni tuzatish, ZIP eksport.
  */
 @Composable
-fun LabScreen(vm: MainViewModel) {
-    val c = vm.container
+fun LabScreen(g: AppGraph, onBack: (() -> Unit)?) {
+    val c = g
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var projectName by remember { mutableStateOf("mening_loyiham") }
@@ -114,13 +113,13 @@ fun LabScreen(vm: MainViewModel) {
         }
         scope.launch {
             val text = try {
-                c.ai.taskText(instruction, Intent.CODE) { aiLog = it.takeLast(400) }
+                c.agent.task(instruction, c.settings.value) { aiLog = it.takeLast(400) }
             } catch (t: Throwable) {
                 if (t is kotlinx.coroutines.CancellationException) throw t
                 "Xato: ${t.message}"
             }
             aiBusy = false
-            val code = PromptBuilder.extractCodeBlock(text, "html")
+            val code = AgentRunner.extractCodeBlock(text, "html")
             if (code == null || !code.contains("<", ignoreCase = true)) {
                 aiLog = "AI kod bloki qaytarmadi:\n" + text.take(1500)
             } else {
@@ -132,6 +131,8 @@ fun LabScreen(vm: MainViewModel) {
         }
     }
 
+    Column(Modifier.fillMaxSize()) {
+    ScreenBar("🧪 Laboratoriya", onBack)
     Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(projectName, { projectName = it }, Modifier.weight(1f), label = { Text("Loyiha") }, singleLine = true)
@@ -209,6 +210,7 @@ fun LabScreen(vm: MainViewModel) {
                 }, enabled = replInput.isNotBlank(), modifier = Modifier.padding(start = 6.dp)) { Text("Bajar") }
             }
         }
+    }
     }
 
     confirmTemplate?.let { idx ->

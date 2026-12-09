@@ -45,14 +45,13 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.murodai.app.ai.orchestrator.Intent
 import com.murodai.app.media.EditParams
 import com.murodai.app.media.GifEncoder
 import com.murodai.app.media.ImageOps
 import com.murodai.app.media.MediaSaver
 import com.murodai.app.media.PhotoFilter
 import com.murodai.app.media.VideoEncoder
-import com.murodai.app.ui.MainViewModel
+import com.murodai.app.AppGraph
 import com.murodai.app.vision.VisionAnalyzer
 import com.murodai.app.vision.VisionResult
 import kotlinx.coroutines.Dispatchers
@@ -61,16 +60,17 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 @Composable
-fun StudioScreen(vm: MainViewModel, sendToChat: (String) -> Unit) {
+fun StudioScreen(g: AppGraph, onBack: (() -> Unit)?, sendToChat: (String?) -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize()) {
+        ScreenBar("🎨 Studiya", onBack)
         TabRow(selectedTabIndex = tab) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Ko'rish·OCR") })
             Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Foto") })
             Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("GIF·Video") })
         }
         when (tab) {
-            0 -> VisionLab(vm, sendToChat)
+            0 -> VisionLab(g, sendToChat)
             1 -> PhotoEditor()
             else -> AnimationMaker()
         }
@@ -78,8 +78,8 @@ fun StudioScreen(vm: MainViewModel, sendToChat: (String) -> Unit) {
 }
 
 @Composable
-private fun VisionLab(vm: MainViewModel, sendToChat: (String) -> Unit) {
-    val c = vm.container
+private fun VisionLab(g: AppGraph, sendToChat: (String?) -> Unit) {
+    val c = g
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -108,7 +108,7 @@ private fun VisionLab(vm: MainViewModel, sendToChat: (String) -> Unit) {
         busy = true; aiAnswer = ""
         scope.launch {
             aiAnswer = try {
-                c.ai.taskText(VisionAnalyzer.describePrompt(r, task), Intent.DESCRIBE) { aiAnswer = it }
+                c.agent.task(VisionAnalyzer.describePrompt(r, task), c.settings.value) { aiAnswer = it }
             } catch (t: Throwable) {
                 if (t is kotlinx.coroutines.CancellationException) throw t
                 "Xato: ${t.message}"

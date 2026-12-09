@@ -1,26 +1,30 @@
-# Arxitektura (v0.1.0)
+# Arxitektura (v1.0.0)
 
 ```
-UI (Compose) → MainViewModel → AiOrchestrator
-                                 ├─ IntentDetector (qoidaga asoslangan, LLM chaqirmaydi)
-                                 ├─ DeviceMonitor → isStressed (RAM / harorat / batareya)
-                                 ├─ RoutingPolicy (sof funksiya, unit-test)
-                                 ├─ LlmRuntime (lokal)  ← LiteRtLmRuntime | (kelajak: LlamaCppRuntime, OnnxRuntime)
-                                 └─ OpenAiCompatibleProvider (onlayn, SSE streaming)
+MainActivity → MurodRoot (navigatsiya, pastki panel) → ekranlar
+                  │
+AppGraph (qo'lda DI, Application darajasida)
+  ├─ ChatController / TutorController  — holat ekran almashganda ham saqlanadi
+  ├─ AgentRunner ── AgentPrompt (persona + xotira + bilim + asboblar)
+  │     └─ ToolProtocol (```tool {json}``` yoki <tool>…</tool>) → BuiltinTools (13 ta)
+  ├─ EngineHub ── RoutingRules (sof funksiya)
+  │     ├─ LlamaEngine (GGUF, :llama modul, llama.cpp JNI)   [src/llama | src/nollama]
+  │     ├─ LiteRtEngine (.litertlm, GPU→CPU)                   [src/litert | src/nolitert]
+  │     └─ RemoteEngine (OpenAI-mos SSE, kalitlar puli, 401/403/429/5xx da keyingi kalit)
+  ├─ KnowledgeDb (SQLite + FTS4: hujjatlar, xotira faktlari, RSS, mavzular)
+  ├─ WebAccess (DuckDuckGo HTML → Wikipedia zaxira, Jsoup o'qish, RSS/Atom) + Learner (WorkManager, 6 soat)
+  ├─ TutorStore (CEFR, XP, streak, xatolar, SM-2 kartochkalar)
+  └─ Speaker (TTS), SpeechInput (STT), VisionAnalyzer (ML Kit), Lab, Media
 ```
 
-## Marshrutlash qoidalari (RoutingPolicy)
-1. Lokal model tayyor va onlayn afzal ko'rilmagan → **Lokal** (qurilma "stress"da bo'lsa va onlayn mumkin bo'lsa → Onlayn).
-2. Onlayn mumkin (offline-only o'chiq + provayder sozlangan + internet bor) → **Onlayn**.
-3. Aks holda lokal tayyor bo'lsa → **Lokal**.
-4. Hech biri yo'q → foydalanuvchiga aniq sabab ko'rsatiladi.
+## Agent tsikli
+1. Tizim prompti: persona + agent roli + sana + foydalanuvchi faktlari + bilim bazasidagi mos parchalar + asboblar ro'yxati.
+2. Model javob beradi. Javobda asbob bloki bo'lsa — asbob bajariladi (90 s timeout), natija "ASBOB NATIJASI" bo'lib qaytadi.
+3. Bir xil chaqiriq takrorlanmaydi; `agentMaxSteps` dan keyin asboblarsiz yakuniy javob so'raladi.
 
 ## Qarorlar
-- **Bitta `app` moduli + paketlar bo'yicha qatlamlar** (MVP). Modullar soni funksionallik o'sgani sari ajratiladi
-  (`:ai:runtime-api`, `:ai:runtime-litert`, `:ai:runtime-llamacpp`...). Bo'sh modullar ataylab yaratilmagan.
-- **Qo'lda DI (AppContainer)**: KSP/Hilt versiya bog'liqliklarini MVP'da kamaytirish uchun. 2-bosqichda Hilt.
-- **LiteRT-LM alohida source set'da**: kutubxona muammo bersa, `-Pmurod.litert=false` bilan ilova baribir yig'iladi.
-- **Model APK'da emas**: katta APK o'rnatilmasligi, Codemagic/GitHub limitlari va yangilash qulayligi sababli.
-  Play'da tarqatish uchun keyin Play Asset Delivery (install-time asset pack) qo'shiladi.
-- **Xavfsizlik**: faqat HTTPS (network_security_config), API kalit Keystore AES-256-GCM bilan, `allowBackup=false`,
-  kalit hech qachon log'ga yozilmaydi.
+- **Holatsiz dvigatel shartnomasi** `generate(messages)`: lokal va onlayn AI bir xil interfeysda, agent ularni almashtirib ishlata oladi (`ask_ai`).
+- **Native kod alohida modulda** (`:llama`) va bayroq bilan o'chiriladi — C++ build muammo bersa ham ilova yig'iladi.
+- **AI yozgan HTML** faqat WebView sandbox'da: JS bor, lekin fayl/kontent ruxsati va JS-ko'prik yo'q; tashqi havolalar bloklanadi.
+- **So'zsiz ifoda** (`express`) — kichik model ham faqat {mood, colors, energy} berib animatsiya chiqaradi; ranglar va matn tozalanadi.
+- **Xavfsizlik**: faqat HTTPS, API kalitlar Keystore AES-256-GCM, `allowBackup=false`, kalitlar faqat o'z provayderiga yuboriladi.

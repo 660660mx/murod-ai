@@ -1,10 +1,37 @@
-# Codemagic CI: Murod AI APK build
+# Codemagic CI: Murod AI v1.0 APK build
 # Hujjat: https://docs.codemagic.io/yaml-quick-start/building-a-native-android-app/
+#
+# 3 ta workflow:
+#   murod-ai-full  — to'liq: GGUF (llama.cpp, NDK) + LiteRT-LM + onlayn API'lar   ← asosiy
+#   murod-ai-gguf  — zaxira: GGUF + onlayn (LiteRT o'chirilgan)
+#   murod-ai-lite  — eng tez zaxira: faqat onlayn API'lar (native kod yo'q)
+
+definitions:
+  scripts:
+    - &sdk
+      name: Android SDK, NDK va CMake
+      script: |
+        echo "sdk.dir=$ANDROID_SDK_ROOT" > "$CM_BUILD_DIR/local.properties"
+        SDKM=$(command -v sdkmanager || echo "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager")
+        yes | "$SDKM" --licenses > /dev/null || true
+        "$SDKM" "ndk;29.0.13113456" "cmake;3.31.6" > /dev/null || echo "NDK/CMake'ni Gradle o'zi yuklab oladi"
+        chmod +x ./gradlew
+    - &tests
+      name: Unit-testlar
+      script: ./gradlew :app:testDebugUnitTest --stacktrace
+  artifacts: &artifacts
+    - app/build/outputs/apk/**/*.apk
+    - app/build/reports/tests/**
+  cache: &cache
+    cache_paths:
+      - $HOME/.gradle/caches
+      - $HOME/.gradle/wrapper
+
 workflows:
-  murod-ai-debug:
-    name: Murod AI - Debug APK (LiteRT-LM bilan)
+  murod-ai-full:
+    name: Murod AI 1.0 - to'liq (GGUF + LiteRT + API)
     instance_type: mac_mini_m2
-    max_build_duration: 60
+    max_build_duration: 120
     environment:
       java: 17
     triggering:
@@ -13,39 +40,37 @@ workflows:
       branch_patterns:
         - pattern: main
           include: true
-    cache:
-      cache_paths:
-        - $HOME/.gradle/caches
-        - $HOME/.gradle/wrapper
+    cache: *cache
     scripts:
-      - name: Android SDK joylashuvi
-        script: |
-          echo "sdk.dir=$ANDROID_SDK_ROOT" > "$CM_BUILD_DIR/local.properties"
-      - name: gradlew'ga ruxsat
-        script: chmod +x ./gradlew
-      - name: Unit-testlar
-        script: ./gradlew testDebugUnitTest --stacktrace
-      - name: Debug APK build
-        script: ./gradlew assembleDebug --stacktrace
-      - name: LiteRT-LM aniq versiyasini log'ga chiqarish
-        script: |
-          ./gradlew :app:dependencies --configuration debugRuntimeClasspath | grep -i litertlm || true
-    artifacts:
-      - app/build/outputs/apk/**/*.apk
-      - app/build/reports/tests/**
-  # Zaxira variant: agar LiteRT-LM kutubxonasi build'ni buzsa, lokal runtime'siz (faqat onlayn) APK
-  murod-ai-debug-online-only:
-    name: Murod AI - Debug APK (faqat onlayn, zaxira)
+      - *sdk
+      - *tests
+      - name: Debug APK (llama.cpp birinchi marta ~15-30 daqiqa kompilyatsiya qilinadi)
+        script: ./gradlew :app:assembleDebug --stacktrace
+    artifacts: *artifacts
+
+  murod-ai-gguf:
+    name: Murod AI 1.0 - zaxira (GGUF + API, LiteRT'siz)
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+    environment:
+      java: 17
+    cache: *cache
+    scripts:
+      - *sdk
+      - name: Debug APK
+        script: ./gradlew :app:assembleDebug -Pmurod.litert=false --stacktrace
+    artifacts: *artifacts
+
+  murod-ai-lite:
+    name: Murod AI 1.0 - tezkor zaxira (faqat onlayn API)
     instance_type: mac_mini_m2
     max_build_duration: 45
     environment:
       java: 17
+    cache: *cache
     scripts:
-      - name: Android SDK joylashuvi
-        script: echo "sdk.dir=$ANDROID_SDK_ROOT" > "$CM_BUILD_DIR/local.properties"
-      - name: Debug APK build (LiteRT o'chirilgan)
-        script: |
-          chmod +x ./gradlew
-          ./gradlew assembleDebug -Pmurod.litert=false --stacktrace
-    artifacts:
-      - app/build/outputs/apk/**/*.apk
+      - *sdk
+      - *tests
+      - name: Debug APK (native kodsiz)
+        script: ./gradlew :app:assembleDebug -Pmurod.litert=false -Pmurod.llama=false --stacktrace
+    artifacts: *artifacts

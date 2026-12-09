@@ -46,10 +46,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.murodai.app.ai.orchestrator.Intent
-import com.murodai.app.ai.orchestrator.RouteDecision
-import com.murodai.app.ai.provider.ChatTurn
-import com.murodai.app.ui.MainViewModel
+import com.murodai.app.agent.AgentEvent
+import com.murodai.app.agent.BuiltinAgents
+import com.murodai.app.agent.ToolContext
+import com.murodai.app.engine.Msg
+import com.murodai.app.AppGraph
 import com.murodai.app.vision.VisionAnalyzer
 import com.murodai.app.voice.Lang
 import com.murodai.app.voice.ListenState
@@ -58,7 +59,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 @Composable
-fun VoiceScreen(vm: MainViewModel) {
+fun VoiceScreen(g: AppGraph, onBack: (() -> Unit)?) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val context = LocalContext.current
     var micGranted by remember {
@@ -66,9 +67,10 @@ fun VoiceScreen(vm: MainViewModel) {
     }
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { micGranted = it }
     DisposableEffect(Unit) {
-        onDispose { vm.container.speech.stop(); vm.container.speaker.stop() }
+        onDispose { g.speech.stop(); g.speaker.stop() }
     }
     Column(Modifier.fillMaxSize()) {
+        ScreenBar("🎙 Ovoz va tarjimon", onBack)
         TabRow(selectedTabIndex = tab) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Ovozli suhbat") })
             Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Tarjimon") })
@@ -78,7 +80,7 @@ fun VoiceScreen(vm: MainViewModel) {
                 Text("Ovoz bilan ishlash uchun mikrofon ruxsati kerak.")
                 Button(onClick = { permLauncher.launch(Manifest.permission.RECORD_AUDIO) }) { Text("Mikrofonga ruxsat berish") }
             }
-        } else if (tab == 0) VoiceConversation(vm) else Translator(vm)
+        } else if (tab == 0) VoiceConversation(g) else Translator(g)
     }
 }
 
@@ -98,8 +100,8 @@ private data class Turn(val user: Boolean, val text: String)
 
 /** Qo'lsiz ovozli suhbat: tinglash → AI → ovoz chiqarib o'qish → yana tinglash. Kamera rasmini ham kontekst sifatida qo'shish mumkin. */
 @Composable
-private fun VoiceConversation(vm: MainViewModel) {
-    val c = vm.container
+private fun VoiceConversation(g: AppGraph) {
+    val c = g
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val listen by c.speech.state.collectAsStateWithLifecycle()
@@ -130,14 +132,24 @@ private fun VoiceConversation(vm: MainViewModel) {
         thinking = true
         aiPartial = ""
         job = scope.launch {
-            val history = turns.dropLast(1).map { ChatTurn(if (it.user) "user" else "assistant", it.text) }
+            val history = turns.dropLast(1).map { Msg(if (it.user) "user" else "assistant", it.text) }
             val question = if (photoContext.isNotBlank()) "$photoContext\n\nFoydalanuvchi savoli: $userText" else userText
             val prompt = "Javobni qisqa, og'zaki suhbatga mos (markdown'siz) qilib, ${lang.name} tilida ber. $question"
             val sb = StringBuilder()
             try {
-                val r = c.ai.chat(prompt, history)
-                if (r.route is RouteDecision.Unavailable) sb.append(r.route.reason)
-                else r.stream.collect { sb.append(it); aiPartial = sb.toString() }
+                val toolCtx = object : ToolContext {
+                    override fun showOnScreen(html: String) = c.showOnScreen(html)
+                    override fun openBrowser(url: String) = c.openInBrowser(url)
+                }
+                c.agent.run(history + Msg("user", prompt), BuiltinAgents.UNIVERSAL, c.settings.value, toolCtx).collect { e ->
+                    when (e) {
+                        is AgentEvent.Draft -> aiPartial = e.text
+                        is AgentEvent.ToolStarted -> aiPartial = "🔧 ${e.name}…"
+                        is AgentEvent.Final -> { sb.setLength(0); sb.append(e.text) }
+                        is AgentEvent.Failed -> { sb.setLength(0); sb.append(e.message) }
+                        is AgentEvent.ToolFinished -> Unit
+                    }
+                }
             } catch (t: Throwable) {
                 if (t is kotlinx.coroutines.CancellationException) throw t
                 sb.append("Xato: ${t.message}")
@@ -195,8 +207,8 @@ private fun VoiceConversation(vm: MainViewModel) {
 }
 
 @Composable
-private fun Translator(vm: MainViewModel) {
-    val c = vm.container
+private fun Translator(g: AppGraph) {
+    val c = g
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val listen by c.speech.state.collectAsStateWithLifecycle()
@@ -213,10 +225,8 @@ private fun Translator(vm: MainViewModel) {
         busy = true
         scope.launch {
             result = try {
-                c.ai.taskText(
-                    "Quyidagi matnni ${src.name} tilidan ${dst.name} tiliga tarjima qil. Faqat tarjimani yoz, izohsiz.\n\n$text",
-                    Intent.TRANSLATE,
-                ) { partial -> result = partial }
+                c.agent.task(
+                    "Quyidagi matnni ${src.name} tilidan ${dst.name} tiliga tarjima qil. Faqat tarjimani yoz, izohsiz.\n\n$text", c.settings.value) { partial -> result = partial }
             } catch (t: Throwable) {
                 if (t is kotlinx.coroutines.CancellationException) throw t
                 "Xato: ${t.message}"
