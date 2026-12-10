@@ -36,10 +36,10 @@ Yangi model formati = `LocalEngine` adapteri. Yangi imkoniyat = `Tool`. Yangi pr
 ## APK olish (Codemagic)
 
 1. Kodni GitHub'ga yuklang (main).
-2. Codemagic → murod-ai → **Start new build** → workflow tanlang:
-   - `murod-ai-full` — to'liq (birinchi build llama.cpp tufayli 15–30 daqiqa).
-   - `murod-ai-gguf` — LiteRT muammo bersa.
-   - `murod-ai-lite` — native kod muammo bersa (faqat onlayn AI).
+2. Codemagic → murod-ai → **Start new build** → `murod-ai-full`.
+   Avval to'liq variant yig'iladi; xato bo'lsa o'zi zaxiraga o'tadi (GGUF + API, keyin faqat API),
+   shuning uchun APK baribir chiqadi. Xatolar build log'ining oxirida qisqa ko'rinadi.
+   `murod-ai-lite` — eng tez, faqat onlayn AI.
 3. Artifacts'dan `app-debug.apk` ni yuklab o'rnating.
 
 Build bayroqlari: `-Pmurod.llama=false`, `-Pmurod.litert=false`.
