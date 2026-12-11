@@ -403,9 +403,10 @@ public class MainActivity extends Activity {
             View v = bar.getChildAt(cutAt);
             bar.removeViewAt(cutAt);
             if (v instanceof Button) {
-                ((Button) v).setTextSize(11);
+                ((Button) v).setTextSize(8);
+                v.setPadding(dp(1), 0, dp(1), 0);
             }
-            LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46));
+            LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52));
             sl.topMargin = dp(2);
             side.addView(v, sl);
         }
@@ -413,7 +414,7 @@ public class MainActivity extends Activity {
         sideScroll.addView(side, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.HORIZONTAL);
-        body.addView(sideScroll, new LinearLayout.LayoutParams(dp(92), ViewGroup.LayoutParams.MATCH_PARENT));
+        body.addView(sideScroll, new LinearLayout.LayoutParams(dp(48), ViewGroup.LayoutParams.MATCH_PARENT));
         grid = new FrameLayout(this);
         grid.setBackgroundColor(Color.BLACK);
         body.addView(grid, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
@@ -808,8 +809,9 @@ public class MainActivity extends Activity {
             badge.setBackgroundColor(0xCC16476E);
             badge.setGravity(Gravity.CENTER);
             boolean tiny = pageSize > 9;
-            badge.setTextSize(tiny ? 7 : 11);
-            FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(tiny ? dp(20) : dp(38), tiny ? dp(12) : dp(24));
+            badge.setTextSize(tiny ? 21 : 33);
+            FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            badge.setPadding(dp(3), 0, dp(3), 0);
             bl.gravity = Gravity.TOP | Gravity.RIGHT;
             cell.addView(badge, bl);
             final int idx = i;

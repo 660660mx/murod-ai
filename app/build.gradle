@@ -8,8 +8,8 @@ android {
         applicationId 'uz.murod.global'
         minSdk 24
         targetSdk 34
-        versionCode 8
-        versionName '3.5'
+        versionCode 9
+        versionName '3.6'
     }
     // doimiy imzo: keyingi yangilanishlar eski ilova ustiga o'rnatiladi (yodlangan javoblar saqlanadi)
     signingConfigs {
