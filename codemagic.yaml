@@ -1,0 +1,25 @@
+# Murod AI Global (ElektroLearn avtojavob) — APK yig'ish.
+# Bu tarmoq Murod AI 1.0 (main) dan butunlay alohida.
+workflows:
+  elektro-auto-global:
+    name: Murod AI Global APK
+    max_build_duration: 40
+    instance_type: mac_mini_m2
+    environment:
+      java: 17
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: elektro-auto-global
+          include: true
+    scripts:
+      - name: Build debug APK
+        script: |
+          set -e
+          echo "sdk.dir=${ANDROID_SDK_ROOT:-$ANDROID_HOME}" > local.properties
+          curl -sSL https://services.gradle.org/distributions/gradle-8.7-bin.zip -o "$HOME/gradle-8.7.zip"
+          unzip -q -o "$HOME/gradle-8.7.zip" -d "$HOME"
+          "$HOME/gradle-8.7/bin/gradle" assembleDebug --no-daemon
+    artifacts:
+      - app/build/outputs/apk/debug/*.apk
