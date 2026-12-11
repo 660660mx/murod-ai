@@ -193,7 +193,7 @@ function findByWords(words, S, exclude) {
 const NEXT_W = ['keyingi savol', 'keyingi', 'keyingisi', 'next question', 'next', 'кейинги савол', 'кейинги'];
 const FIN_W = ['yakunlash', 'tugatish', 'tamomlash', 'finish', 'якунлаш', 'тугатиш'];
 const PLAN_W = ['plan sahifasi', 'план саҳифаси'];
-const EXTRA_W = ['qoshimcha savollar', 'qo\'shimcha savollar', 'қўшимча саволлар', 'mashq qilish', 'машқ қилиш', 'davom etish', 'testni boshlash', 'mashqni boshlash'];
+const EXTRA_W = ['planni toldirish', 'планни тўлдириш', 'qoshimcha savollar', 'qo\'shimcha savollar', 'қўшимча саволлар', 'mashq qilish', 'машқ қилиш', 'davom etish', 'testni boshlash', 'mashqni boshlash'];
 
 // ---------- Savol + variantlarni aniqlash ----------
 const mCache = new Map();
@@ -356,7 +356,7 @@ function greenish(c) { return !!c && c.a > 0.3 && c.g > c.r + 10 && c.g > c.b + 
 function isGreenAny(n) {
   try {
     const cs = getComputedStyle(n);
-    const cols = [cs.backgroundColor, cs.borderTopColor, cs.borderLeftColor, cs.borderRightColor, cs.borderBottomColor, cs.outlineColor];
+    const cols = [cs.backgroundColor, cs.borderTopColor, cs.borderLeftColor, cs.borderRightColor, cs.borderBottomColor];
     const bs = cs.boxShadow; if (bs && bs !== 'none') { const m = bs.match(/rgba?\([^)]+\)/g); if (m) cols.push(...m); }
     for (const c of cols) if (greenish(rgb(c))) return true;
     const cl = String(n.className && n.className.baseVal !== undefined ? n.className.baseVal : n.className || '');
@@ -389,36 +389,44 @@ function learnFromFeedback(S) {
   const now = Date.now(), d = detect(S), v = verdictOf(S);
   let q, opts, sig;
   if (d) { q = d.q; opts = d.opts; sig = hash(norm(d.q) + '|' + d.opts.map(norm).join('|')); }
-  else if (lastPick && now - lastPick.at < 30000) { q = lastPick.q; opts = lastPick.opts; sig = lastPick.sig; }
+  else if (lastPick && now - lastPick.at < 60000) { q = lastPick.q; opts = lastPick.opts; sig = lastPick.sig; }
   else return '';
   if (learnedSigs.has(sig)) return '';
   if (fbKey !== sig) { fbKey = sig; fbStart = now; }
-  const picked = (lastPick && lastPick.sig === sig) ? lastPick.idx : -1;
+  const key = keyOf(q), qq = stripNum(q);
+  // qaysi variant bosilgan: oxirgi bosish shu savolga tegishli bo'lsa, matni bo'yicha topamiz
+  let picked = -1, pickHow = '';
+  if (lastPick && now - lastPick.at < 60000 && keyOf(lastPick.q) === key) {
+    const pt = FOLD(stripOpt(lastPick.opts[lastPick.idx])); picked = opts.findIndex(o => FOLD(stripOpt(o)) === pt); pickHow = lastPick.how || '';
+  }
   let gi = -1;
   if (d) {
     const green = d.els.map((e, i) => (isGreenOpt(e) ? i : -1)).filter(i => i >= 0);
     if (v === 'bad') { const g2 = green.filter(i => i !== picked); if (g2.length === 1) gi = g2[0]; }
+    else if (v === 'ok' && picked >= 0) gi = picked;
     else if (green.length === 1) gi = green[0];
-    else if (v === 'ok' && green.includes(picked)) gi = picked;
   }
   if (gi < 0 && v === 'ok' && picked >= 0) gi = picked;          // "To'g'ri!": bosilgan javob to'g'ri
   if (gi < 0) { if (now - fbStart < 3500) return 'wait'; learnedSigs.add(sig); log('⚠ To\'g\'ri javob aniqlanmadi: ' + q.slice(0, 40)); return ''; }
   learnedSigs.add(sig); if (learnedSigs.size > 2000) learnedSigs.clear();
-  const correct = opts[gi], key = keyOf(q), qq = stripNum(q);
-  nrep('correct', key, { q: qq, a: stripOpt(correct) });       // To'g'ri javoblar: har savol bir marta (kalit bo'yicha)
+  const correct = stripOpt(opts[gi]);
+  nrep('correct', key, { q: qq, a: correct });                     // TO'G'RILAR: har savol bir marta
+  const wrongPick = picked >= 0 && picked !== gi;
+  if (wrongPick) {                                                 // XATOLAR: ilova bosgan noto'g'ri javob
+    stats.wrong++;
+    nrep('wrong', key, { q: qq, ours: stripOpt(opts[picked]), correct, how: pickHow || (v === 'bad' ? 'taxmin' : '') });
+  }
   const guess = aiPending.get(sig);
   if (guess) { aiPending.delete(sig); const ok = guess.idx === gi; if (ok) stats.aiOk++; else stats.aiBad++; nrep('ai', key, { q: qq, ai: guess.opt, correct, ok }); }
   const r = answerAll(q, opts);
   if (r.status === 'ok' && r.idx === gi) { refresh(); return 'done'; }          // baza/yodlangan to'g'ri bilgan
-  const wasWrong = r.status === 'ok' && !guess;
-  if (wasWrong) {
-    stats.wrong++; nrep('wrong', key, { q: qq, ours: opts[r.idx], correct, how: r.how });
+  if (r.status === 'ok') {                                                       // baza/yodlangan javob XATO edi: bazadan chiqaramiz
     if (key && !removed.has(key)) { removed.add(key); if (NB) { try { NB.putRemoved(key); } catch (e) {} } else save('removed', Array.from(removed)); rebuildM(); }
-  } else if (r.status !== 'ok') nrep('unknown', key, { q: qq, opts, correct });
-  const entry = [qq, stripOpt(correct), '', '', Date.now()];
+  } else nrep('unknown', key, { q: qq, opts: opts.map(stripOpt), correct });
+  const entry = [qq, correct, '', '', Date.now()];
   learned = learned.filter(x => keyOf(x[0]) !== key); learned.push(entry); storeLearned(entry, key); ML = buildMatcher(learned);
   refresh();
-  log(`📚 Eslab qoldim: ${q.slice(0, 40)}… → ${correct.slice(0, 40)}` + (wasWrong ? '  (XATO edi: tuzatildi)' : ''));
+  log(`📚 Eslab qoldim: ${q.slice(0, 40)}… → ${correct.slice(0, 40)}` + (wrongPick ? '  (xato bosilgan edi)' : ''));
   return 'done';
 }
 function syncLearned() { try {
@@ -565,7 +573,7 @@ function guessIdx(d) {
 // ---------- Asosiy sikl (hech qachon o'zi to'xtamaydi) ----------
 let busy = false, lastNextAt = 0, lastClickAt = 0, clickedSig = '', clickTries = 0, lastUnkAt = 0, lastUnkSig = '', lastExtraAt = 0, extraStreak = 0, unkWaitSig = '', unkWaitStart = 0;
 const unkCount = {};
-let lastHomeAt = 0;
+let lastHomeAt = 0, bpTry = 0;
 function findExact(S, words) {   // matni aynan shu bo'lgan eng kichik element -> bosiladigan ota-elementi
   const W = words.map(FOLD); let best = null;
   for (const it of S) {
@@ -587,11 +595,18 @@ async function tick() {
   try {
     const S = snapshot();
     if (onLoginFlow(S)) { idleSince = 0; kind = 'login'; return; } else loginTries = 0;   // kirish sahifalarida tiklash (Orqaga) ishlamaydi
+    // 0) Javob natijasi ko'rinsa ("To'g'ri!"/"Noto'g'ri") avval yozib olamiz
+    const vv = verdictOf(S);
+    if (vv && learnFromFeedback(S) === 'wait') { idleSince = 0; return; }
+    if (vv && !findByWords(NEXT_W, S)) {        // energiya tugadi: "Plan sahifasiga qaytish"
+      const back = findByWords(['plan sahifasiga qaytish', 'plan sahifasiga', 'план саҳифасига'], S);
+      if (back && now - lastExtraAt > 2500) { lastExtraAt = Date.now(); await sleep(dly()); press(back, 0); dirty = true; log('⚡ Energiya tugadi → Plan sahifasiga qaytish'); return; }
+    }
     // 1) Javob berilgan -> "Keyingi savol" (to'g'ri bo'lsa yashil, xato bo'lsa qizil tugma)
     const nb = findByWords(NEXT_W, S);
     if (nb) {
       idleSince = 0; kind = 'javob';
-      if (learnFromFeedback(S) === 'wait') return;
+      if (!vv && learnFromFeedback(S) === 'wait') return;
       if (!cfg.next || now - lastNextAt < 1000) return;
       await sleep(dly()); press(nb, 0); lastNextAt = Date.now(); clickedSig = ''; clickTries = 0;
       log('Keyingi savol ▶');
@@ -629,7 +644,7 @@ async function tick() {
         }
         mark(el, r.conf ? '#22c55e' : '#f59e0b'); await sleep(dly());
         press(el, Math.min(clickTries, 2)); clickedSig = sig; lastClickAt = Date.now(); dirty = true;
-        lastPick = { sig, q: d.q, opts: d.opts.slice(), idx: r.idx, at: Date.now() };
+        lastPick = { sig, q: d.q, opts: d.opts.slice(), idx: r.idx, at: Date.now(), how: r.how || '' };
       } else {
         if (cfg.waitUnk) { if (unkWaitSig !== sig) { unkWaitSig = sig; unkWaitStart = now; log('Noma\'lum savol — 8 s ichida qo\'lda javob bering, eslab qolaman'); } if (now - unkWaitStart < 8000) return; }
         if (sig === lastUnkSig && now - lastUnkAt < 2500) return;
@@ -657,7 +672,7 @@ async function tick() {
     if (bp) {
       idleSince = 0; kind = 'bosh';
       if (now - lastHomeAt < 3000) return;
-      lastHomeAt = Date.now(); await sleep(dly()); press(bp, 0); dirty = true; log('📋 Bugungi plan bosildi');
+      lastHomeAt = Date.now(); bpTry++; await sleep(dly()); const tgt = (bpTry % 2 === 0 && bp.querySelector) ? (Array.from(bp.querySelectorAll('*')).find(x => FOLD(rawTxt(x)) === 'bugungi plan') || bp) : bp; press(tgt, bpTry % 3 === 2 ? 1 : 0); dirty = true; log('📋 Bugungi plan bosildi');
       return;
     }
     // 6) Daraja/bo'lim sahifasi: "‹ Bosh sahifa" tugmasini bosish (pastki menyudagisi zaxira)

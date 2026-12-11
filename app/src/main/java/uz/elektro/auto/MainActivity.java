@@ -41,6 +41,7 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
+import android.widget.ScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -393,8 +394,30 @@ public class MainActivity extends Activity {
         }));
 
         root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)));
+        // tepada: START/STOP, sahifalar va hisobotlar; qolgan tugmalar chap tomonda vertikal
+        LinearLayout side = new LinearLayout(this);
+        side.setOrientation(LinearLayout.VERTICAL);
+        side.setBackgroundColor(0xFF0F1B27);
+        int cutAt = bar.indexOfChild(btnAcc);
+        while (cutAt >= 0 && bar.getChildCount() > cutAt) {
+            View v = bar.getChildAt(cutAt);
+            bar.removeViewAt(cutAt);
+            if (v instanceof Button) {
+                ((Button) v).setTextSize(11);
+            }
+            LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46));
+            sl.topMargin = dp(2);
+            side.addView(v, sl);
+        }
+        ScrollView sideScroll = new ScrollView(this);
+        sideScroll.addView(side, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.HORIZONTAL);
+        body.addView(sideScroll, new LinearLayout.LayoutParams(dp(92), ViewGroup.LayoutParams.MATCH_PARENT));
         grid = new FrameLayout(this);
-        root.addView(grid, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        grid.setBackgroundColor(Color.BLACK);
+        body.addView(grid, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+        root.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         FrameLayout rootFrame = new FrameLayout(this);
         rootFrame.addView(root, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setupCameraLayer(rootFrame);
