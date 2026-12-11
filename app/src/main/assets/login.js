@@ -52,6 +52,22 @@ function findSubmit(form) {
   if (f) { const b = Array.from(f.querySelectorAll('button[type=submit],input[type=submit],button:not([type])')).find(visible); if (b) return b; }
   return null;
 }
+// "Parolni yangilang" sahifasi: bir nechta parol maydoni, login maydoni yo'q
+function findPwChange() {
+  const pws = Array.from(document.querySelectorAll('input[type=password]')).filter(visible);
+  if (pws.length < 2) return null;
+  const body = low(document.body.innerText).slice(0, 4000);
+  const looksPw = /parolni yangilang|yangi parol|parolni uzgartir|parolni o.zgartir|новый пароль|измените пароль|change password/i.test(body);
+  if (!looksPw && pws.length < 3) return null;   // 2 ta parol + matn yo'q bo'lsa, ehtiyot uchun o'tkazib yuboramiz
+  return pws;
+}
+const PWSAVE_W = ['saqlash va kirish', 'saqlash', 'yangilash', 'tasdiqlash', 'davom etish', 'kirish', 'сохранить', 'сохранить и войти', 'обновить', 'save'];
+function findPwSaveBtn() {
+  const cands = Array.from(document.querySelectorAll('button,[role=button],input[type=submit],input[type=button]')).filter(visible);
+  for (const w of PWSAVE_W) { const b = cands.find(c => { const t = txt(c); return t === w || t.startsWith(w + ' ') || t.startsWith(w + '→') || t.includes(w); }); if (b) return b; }
+  return cands.length ? cands[cands.length - 1] : null;
+}
+
 const CONSENT_W = ['ruxsat berish', 'ruxsat etish', 'tasdiqlash', 'davom etish', 'разрешить', 'продолжить', 'allow', 'authorize', 'continue'];
 function findConsent() {
   const cands = Array.from(document.querySelectorAll('button,[role=button],input[type=submit],a')).filter(visible);
@@ -69,7 +85,7 @@ function show(msg, bad) {
   } catch (e) {}
 }
 
-let tries = 0, consents = 0, lastAt = 0, busy = false, failed = false;
+let tries = 0, pwTries = 0, consents = 0, lastAt = 0, busy = false, failed = false;
 const t0 = Date.now();
 async function step() {
   if (busy || failed) return; busy = true;
@@ -77,6 +93,20 @@ async function step() {
     const cred = getCred();
     if (!cred || !cred.u) return;                 // bu oynaga akkaunt kiritilmagan
     const now = Date.now();
+    // 0) "Parolni yangilang" sahifasi: uch maydonga ham shu akkaunt parolini yozib saqlaymiz
+    const pwc = findPwChange();
+    if (pwc && pwc.length && cred.p) {
+      if (now - lastAt < 6000) return;
+      if (pwTries >= 5) { if (pwTries === 5) { pwTries++; show('⚠ parol yangilanmadi: ' + cred.u, true); rep('loginfail', 'pw' + (ACC || cred.u), { acc: ACC, login: cred.u, note: 'parol yangilash' }); } return; }
+      pwTries++; lastAt = now;
+      show('🔑 parol yangilanmoqda: ' + cred.u);
+      for (const el of pwc) { setVal(el, cred.p); await sleep(120); }
+      await sleep(250);
+      const b = findPwSaveBtn();
+      if (b) press(b);
+      else { try { const fm = pwc[0].form; if (fm && fm.requestSubmit) fm.requestSubmit(); } catch (e) {} }
+      return;
+    }
     const f = findForm();
     if (f && f.user) {
       if (now - lastAt < 6000) return;

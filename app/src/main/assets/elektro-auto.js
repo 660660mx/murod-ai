@@ -205,7 +205,7 @@ function hasMatch(t) {
   mCache.set(t, r); return r;
 }
 function detect(S0) {
-  const quiz = !!findByWords(PLAN_W, S0);
+  const quiz = !!findByWords(PLAN_W, S0) || !!findByWords(NEXT_W, S0);
   const S = S0.filter(x => !x.fx);
   const groups = new Map();
   for (const it of S) {
@@ -225,7 +225,7 @@ function detect(S0) {
   }
   list.sort((a, b) => b.score - a.score || b.avg - a.avg);
   let best = list.find(g => g.matches >= 1);
-  if (!best && quiz) best = list.find(g => g.click >= 2 && g.avg >= 8);
+  if (!best) best = list.find(g => g.click >= 2 && g.avg >= 8);
   if (!best) return null;
   // savol matni: variantlardan oldingi, eng yaqin matn
   const first = best.els[0]; let q = '', anc = best.p;
@@ -245,7 +245,7 @@ function detect(S0) {
     }
   }
   if (!q) return null;
-  if (!quiz && !(M.findQ(q).length || ML.findQ(q).length)) return null;   // Plan tugmasi yo'q va savol bazada yo'q: bu savol sahifasi emas
+  if (!quiz && !/[?？]\s*$/.test(q) && !(M.findQ(q).length || ML.findQ(q).length)) return null;   // Plan tugmasi yo'q va savol bazada yo'q: bu savol sahifasi emas
   return { q, els: best.els, opts: best.texts, matches: best.matches, quiz };
 }
 
@@ -355,6 +355,7 @@ function rgb(s) { const m = String(s || '').match(/rgba?\(([\d.]+)[,\s]+([\d.]+)
 function greenish(c) { return !!c && c.a > 0.3 && c.g > c.r + 10 && c.g > c.b + 4 && c.g >= 140; }
 function isGreenOpt(el) {
   const nodes = [el].concat(Array.from(el.querySelectorAll('*')).slice(0, 6));
+  for (let a = el.parentElement, i = 0; a && i < 3 && rawTxt(a) === rawTxt(el); a = a.parentElement, i++) nodes.push(a);
   for (const n of nodes) { try { const cs = getComputedStyle(n); if (greenish(rgb(cs.backgroundColor)) || (greenish(rgb(cs.borderTopColor)) && parseFloat(cs.borderTopWidth) >= 1)) return true; } catch (e) {} }
   return false;
 }
@@ -496,10 +497,25 @@ async function recover(S) {
 }
 
 // ---------- Taxmin: savol so'zlari bilan eng ko'p mos, to'liqroq variant ----------
+let unkRep = {};
+function loadUnk() { if (NB && NB.getRep) { try { unkRep = JSON.parse(NB.getRep('unknown') || '{}') || {}; } catch (e) {} } }
+loadUnk(); setInterval(loadUnk, 5000);
+function triedFor(key) { const u = unkRep[key]; return (u && Array.isArray(u.tried)) ? u.tried : []; }
+function noteGuess(d, idx) {
+  const key = keyOf(d.q), opt = stripOpt(d.opts[idx]), tried = triedFor(key).slice();
+  const u0 = unkRep[key] || {}, triedRaw = Array.isArray(u0.triedRaw) ? u0.triedRaw.slice() : [];
+  if (!tried.includes(FOLD(opt))) { tried.push(FOLD(opt)); triedRaw.push(opt); }
+  const obj = { q: stripNum(d.q), opts: d.opts.map(stripOpt), tried, triedRaw, last: opt };
+  unkRep[key] = Object.assign(unkRep[key] || {}, obj); nrep('unknown', key, obj);
+}
 function guessIdx(d) {
   const qt = new Set(FOLD(d.q).split(' ').filter(w => w.length > 3));
-  let best = 0, bs = -1;
+  const tried = new Set(triedFor(keyOf(d.q)));
+  const free = d.opts.map((o, i) => i).filter(i => !tried.has(FOLD(stripOpt(d.opts[i]))));
+  const allow = new Set(free.length ? free : d.opts.map((o, i) => i));
+  let best = free.length ? free[0] : 0, bs = -1;
   d.opts.forEach((o, i) => {
+    if (!allow.has(i)) return;
     const f = FOLD(stripOpt(o)), toks = f.split(' ').filter(Boolean); let ov = 0;
     for (const w of toks) if (qt.has(w)) ov++;
     const s = ov * 3 + toks.length * 0.15 + o.length * 0.01 + (/(barcha|hammasi|hamma)/.test(f) ? 1.5 : 0);
@@ -511,6 +527,20 @@ function guessIdx(d) {
 // ---------- Asosiy sikl (hech qachon o'zi to'xtamaydi) ----------
 let busy = false, lastNextAt = 0, lastClickAt = 0, clickedSig = '', clickTries = 0, lastUnkAt = 0, lastUnkSig = '', lastExtraAt = 0, extraStreak = 0, unkWaitSig = '', unkWaitStart = 0;
 const unkCount = {};
+let lastHomeAt = 0;
+function findExact(S, words) {   // matni aynan shu bo'lgan eng kichik element -> bosiladigan ota-elementi
+  const W = words.map(FOLD); let best = null;
+  for (const it of S) {
+    if (it.t.length > 40) continue;
+    const f = FOLD(it.t).replace(/^[^a-z0-9]+/, '').trim();
+    if (!W.includes(f)) continue;
+    if (!best || best.el.contains(it.el)) best = it;
+  }
+  if (!best) return null;
+  let el = best.el;
+  for (let a = el, i = 0; a && a !== document.body && i < 6; a = a.parentElement, i++) { if (isClickable(a)) return a; }
+  return el;
+}
 async function tick() {
   if (!cfg.running || busy) return;
   const now = Date.now();
@@ -545,7 +575,7 @@ async function tick() {
       }
       if (r.status !== 'ok' && cfg.guess && d.els.length >= 2) {
         r = { status: 'ok', idx: guessIdx(d), conf: 0, how: 'taxmin' };
-        if (!unkLogged.has(sig)) { unkLogged.add(sig); stats.unk++; unknownList.push({ q: d.q, opts: d.opts }); nrep('unknown', keyOf(d.q), { q: stripNum(d.q), opts: d.opts }); }
+        if (!unkLogged.has(sig)) { unkLogged.add(sig); stats.unk++; unknownList.push({ q: d.q, opts: d.opts }); noteGuess(d, r.idx); }
       }
       if (r.status === 'ok') {
         const el = d.els[r.idx];
@@ -582,7 +612,23 @@ async function tick() {
       log('Qo\'shimcha savollar ▶' + (extraStreak > 6 ? ' (savol chiqmayapti, 10 s oralatib urinaman)' : ''));
       return;
     }
-    // 5) Hech narsa topilmadi 4 soniya -> Orqaga / Plan sahifasi / Bugungi plan
+    // 5) Bosh sahifa: "Bugungi plan" kartasini bosish
+    const bp = findExact(S, ['bugungi plan', 'бугунги план']);
+    if (bp) {
+      idleSince = 0; kind = 'bosh';
+      if (now - lastHomeAt < 3000) return;
+      lastHomeAt = Date.now(); await sleep(dly()); press(bp, 0); dirty = true; log('📋 Bugungi plan bosildi');
+      return;
+    }
+    // 6) Daraja/bo'lim sahifasi: "‹ Bosh sahifa" tugmasini bosish (pastki menyudagisi zaxira)
+    const hb = findExact(S.filter(x => !x.fx), ['bosh sahifa', 'бош саҳифа']) || (now - (idleSince || now) > 2500 ? findExact(S, ['bosh sahifa', 'бош саҳифа']) : null);
+    if (hb) {
+      kind = 'daraja';
+      if (now - lastHomeAt < 3000) return;
+      lastHomeAt = Date.now(); await sleep(dly()); press(hb, 0); dirty = true; log('🏠 Bosh sahifa bosildi');
+      return;
+    }
+    // 7) Hech narsa topilmadi 4 soniya -> Orqaga / Plan sahifasi / Bugungi plan
     kind = findByWords(HOME_PLAN_W, S) ? 'bosh' : 'nomalum';
     if (!idleSince) idleSince = now;
     if (now - idleSince >= 4000 && now - lastRecovery >= 4000) await recover(S);

@@ -125,12 +125,17 @@ public class MainActivity extends Activity {
     private int speedIdx = 1;
     private int quota = 40;
     private int pageMinutes = 12;
+    private int parallelPages = 1;
+    private int batchStart = 0;
+    private final List<Integer> accOf = new ArrayList<Integer>();
+    private View cover;
     private boolean aiOn = true;
     private boolean guessOn = true;
     private boolean runningAll = false;
     private boolean warnedProfiles = false;
     private long pageStart = 0;
     private int[] okCnt = new int[9];
+    private int[] quotaBase = new int[0];
     private int[] lastOk = new int[9];
     private long[] lastChange = new long[9];
 
@@ -142,6 +147,7 @@ public class MainActivity extends Activity {
     private Button btnAcc;
     private Button btnGuess;
     private Button btnCorrect;
+    private Button btnUnknown;
     private Button btnVoice;
     private Button btnLang;
     private Button btnSpeak;
@@ -156,6 +162,7 @@ public class MainActivity extends Activity {
         speedIdx = prefs.getInt("speed", 1);
         quota = prefs.getInt("quota", 40);
         pageMinutes = prefs.getInt("pageMinutes", 12);
+        parallelPages = prefs.getInt("parallel", 1);
         aiOn = prefs.getBoolean("ai", true);
         guessOn = prefs.getBoolean("guess", true);
         langIdx = prefs.getInt("lang", 0);
@@ -244,6 +251,13 @@ public class MainActivity extends Activity {
             }
         });
         bar.addView(btnCorrect);
+        btnUnknown = mkBtn("", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showUnknown();
+            }
+        });
+        bar.addView(btnUnknown);
         btnAcc = mkBtn("", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -475,7 +489,7 @@ public class MainActivity extends Activity {
     }
 
     private void refreshButtons() {
-        btnPage.setText("Sahifa " + (page + 1) + "/" + pages());
+        btnPage.setText("Sahifa " + (page + 1) + "/" + pages() + " · faol " + webs.size());
         btnSpeed.setText("Tezlik: " + SPEED_LABEL[speedIdx]);
         btnAi.setText(aiOn ? "AI: ON" : "AI: OFF");
         btnGuess.setText(guessOn ? "Taxmin: ON" : "Taxmin: OFF");
@@ -498,6 +512,7 @@ public class MainActivity extends Activity {
         }
         btnReport.setText("Hisobot " + unk + "/" + wr);
         btnCorrect.setText("✔ To'g'ri: " + ok);
+        btnUnknown.setText("❓ Aniqlanmagan: " + pendingUnknown());
     }
 
     private final Runnable uiTick = new Runnable() {
@@ -608,13 +623,23 @@ public class MainActivity extends Activity {
     }
 
     // ---------- sahifalar (3x3 "kitob varag'i") ----------
+    private int par() {
+        return Math.max(1, Math.min(parallelPages, pages()));
+    }
+
     private void goPage(int p) {
         if (p < 0 || p >= pages()) {
             return;
         }
         page = p;
         prefs.edit().putInt("page", page).apply();
-        build();
+        if (!webs.isEmpty() && p >= batchStart && p < batchStart + par()) {
+            focused = -1;
+            layoutCells();
+            refreshButtons();
+        } else {
+            build();
+        }
     }
 
     private void askPage() {
@@ -649,23 +674,23 @@ public class MainActivity extends Activity {
         }
         webs.clear();
         cells.clear();
+        accOf.clear();
         grid.removeAllViews();
         focused = -1;
         if (page >= pages()) {
             page = 0;
         }
-        int startIdx = page * pageSize;
-        int n = Math.min(pageSize, total() - startIdx);
-        if (okCnt.length < pageSize) {
-            okCnt = new int[pageSize];
-            lastOk = new int[pageSize];
-            lastChange = new long[pageSize];
-        }
+        int pp = par();
+        batchStart = (page / pp) * pp;
+        int from = batchStart * pageSize;
+        int to = Math.min(total(), (batchStart + pp) * pageSize);
+        int n = Math.max(0, to - from);
+        okCnt = new int[n];
+        lastOk = new int[n];
+        lastChange = new long[n];
         pageStart = System.currentTimeMillis();
         for (int i = 0; i < n; i++) {
-            final int g = startIdx + i;
-            okCnt[i] = 0;
-            lastOk[i] = 0;
+            final int g = from + i;
             lastChange[i] = pageStart;
             FrameLayout cell = new FrameLayout(this);
             cell.setBackgroundColor(0xFF222222);
@@ -691,11 +716,24 @@ public class MainActivity extends Activity {
             grid.addView(cell, new FrameLayout.LayoutParams(100, 100));
             webs.add(w);
             cells.add(cell);
+            accOf.add(g);
         }
+        cover = new View(this);
+        cover.setBackgroundColor(Color.BLACK);
+        grid.addView(cover, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         refreshButtons();
         layoutCells();
-        for (WebView w : webs) {
-            w.loadUrl(START);
+        // sahifalarni birdaniga emas, navbat bilan yuklaymiz (telefon qotmasligi uchun)
+        for (int i = 0; i < webs.size(); i++) {
+            final WebView w = webs.get(i);
+            handler.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    if (webs.contains(w)) {
+                        w.loadUrl(START);
+                    }
+                }
+            }, i * 400L);
         }
     }
 
@@ -758,7 +796,7 @@ public class MainActivity extends Activity {
         int gw = grid.getWidth();
         int gh = grid.getHeight();
         int n = cells.size();
-        if (gw <= 0 || gh <= 0 || n == 0) {
+        if (gw <= 0 || gh <= 0 || n == 0 || cover == null) {
             return;
         }
         int cols;
@@ -781,11 +819,25 @@ public class MainActivity extends Activity {
         }
         int cw = gw / cols;
         int ch = gh / rows;
+        int vStart = page * pageSize;
         for (int i = 0; i < n; i++) {
-            int r = i / cols;
-            int c = i % cols;
-            int x = c * cw;
-            int y = r * ch;
+            int pos = accOf.get(i) - vStart;
+            if (pos >= 0 && pos < pageSize) {
+                continue;
+            }
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(cw, ch);
+            lp.gravity = Gravity.TOP | Gravity.LEFT;
+            cells.get(i).setLayoutParams(lp);
+            sizeWeb(webs.get(i), cw, ch);
+        }
+        cover.bringToFront();
+        for (int i = 0; i < n; i++) {
+            int pos = accOf.get(i) - vStart;
+            if (pos < 0 || pos >= pageSize) {
+                continue;
+            }
+            int x = (pos % cols) * cw;
+            int y = (pos / cols) * ch;
             int w = cw;
             int h = ch;
             if (focused == i) {
@@ -793,7 +845,6 @@ public class MainActivity extends Activity {
                 y = 0;
                 w = gw;
                 h = gh;
-                cells.get(i).bringToFront();
             }
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h);
             lp.leftMargin = x;
@@ -801,6 +852,10 @@ public class MainActivity extends Activity {
             lp.gravity = Gravity.TOP | Gravity.LEFT;
             cells.get(i).setLayoutParams(lp);
             sizeWeb(webs.get(i), w, h);
+            cells.get(i).bringToFront();
+        }
+        if (focused >= 0 && focused < n) {
+            cells.get(focused).bringToFront();
         }
     }
 
@@ -1449,10 +1504,11 @@ public class MainActivity extends Activity {
             lastOk[i] = 0;
             okCnt[i] = 0;
         }
+        quotaBase = new int[webs.size()];
         callAll("start()");
         handler.removeCallbacks(monitor);
         handler.postDelayed(monitor, 3000);
-        Toast.makeText(this, "START: " + total() + " ta akkaunt, " + pages() + " sahifa", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "START: " + total() + " ta akkaunt, bir vaqtda " + webs.size() + " ta ishlaydi, qolganlari navbat bilan", Toast.LENGTH_LONG).show();
     }
 
     private void stopAll() {
@@ -1480,7 +1536,7 @@ public class MainActivity extends Activity {
                 lastOk[i] = okCnt[i];
                 lastChange[i] = now;
             }
-            boolean quotaDone = okCnt[i] >= quota;
+            boolean quotaDone = okCnt[i] - (i < quotaBase.length ? quotaBase[i] : 0) >= quota;
             boolean stalled = (now - lastChange[i] > STALL_MS) && (now - pageStart > STALL_MS);
             if (!quotaDone && !stalled) {
                 allDone = false;
@@ -1488,13 +1544,24 @@ public class MainActivity extends Activity {
         }
         boolean timeUp = now - pageStart > pageMinutes * 60000L;
         if (allDone || timeUp) {
-            if (page + 1 < pages()) {
-                page++;
+            int pp = par();
+            if (pages() <= pp) {
+                // hamma akkaunt bir vaqtda ishlayapti: hisoblagichlarni yangilab davom etamiz
+                pageStart = now;
+                for (int i = 0; i < lastChange.length; i++) {
+                    lastChange[i] = now;
+                    lastOk[i] = okCnt[i];
+                }
+                quotaBase = okCnt.clone();
+            } else {
+                int next = batchStart + pp;
+                if (next >= pages()) {
+                    next = 0;
+                }
+                page = next;
                 prefs.edit().putInt("page", page).apply();
                 build();
-            } else {
-                stopAll();
-                Toast.makeText(this, "Hamma sahifalar tugadi", Toast.LENGTH_LONG).show();
+                quotaBase = new int[webs.size()];
             }
             return;
         }
@@ -1536,7 +1603,7 @@ public class MainActivity extends Activity {
             return;
         }
         for (int i = 0; i < n; i++) {
-            final int g = page * pageSize + i;
+            final int g = accOf.get(i);
             final String wurl = webs.get(i).getUrl();
             webs.get(i).evaluateJavascript("window.__murodApi?window.__murodApi.status():'{}'", new ValueCallback<String>() {
                 @Override
@@ -1553,7 +1620,7 @@ public class MainActivity extends Activity {
                     got[0]++;
                     if (got[0] == n) {
                         new AlertDialog.Builder(MainActivity.this)
-                                .setTitle("Tashxis (sahifa " + (page + 1) + ")")
+                                .setTitle("Tashxis (faol " + n + " ta akkaunt)")
                                 .setMessage(sb.toString())
                                 .setPositiveButton("OK", null)
                                 .show();
@@ -1582,6 +1649,13 @@ public class MainActivity extends Activity {
         box.addView(e1);
         box.addView(t2);
         box.addView(e2);
+        TextView t3 = new TextView(this);
+        t3.setText("Bir vaqtda ishlaydigan sahifalar soni (1 sahifa = " + pageSize + " akkaunt). Hammasi ishlaydi, faqat bittasi ekranda ko'rinadi. Juda ko'p bo'lsa telefon sekinlashadi yoki ilova yopiladi:");
+        final EditText e3 = new EditText(this);
+        e3.setInputType(InputType.TYPE_CLASS_NUMBER);
+        e3.setText(String.valueOf(parallelPages));
+        box.addView(t3);
+        box.addView(e3);
         new AlertDialog.Builder(this)
                 .setTitle("Sozlama")
                 .setView(box)
@@ -1591,7 +1665,12 @@ public class MainActivity extends Activity {
                         try {
                             quota = Math.max(1, Integer.parseInt(e1.getText().toString().trim()));
                             pageMinutes = Math.max(1, Integer.parseInt(e2.getText().toString().trim()));
-                            prefs.edit().putInt("quota", quota).putInt("pageMinutes", pageMinutes).apply();
+                            int np = Math.max(1, Math.min(200, Integer.parseInt(e3.getText().toString().trim())));
+                            prefs.edit().putInt("quota", quota).putInt("pageMinutes", pageMinutes).putInt("parallel", np).apply();
+                            if (np != parallelPages) {
+                                parallelPages = np;
+                                build();
+                            }
                         } catch (Exception e) {
                             Toast.makeText(MainActivity.this, "Raqam kiriting", Toast.LENGTH_SHORT).show();
                         }
@@ -1893,6 +1972,80 @@ public class MainActivity extends Activity {
         return sb.toString();
     }
 
+    private int pendingUnknown() {
+        try {
+            JSONObject all;
+            synchronized (LOCK) {
+                all = new JSONObject(prefs.getString("rep_unknown", "{}"));
+            }
+            int n = 0;
+            Iterator<String> it = all.keys();
+            while (it.hasNext()) {
+                if (all.getJSONObject(it.next()).optString("correct").length() == 0) {
+                    n++;
+                }
+            }
+            return n;
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private String buildUnknown() {
+        StringBuilder open = new StringBuilder();
+        StringBuilder done = new StringBuilder();
+        int no = 0;
+        int nd = 0;
+        try {
+            JSONObject all;
+            synchronized (LOCK) {
+                all = new JSONObject(prefs.getString("rep_unknown", "{}"));
+            }
+            Iterator<String> it = all.keys();
+            while (it.hasNext()) {
+                JSONObject o = all.getJSONObject(it.next());
+                String c = o.optString("correct");
+                JSONArray tr = o.optJSONArray("triedRaw");
+                StringBuilder tried = new StringBuilder();
+                if (tr != null) {
+                    for (int k = 0; k < tr.length(); k++) {
+                        tried.append("\n   ✖ taxmin: ").append(tr.optString(k));
+                    }
+                }
+                if (c.length() == 0) {
+                    no++;
+                    open.append(no).append(". ").append(o.optString("q")).append(tried).append("\n\n");
+                } else {
+                    nd++;
+                    done.append(nd).append(". ").append(o.optString("q")).append(tried).append("\n   ✔ to'g'ri: ").append(c).append("\n\n");
+                }
+            }
+        } catch (Exception e) {
+            return "Xato: " + e.getMessage();
+        }
+        return "=== HALI ANIQLANMAGAN (" + no + ") ===\n" + (no == 0 ? "(yo'q)\n\n" : open.toString())
+                + "=== ANIQLANDI (" + nd + ") — to'g'ri javoblarga qo'shildi ===\n" + (nd == 0 ? "(yo'q)\n" : done.toString());
+    }
+
+    private void showUnknown() {
+        final String text = buildUnknown();
+        new AlertDialog.Builder(this)
+                .setTitle("Aniqlanmagan javoblar")
+                .setMessage(text)
+                .setPositiveButton("Nusxalash", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                        if (cm != null) {
+                            cm.setPrimaryClip(ClipData.newPlainText("Aniqlanmagan", text));
+                            Toast.makeText(MainActivity.this, "Nusxalandi", Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                })
+                .setNegativeButton("Yopish", null)
+                .show();
+    }
+
     private void showCorrect() {
         final String text = buildCorrect();
         new AlertDialog.Builder(this)
@@ -2127,6 +2280,16 @@ public class MainActivity extends Activity {
                 return o.toString();
             } catch (Exception e) {
                 return "";
+            }
+        }
+
+        @JavascriptInterface
+        public String getRep(String kind) {
+            if (!trusted || kind == null) {
+                return "{}";
+            }
+            synchronized (LOCK) {
+                return prefs.getString("rep_" + kind, "{}");
             }
         }
 
