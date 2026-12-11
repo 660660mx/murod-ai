@@ -16,6 +16,7 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -99,7 +100,7 @@ public class MainActivity extends Activity {
     private static final int REQ_MIC = 1005;
     private static final int MAX_ACCOUNTS = 1000;
     private static final long STALL_MS = 90000L;
-    private static final int[] SIZES = {9, 6, 4, 2, 1};
+    private static final int[] SIZES = {66, 9, 6, 4, 2, 1};
     private static final String[] SPEED = {"max", "fast", "normal", "slow"};
     private static final String[] SPEED_LABEL = {"Maks", "Tez", "Normal", "Sekin"};
 
@@ -157,12 +158,17 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         prefs = getSharedPreferences("murod", MODE_PRIVATE);
-        pageSize = prefs.getInt("pageSize", 9);
+        pageSize = prefs.getInt("pageSize", 66);
+        if (!prefs.getBoolean("v33", false)) {
+            // 3.3: asosiy ekran 6x11 (66 oyna), barcha akkauntlar bir vaqtda ishlaydi
+            pageSize = 66;
+            prefs.edit().putInt("pageSize", 66).putInt("parallel", 1000).putBoolean("v33", true).apply();
+        }
         page = prefs.getInt("page", 0);
         speedIdx = prefs.getInt("speed", 1);
         quota = prefs.getInt("quota", 40);
         pageMinutes = prefs.getInt("pageMinutes", 12);
-        parallelPages = prefs.getInt("parallel", 1);
+        parallelPages = prefs.getInt("parallel", 1000);
         aiOn = prefs.getBoolean("ai", true);
         guessOn = prefs.getBoolean("guess", true);
         langIdx = prefs.getInt("lang", 0);
@@ -701,8 +707,9 @@ public class MainActivity extends Activity {
             badge.setTextColor(Color.WHITE);
             badge.setBackgroundColor(0xCC16476E);
             badge.setGravity(Gravity.CENTER);
-            badge.setTextSize(11);
-            FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(dp(38), dp(24));
+            boolean tiny = pageSize > 9;
+            badge.setTextSize(tiny ? 7 : 11);
+            FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(tiny ? dp(20) : dp(38), tiny ? dp(12) : dp(24));
             bl.gravity = Gravity.TOP | Gravity.RIGHT;
             cell.addView(badge, bl);
             final int idx = i;
@@ -810,6 +817,9 @@ public class MainActivity extends Activity {
         } else if (pageSize == 4) {
             cols = 2;
             rows = 2;
+        } else if (pageSize == 66) {
+            cols = 6;
+            rows = 11;
         } else if (pageSize == 6) {
             cols = 2;
             rows = 3;
@@ -1497,6 +1507,7 @@ public class MainActivity extends Activity {
     // ---------- umumiy START / STOP va sahifalarni avtomatik almashtirish ----------
     private void startAll() {
         runningAll = true;
+        startKeepAlive(true);
         long now = System.currentTimeMillis();
         pageStart = now;
         for (int i = 0; i < lastChange.length; i++) {
@@ -1511,7 +1522,28 @@ public class MainActivity extends Activity {
         Toast.makeText(this, "START: " + total() + " ta akkaunt, bir vaqtda " + webs.size() + " ta ishlaydi, qolganlari navbat bilan", Toast.LENGTH_LONG).show();
     }
 
+    private void startKeepAlive(boolean on) {
+        try {
+            Intent i = new Intent(this, KeepAliveService.class);
+            if (on) {
+                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1006);
+                }
+                if (Build.VERSION.SDK_INT >= 26) {
+                    startForegroundService(i);
+                } else {
+                    startService(i);
+                }
+            } else {
+                stopService(i);
+            }
+        } catch (Exception e) {
+            // fon xizmati ishga tushmasa ham ilova ishlayveradi
+        }
+    }
+
     private void stopAll() {
+        startKeepAlive(false);
         runningAll = false;
         handler.removeCallbacks(monitor);
         callAll("stop()");
