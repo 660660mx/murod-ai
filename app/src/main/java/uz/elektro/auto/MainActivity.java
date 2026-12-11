@@ -99,7 +99,7 @@ public class MainActivity extends Activity {
     private static final int REQ_CAM = 1004;
     private static final int REQ_MIC = 1005;
     private static final int MAX_ACCOUNTS = 1000;
-    private static final long STALL_MS = 90000L;
+    private static final long STALL_MS = 300000L;
     private static final int[] SIZES = {66, 9, 6, 4, 2, 1};
     private static final String[] SPEED = {"max", "fast", "normal", "slow"};
     private static final String[] SPEED_LABEL = {"Maks", "Tez", "Normal", "Sekin"};
@@ -127,6 +127,12 @@ public class MainActivity extends Activity {
     private int quota = 40;
     private int pageMinutes = 12;
     private int parallelPages = 1;
+    private int activeN = 30;
+    private int group = 0;
+    private int[] attempts = new int[0];
+    private int[] lastSeen = new int[0];
+    private Button btnRun;
+    private Button btnActive;
     private int batchStart = 0;
     private final List<Integer> accOf = new ArrayList<Integer>();
     private View cover;
@@ -167,8 +173,14 @@ public class MainActivity extends Activity {
         page = prefs.getInt("page", 0);
         speedIdx = prefs.getInt("speed", 1);
         quota = prefs.getInt("quota", 40);
-        pageMinutes = prefs.getInt("pageMinutes", 12);
+        pageMinutes = prefs.getInt("pageMinutes", 0);
         parallelPages = prefs.getInt("parallel", 1000);
+        if (!prefs.getBoolean("v34", false)) {
+            // 3.4: guruhlab ishlash — bir vaqtda N akkaunt, har biri 800 urinishdan keyin keyingi guruh
+            prefs.edit().putInt("activeN", 30).putInt("quota", 800).putInt("pageMinutes", 0).putInt("group", 0).putBoolean("v34", true).apply();
+        }
+        activeN = prefs.getInt("activeN", 30);
+        group = prefs.getInt("group", 0);
         aiOn = prefs.getBoolean("ai", true);
         guessOn = prefs.getBoolean("guess", true);
         langIdx = prefs.getInt("lang", 0);
@@ -208,22 +220,24 @@ public class MainActivity extends Activity {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         scroll.addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)));
 
-        Button start = mkBtn("▶ START", new View.OnClickListener() {
+        btnRun = mkBtn("", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                startAll();
+                if (runningAll) {
+                    stopAll();
+                } else {
+                    startAll();
+                }
             }
         });
-        start.setBackgroundColor(0xFF1B7F3B);
-        bar.addView(start);
-        Button stop = mkBtn("■ STOP", new View.OnClickListener() {
+        bar.addView(btnRun);
+        btnActive = mkBtn("", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                stopAll();
+                activeDialog();
             }
         });
-        stop.setBackgroundColor(0xFFB3261E);
-        bar.addView(stop);
+        bar.addView(btnActive);
         bar.addView(mkBtn("◀", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -489,13 +503,35 @@ public class MainActivity extends Activity {
         return accounts.isEmpty() ? pageSize : Math.min(accounts.size(), MAX_ACCOUNTS);
     }
 
+    private int groups() {
+        return Math.max(1, (total() + Math.max(1, activeN) - 1) / Math.max(1, activeN));
+    }
+
+    private int groupFrom() {
+        return Math.min(group, groups() - 1) * Math.max(1, activeN);
+    }
+
+    private int groupTo() {
+        return Math.min(total(), groupFrom() + Math.max(1, activeN));
+    }
+
+    // ko'rinadigan sahifalar soni (faqat joriy guruh ichida)
     private int pages() {
-        int t = total();
-        return Math.max(1, (t + pageSize - 1) / pageSize);
+        return Math.max(1, (groupTo() - groupFrom() + pageSize - 1) / pageSize);
+    }
+
+    private void refreshRun() {
+        if (btnRun == null) {
+            return;
+        }
+        btnRun.setText(runningAll ? "■ STOP" : "▶ START");
+        btnRun.setBackgroundColor(runningAll ? 0xFFB3261E : 0xFF1F6FB2);
     }
 
     private void refreshButtons() {
-        btnPage.setText("Sahifa " + (page + 1) + "/" + pages() + " · faol " + webs.size());
+        btnPage.setText("Guruh " + (Math.min(group, groups() - 1) + 1) + "/" + groups() + " · sahifa " + (page + 1) + "/" + pages());
+        btnActive.setText("Faol: " + webs.size() + " / " + total());
+        refreshRun();
         btnSpeed.setText("Tezlik: " + SPEED_LABEL[speedIdx]);
         btnAi.setText(aiOn ? "AI: ON" : "AI: OFF");
         btnGuess.setText(guessOn ? "Taxmin: ON" : "Taxmin: OFF");
@@ -634,34 +670,72 @@ public class MainActivity extends Activity {
     }
 
     private void goPage(int p) {
-        if (p < 0 || p >= pages()) {
-            return;
-        }
-        page = p;
-        prefs.edit().putInt("page", page).apply();
-        if (!webs.isEmpty() && p >= batchStart && p < batchStart + par()) {
+        int pp = pages();
+        if (p >= 0 && p < pp) {
+            page = p;
             focused = -1;
             layoutCells();
             refreshButtons();
-        } else {
-            build();
+            return;
         }
+        int g = groups();
+        if (g <= 1) {
+            return;
+        }
+        group = (p >= pp) ? (group + 1) % g : (group - 1 + g) % g;
+        page = 0;
+        prefs.edit().putInt("group", group).apply();
+        build();
     }
 
     private void askPage() {
         final EditText et = new EditText(this);
         et.setInputType(InputType.TYPE_CLASS_NUMBER);
-        et.setHint("1 - " + pages());
+        et.setHint("1 - " + groups());
         new AlertDialog.Builder(this)
-                .setTitle("Sahifaga o'tish")
+                .setTitle("Qaysi guruhga o'tish (1 guruh = " + activeN + " akkaunt)")
                 .setView(et)
                 .setPositiveButton("O'tish", new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
                         try {
-                            goPage(Integer.parseInt(et.getText().toString().trim()) - 1);
+                            int g = Integer.parseInt(et.getText().toString().trim()) - 1;
+                            if (g >= 0 && g < groups()) {
+                                group = g;
+                                page = 0;
+                                prefs.edit().putInt("group", group).apply();
+                                build();
+                            }
                         } catch (Exception e) {
                             // e'tiborsiz
+                        }
+                    }
+                })
+                .setNegativeButton("Bekor", null)
+                .show();
+    }
+
+    private void activeDialog() {
+        final EditText et = new EditText(this);
+        et.setInputType(InputType.TYPE_CLASS_NUMBER);
+        et.setText(String.valueOf(activeN));
+        new AlertDialog.Builder(this)
+                .setTitle("Bir vaqtda nechta akkaunt ishlasin?")
+                .setMessage("Jami: " + total() + " ta. Shuncha akkaunt birdaniga ishlaydi; har biri " + quota
+                        + " ta urinishdan keyin keyingi guruhga o'tiladi, oxiridan yana boshiga. Ko'p bo'lsa telefon sekinlashishi yoki ilova yopilishi mumkin.")
+                .setView(et)
+                .setPositiveButton("Saqlash", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        try {
+                            int n = Math.max(1, Math.min(MAX_ACCOUNTS, Integer.parseInt(et.getText().toString().trim())));
+                            activeN = n;
+                            group = 0;
+                            page = 0;
+                            prefs.edit().putInt("activeN", n).putInt("group", 0).apply();
+                            build();
+                        } catch (Exception e) {
+                            Toast.makeText(MainActivity.this, "Raqam kiriting", Toast.LENGTH_SHORT).show();
                         }
                     }
                 })
@@ -683,14 +757,17 @@ public class MainActivity extends Activity {
         accOf.clear();
         grid.removeAllViews();
         focused = -1;
+        if (group >= groups()) {
+            group = 0;
+        }
         if (page >= pages()) {
             page = 0;
         }
-        int pp = par();
-        batchStart = (page / pp) * pp;
-        int from = batchStart * pageSize;
-        int to = Math.min(total(), (batchStart + pp) * pageSize);
+        int from = groupFrom();
+        int to = groupTo();
         int n = Math.max(0, to - from);
+        attempts = new int[n];
+        lastSeen = new int[n];
         okCnt = new int[n];
         lastOk = new int[n];
         lastChange = new long[n];
@@ -829,7 +906,7 @@ public class MainActivity extends Activity {
         }
         int cw = gw / cols;
         int ch = gh / rows;
-        int vStart = page * pageSize;
+        int vStart = groupFrom() + page * pageSize;
         for (int i = 0; i < n; i++) {
             int pos = accOf.get(i) - vStart;
             if (pos >= 0 && pos < pageSize) {
@@ -1507,6 +1584,7 @@ public class MainActivity extends Activity {
     // ---------- umumiy START / STOP va sahifalarni avtomatik almashtirish ----------
     private void startAll() {
         runningAll = true;
+        refreshRun();
         startKeepAlive(true);
         long now = System.currentTimeMillis();
         pageStart = now;
@@ -1519,7 +1597,7 @@ public class MainActivity extends Activity {
         callAll("start()");
         handler.removeCallbacks(monitor);
         handler.postDelayed(monitor, 3000);
-        Toast.makeText(this, "START: " + total() + " ta akkaunt, bir vaqtda " + webs.size() + " ta ishlaydi, qolganlari navbat bilan", Toast.LENGTH_LONG).show();
+        Toast.makeText(this, "START: " + total() + " ta akkaunt, bir vaqtda " + webs.size() + " ta; har biri " + quota + " urinishdan keyin keyingi guruh", Toast.LENGTH_LONG).show();
     }
 
     private void startKeepAlive(boolean on) {
@@ -1545,6 +1623,8 @@ public class MainActivity extends Activity {
     private void stopAll() {
         startKeepAlive(false);
         runningAll = false;
+        refreshRun();
+        runningAll = false;
         handler.removeCallbacks(monitor);
         callAll("stop()");
     }
@@ -1563,48 +1643,48 @@ public class MainActivity extends Activity {
     private void checkPage() {
         long now = System.currentTimeMillis();
         boolean allDone = !webs.isEmpty();
-        for (int i = 0; i < webs.size(); i++) {
-            if (okCnt[i] != lastOk[i]) {
-                lastOk[i] = okCnt[i];
-                lastChange[i] = now;
-            }
-            boolean quotaDone = okCnt[i] - (i < quotaBase.length ? quotaBase[i] : 0) >= quota;
+        for (int i = 0; i < webs.size() && i < attempts.length; i++) {
+            boolean quotaDone = attempts[i] >= quota;
             boolean stalled = (now - lastChange[i] > STALL_MS) && (now - pageStart > STALL_MS);
             if (!quotaDone && !stalled) {
                 allDone = false;
             }
         }
-        boolean timeUp = now - pageStart > pageMinutes * 60000L;
+        boolean timeUp = pageMinutes > 0 && now - pageStart > pageMinutes * 60000L;
         if (allDone || timeUp) {
-            int pp = par();
-            if (pages() <= pp) {
-                // hamma akkaunt bir vaqtda ishlayapti: hisoblagichlarni yangilab davom etamiz
+            if (groups() <= 1) {
+                // barcha akkauntlar bitta guruhda: hisobni yangilab, davom etamiz
                 pageStart = now;
-                for (int i = 0; i < lastChange.length; i++) {
+                for (int i = 0; i < attempts.length; i++) {
+                    attempts[i] = 0;
                     lastChange[i] = now;
-                    lastOk[i] = okCnt[i];
                 }
-                quotaBase = okCnt.clone();
             } else {
-                int next = batchStart + pp;
-                if (next >= pages()) {
-                    next = 0;
-                }
-                page = next;
-                prefs.edit().putInt("page", page).apply();
+                group = (group + 1) % groups();
+                page = 0;
+                prefs.edit().putInt("group", group).apply();
                 build();
-                quotaBase = new int[webs.size()];
+                Toast.makeText(this, "Keyingi guruh: " + (group + 1) + "/" + groups(), Toast.LENGTH_SHORT).show();
             }
             return;
         }
         for (int i = 0; i < webs.size(); i++) {
             final int idx = i;
-            webs.get(i).evaluateJavascript("window.__murodApi?window.__murodApi.status():'{}'", new ValueCallback<String>() {
+            final WebView w = webs.get(i);
+            w.evaluateJavascript("window.__murodApi?window.__murodApi.status():'{}'", new ValueCallback<String>() {
                 @Override
                 public void onReceiveValue(String v) {
                     JSONObject o = statusOf(v);
-                    if (o != null && idx < okCnt.length) {
-                        okCnt[idx] = o.optInt("ok");
+                    if (o == null || idx >= attempts.length || idx >= webs.size() || webs.get(idx) != w || !o.has("ok")) {
+                        return;
+                    }
+                    int ok = o.optInt("ok");
+                    int add = ok >= lastSeen[idx] ? ok - lastSeen[idx] : ok;   // sahifa qayta yuklansa hisob 0 dan boshlanadi
+                    lastSeen[idx] = ok;
+                    if (add > 0) {
+                        attempts[idx] += add;
+                        okCnt[idx] = attempts[idx];
+                        lastChange[idx] = System.currentTimeMillis();
                     }
                 }
             });
@@ -1668,12 +1748,12 @@ public class MainActivity extends Activity {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(16), dp(8), dp(16), dp(8));
         TextView t1 = new TextView(this);
-        t1.setText("Har akkaunt nechta savol javob bergach keyingi sahifaga o'tilsin:");
+        t1.setText("Har bir akkaunt nechta urinishdan (to'g'ri yoki xato javob bosish) keyin keyingi guruhga o'tilsin:");
         final EditText e1 = new EditText(this);
         e1.setInputType(InputType.TYPE_CLASS_NUMBER);
         e1.setText(String.valueOf(quota));
         TextView t2 = new TextView(this);
-        t2.setText("Bir sahifa uchun eng ko'pi bilan necha daqiqa:");
+        t2.setText("Bir guruh uchun vaqt chegarasi, daqiqa (0 = cheksiz):");
         final EditText e2 = new EditText(this);
         e2.setInputType(InputType.TYPE_CLASS_NUMBER);
         e2.setText(String.valueOf(pageMinutes));
@@ -1681,13 +1761,6 @@ public class MainActivity extends Activity {
         box.addView(e1);
         box.addView(t2);
         box.addView(e2);
-        TextView t3 = new TextView(this);
-        t3.setText("Bir vaqtda ishlaydigan sahifalar soni (1 sahifa = " + pageSize + " akkaunt). Hammasi ishlaydi, faqat bittasi ekranda ko'rinadi. Juda ko'p bo'lsa telefon sekinlashadi yoki ilova yopiladi:");
-        final EditText e3 = new EditText(this);
-        e3.setInputType(InputType.TYPE_CLASS_NUMBER);
-        e3.setText(String.valueOf(parallelPages));
-        box.addView(t3);
-        box.addView(e3);
         new AlertDialog.Builder(this)
                 .setTitle("Sozlama")
                 .setView(box)
@@ -1696,13 +1769,8 @@ public class MainActivity extends Activity {
                     public void onClick(DialogInterface dialog, int which) {
                         try {
                             quota = Math.max(1, Integer.parseInt(e1.getText().toString().trim()));
-                            pageMinutes = Math.max(1, Integer.parseInt(e2.getText().toString().trim()));
-                            int np = Math.max(1, Math.min(200, Integer.parseInt(e3.getText().toString().trim())));
-                            prefs.edit().putInt("quota", quota).putInt("pageMinutes", pageMinutes).putInt("parallel", np).apply();
-                            if (np != parallelPages) {
-                                parallelPages = np;
-                                build();
-                            }
+                            pageMinutes = Math.max(0, Integer.parseInt(e2.getText().toString().trim()));
+                            prefs.edit().putInt("quota", quota).putInt("pageMinutes", pageMinutes).apply();
                         } catch (Exception e) {
                             Toast.makeText(MainActivity.this, "Raqam kiriting", Toast.LENGTH_SHORT).show();
                         }

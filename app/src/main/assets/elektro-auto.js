@@ -353,35 +353,73 @@ $('clr').onclick = () => { extra = []; save('extra', extra); rebuildM(); refresh
 // ---------- Eslab qolish: sayt javobdan keyin to'g'ri variantni yashil qiladi ----------
 function rgb(s) { const m = String(s || '').match(/rgba?\(([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+))?/); return m ? { r: +m[1], g: +m[2], b: +m[3], a: m[4] === undefined ? 1 : +m[4] } : null; }
 function greenish(c) { return !!c && c.a > 0.3 && c.g > c.r + 10 && c.g > c.b + 4 && c.g >= 140; }
+function isGreenAny(n) {
+  try {
+    const cs = getComputedStyle(n);
+    const cols = [cs.backgroundColor, cs.borderTopColor, cs.borderLeftColor, cs.borderRightColor, cs.borderBottomColor, cs.outlineColor];
+    const bs = cs.boxShadow; if (bs && bs !== 'none') { const m = bs.match(/rgba?\([^)]+\)/g); if (m) cols.push(...m); }
+    for (const c of cols) if (greenish(rgb(c))) return true;
+    const cl = String(n.className && n.className.baseVal !== undefined ? n.className.baseVal : n.className || '');
+    if (/(^|[^a-z])(correct|success|right|is-true|green)([^a-z]|$)/i.test(cl) && !/(in|un)correct|wrong|error|danger/i.test(cl)) return true;
+  } catch (e) {}
+  return false;
+}
 function isGreenOpt(el) {
+  { const ns = [el].concat(Array.from(el.querySelectorAll('*')).slice(0, 8)); for (let a = el.parentElement, i = 0; a && i < 3 && rawTxt(a) === rawTxt(el); a = a.parentElement, i++) ns.push(a); if (ns.some(isGreenAny)) return true; }
   const nodes = [el].concat(Array.from(el.querySelectorAll('*')).slice(0, 6));
   for (let a = el.parentElement, i = 0; a && i < 3 && rawTxt(a) === rawTxt(el); a = a.parentElement, i++) nodes.push(a);
   for (const n of nodes) { try { const cs = getComputedStyle(n); if (greenish(rgb(cs.backgroundColor)) || (greenish(rgb(cs.borderTopColor)) && parseFloat(cs.borderTopWidth) >= 1)) return true; } catch (e) {} }
   return false;
 }
 const learnedSigs = new Set(), aiPending = new Map(), unkLogged = new Set();
+// Javobdan keyingi natija: "To'g'ri!" / "Noto'g'ri" yozuvi + yashil (to'g'ri) variant.
+// Rang animatsiya bilan kech chiqishi mumkin, shuning uchun 3,5 soniyagacha kutamiz va "Keyingi savol" ni bosmaymiz.
+let lastPick = null, fbStart = 0, fbKey = '';
+function verdictOf(S) {
+  for (const { t } of S) {
+    if (t.length > 30) continue;
+    const f = FOLD(t).replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (/^nutugri( |$)/.test(f)) return 'bad';
+    if (/^tugri( |$)/.test(f)) return 'ok';
+  }
+  return '';
+}
 function learnFromFeedback(S) {
-  if (!cfg.learn) return;
-  const d = detect(S); if (!d) return;
-  const sig = hash(norm(d.q) + '|' + d.opts.map(norm).join('|')); if (learnedSigs.has(sig)) return;
-  const green = d.els.map((e, i) => (isGreenOpt(e) ? i : -1)).filter(i => i >= 0);
-  if (green.length !== 1) return;
+  if (!cfg.learn) return '';
+  const now = Date.now(), d = detect(S), v = verdictOf(S);
+  let q, opts, sig;
+  if (d) { q = d.q; opts = d.opts; sig = hash(norm(d.q) + '|' + d.opts.map(norm).join('|')); }
+  else if (lastPick && now - lastPick.at < 30000) { q = lastPick.q; opts = lastPick.opts; sig = lastPick.sig; }
+  else return '';
+  if (learnedSigs.has(sig)) return '';
+  if (fbKey !== sig) { fbKey = sig; fbStart = now; }
+  const picked = (lastPick && lastPick.sig === sig) ? lastPick.idx : -1;
+  let gi = -1;
+  if (d) {
+    const green = d.els.map((e, i) => (isGreenOpt(e) ? i : -1)).filter(i => i >= 0);
+    if (v === 'bad') { const g2 = green.filter(i => i !== picked); if (g2.length === 1) gi = g2[0]; }
+    else if (green.length === 1) gi = green[0];
+    else if (v === 'ok' && green.includes(picked)) gi = picked;
+  }
+  if (gi < 0 && v === 'ok' && picked >= 0) gi = picked;          // "To'g'ri!": bosilgan javob to'g'ri
+  if (gi < 0) { if (now - fbStart < 3500) return 'wait'; learnedSigs.add(sig); log('⚠ To\'g\'ri javob aniqlanmadi: ' + q.slice(0, 40)); return ''; }
   learnedSigs.add(sig); if (learnedSigs.size > 2000) learnedSigs.clear();
-  const gi = green[0], correct = d.opts[gi], key = keyOf(d.q), qq = stripNum(d.q);
-  nrep('correct', key, { q: qq, a: stripOpt(correct) });
+  const correct = opts[gi], key = keyOf(q), qq = stripNum(q);
+  nrep('correct', key, { q: qq, a: stripOpt(correct) });       // To'g'ri javoblar: har savol bir marta (kalit bo'yicha)
   const guess = aiPending.get(sig);
-  if (guess) { aiPending.delete(sig); const ok = guess.idx === gi; if (ok) stats.aiOk++; else stats.aiBad++; nrep('ai', key, { q: qq, ai: guess.opt, correct, ok }); log(`🤖 AI taxmini ${ok ? 'TO\'G\'RI' : 'XATO'} chiqdi`); }
-  const r = answerAll(d.q, d.opts);
-  if (r.status === 'ok' && r.idx === gi) { refresh(); return; }          // baza to'g'ri bilgan
-  const wasWrong = r.status === 'ok' && !guess;                           // bazadagi/yodlangan javob XATO chiqdi
+  if (guess) { aiPending.delete(sig); const ok = guess.idx === gi; if (ok) stats.aiOk++; else stats.aiBad++; nrep('ai', key, { q: qq, ai: guess.opt, correct, ok }); }
+  const r = answerAll(q, opts);
+  if (r.status === 'ok' && r.idx === gi) { refresh(); return 'done'; }          // baza/yodlangan to'g'ri bilgan
+  const wasWrong = r.status === 'ok' && !guess;
   if (wasWrong) {
-    stats.wrong++; nrep('wrong', key, { q: qq, ours: d.opts[r.idx], correct, how: r.how });
+    stats.wrong++; nrep('wrong', key, { q: qq, ours: opts[r.idx], correct, how: r.how });
     if (key && !removed.has(key)) { removed.add(key); if (NB) { try { NB.putRemoved(key); } catch (e) {} } else save('removed', Array.from(removed)); rebuildM(); }
-  } else if (r.status !== 'ok') nrep('unknown', key, { q: qq, opts: d.opts, correct });
+  } else if (r.status !== 'ok') nrep('unknown', key, { q: qq, opts, correct });
   const entry = [qq, stripOpt(correct), '', '', Date.now()];
   learned = learned.filter(x => keyOf(x[0]) !== key); learned.push(entry); storeLearned(entry, key); ML = buildMatcher(learned);
   refresh();
-  log(`📚 Eslab qoldim: ${d.q.slice(0, 40)}… → ${correct.slice(0, 40)}` + (wasWrong ? '  (XATO edi: bazadan o\'chirildi, hisobotga yozildi)' : ''));
+  log(`📚 Eslab qoldim: ${q.slice(0, 40)}… → ${correct.slice(0, 40)}` + (wasWrong ? '  (XATO edi: tuzatildi)' : ''));
+  return 'done';
 }
 function syncLearned() { try {
   if (NB) { const e2 = nativeJson('getExtra', null); if (e2 && e2.length !== extra.length) { extra = e2; rebuildM(); } const r2 = nativeJson('getRemoved', null); if (r2 && r2.length !== removed.size) { removed = new Set(r2); rebuildM(); } } const f = loadLearned(); const lf = f.length ? f[f.length - 1][4] : 0, ll = learned.length ? learned[learned.length - 1][4] : 0; if (f.length !== learned.length || lf !== ll) { learned = f; ML = buildMatcher(learned); refresh(); } } catch (e) {} }
@@ -552,7 +590,8 @@ async function tick() {
     // 1) Javob berilgan -> "Keyingi savol" (to'g'ri bo'lsa yashil, xato bo'lsa qizil tugma)
     const nb = findByWords(NEXT_W, S);
     if (nb) {
-      idleSince = 0; kind = 'javob'; learnFromFeedback(S);
+      idleSince = 0; kind = 'javob';
+      if (learnFromFeedback(S) === 'wait') return;
       if (!cfg.next || now - lastNextAt < 1000) return;
       await sleep(dly()); press(nb, 0); lastNextAt = Date.now(); clickedSig = ''; clickTries = 0;
       log('Keyingi savol ▶');
@@ -590,6 +629,7 @@ async function tick() {
         }
         mark(el, r.conf ? '#22c55e' : '#f59e0b'); await sleep(dly());
         press(el, Math.min(clickTries, 2)); clickedSig = sig; lastClickAt = Date.now(); dirty = true;
+        lastPick = { sig, q: d.q, opts: d.opts.slice(), idx: r.idx, at: Date.now() };
       } else {
         if (cfg.waitUnk) { if (unkWaitSig !== sig) { unkWaitSig = sig; unkWaitStart = now; log('Noma\'lum savol — 8 s ichida qo\'lda javob bering, eslab qolaman'); } if (now - unkWaitStart < 8000) return; }
         if (sig === lastUnkSig && now - lastUnkAt < 2500) return;
