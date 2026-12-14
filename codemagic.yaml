@@ -38,6 +38,8 @@ workflows:
       branch_patterns:
         - pattern: main
           include: true
+        - pattern: build-ultimate-x
+          include: true
     cache: *cache
     scripts:
       - *sdk

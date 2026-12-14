@@ -22,6 +22,8 @@ import com.murodai.app.ui.screens.AiHubScreen
 import com.murodai.app.ui.screens.AiScreenScreen
 import com.murodai.app.ui.screens.BrowserScreen
 import com.murodai.app.ui.screens.ChatScreen
+import com.murodai.app.ui.screens.DashboardScreen
+import com.murodai.app.ui.screens.ModelCenterScreen
 import com.murodai.app.ui.screens.GamesScreen
 import com.murodai.app.ui.screens.HomeScreen
 import com.murodai.app.ui.screens.KnowledgeScreen
@@ -36,6 +38,7 @@ object Routes {
     const val HOME = "home"; const val CHAT = "chat"; const val BROWSER = "browser"; const val SCREEN = "screen"
     const val TUTOR = "tutor"; const val GAMES = "games"; const val VOICE = "voice"; const val STUDIO = "studio"
     const val LAB = "lab"; const val KNOWLEDGE = "knowledge"; const val AIHUB = "aihub"; const val AGENTS = "agents"; const val SETTINGS = "settings"
+    const val DASHBOARD = "dashboard"; const val MODELCENTER = "modelcenter"
 }
 
 private data class BottomTab(val route: String, val emoji: String, val title: String)
@@ -90,6 +93,9 @@ fun MurodRoot(g: AppGraph) {
                     Routes.AIHUB -> AiHubScreen(g, onBack)
                     Routes.AGENTS -> AgentsScreen(g, onBack, ::go)
                     Routes.SETTINGS -> SettingsScreen(g, onBack, ::go)
+                    Routes.DASHBOARD -> DashboardScreen(g, onBack, ::go)
+                    Routes.MODELCENTER -> ModelCenterScreen(g, onBack)
+                    else -> HomeScreen(g, ::go, openChat)
                 }
             }
         }

@@ -8,6 +8,7 @@ class MurodApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.murodai.app.buildx.telemetry.CrashRecorder.install(this)
         graph = AppGraph(this)
         graph.start()
     }

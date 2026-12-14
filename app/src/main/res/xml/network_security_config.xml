@@ -2,4 +2,9 @@
 <network-security-config>
     <!-- Faqat HTTPS. Cleartext (http://) taqiqlangan. -->
     <base-config cleartextTrafficPermitted="false" />
+    <!-- Istisno: faqat SHU telefondagi lokal AI serverlar (Termux'dagi Ollama, llama.cpp server). Tashqi tarmoqqa http yo'q. -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
 </network-security-config>

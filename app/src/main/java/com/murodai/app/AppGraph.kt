@@ -71,6 +71,9 @@ class AppGraph(val app: Application) {
     val tools = BuiltinTools(web, db, learner, hub, agents) { settings.value }
     val agent = AgentRunner(hub, db, tools)
     val chat by lazy { ChatController(this) }
+
+    /** MUROD BUILD ULTIMATE X yadrosi: hodisalar, vazifalar daftari, model federatsiyasi, telemetriya. */
+    val buildx by lazy { com.murodai.app.buildx.BuildXGraph(this) }
     val tutorChat by lazy { TutorController(this) }
 
     /** Model yuklab olish/import holati (ekrandan chiqilganda ham davom etadi). */
@@ -115,6 +118,7 @@ class AppGraph(val app: Application) {
     fun navigate(route: String) { _nav.tryEmit(route) }
 
     fun start() {
+        buildx.start()
         library.cleanup()
         scope.launch {
             val s = settingsRepo.settings.first()

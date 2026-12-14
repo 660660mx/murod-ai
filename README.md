@@ -18,6 +18,14 @@ Kotlin + Jetpack Compose (Material 3). v1.0 noldan yangi arxitekturada qayta yoz
 | **🎨 Studiya** | OCR va obyekt aniqlash (ML Kit, offlayn), foto muharrir, GIF va MP4 yaratish |
 | **🧪 Laboratoriya** | HTML/CSS/JS muharrir, sandbox'da ishga tushirish, konsol, JS REPL, AI bilan ilova/o'yin yaratish va tuzatish, ZIP eksport |
 
+## MUROD BUILD ULTIMATE X (1-bosqich, `build-ultimate-x` shoxobchasi)
+
+- **📊 Boshqaruv markazi** — jonli dashboard: 5 ta alohida skor (formula va dalil bilan), dalilli AI tavsiyalar,
+  vazifalar daftari, «Tizimni tekshirish», RAM/heap/CPU/xotira/harorat, AI chaqiriqlari statistikasi, hodisalar jurnali.
+- **🧬 Model markazi** — istalgan provayder: OpenAI-mos, Anthropic, Gemini, Ollama/llama.cpp (127.0.0.1), maxsus HTTP shablon.
+  Imkoniyat profili, «Ulanishni sinash», vazifa bo'yicha avtomatik model tanlash va zaxira.
+- Audit: `docs/BUILD_X_AUDIT.md` · Reja va holat matritsasi: `docs/BUILD_X_ROADMAP.md`
+
 ## Arxitektura
 
 ```
