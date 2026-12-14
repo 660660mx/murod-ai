@@ -55,6 +55,10 @@ import java.util.Calendar
 private data class Module(val route: String, val emoji: String, val title: String, val sub: String, val brush: Brush)
 
 private val modules = listOf(
+    Module(Routes.COMMAND, "🎯", "AI buyruq markazi", "Ovoz yoki matn: yarat, top, o'zgartir, build qil", gradientOf(Color(0xFF7C3AED), Color(0xFFDB2777))),
+    Module(Routes.PROJECTS, "📁", "Loyihalar", "Fayllar, jonli ko'rish, versiyalar, GitHub", gradientOf(Color(0xFF0EA5E9), Teal)),
+    Module(Routes.RESEARCH, "🌍", "Internet va tadqiqot", "Google, Bing, Yandex, AI saytlar, brauzer agenti", gradientOf(Color(0xFF2563EB), Color(0xFF22C55E))),
+    Module(Routes.BUILDCENTER, "🏗", "Build markazi", "Codemagic: APK, iOS, Flutter — telefondan", gradientOf(Color(0xFF334155), Amber)),
     Module(Routes.DASHBOARD, "📊", "Boshqaruv markazi", "Build X: jonli holat, tavsiyalar, tekshiruv", gradientOf(Color(0xFF0F172A), Teal)),
     Module(Routes.MODELCENTER, "🧬", "Model markazi", "Istalgan AI: qo'shish, sinash, marshrut", gradientOf(Indigo, Color(0xFF0EA5E9))),
     Module(Routes.CHAT, "🧠", "Super agent", "Qidiradi, o'rganadi, AI'larni boshqaradi", gradientOf(Indigo, Violet)),

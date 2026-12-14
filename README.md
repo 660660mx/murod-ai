@@ -24,6 +24,14 @@ Kotlin + Jetpack Compose (Material 3). v1.0 noldan yangi arxitekturada qayta yoz
   vazifalar daftari, «Tizimni tekshirish», RAM/heap/CPU/xotira/harorat, AI chaqiriqlari statistikasi, hodisalar jurnali.
 - **🧬 Model markazi** — istalgan provayder: OpenAI-mos, Anthropic, Gemini, Ollama/llama.cpp (127.0.0.1), maxsus HTTP shablon.
   Imkoniyat profili, «Ulanishni sinash», vazifa bo'yicha avtomatik model tanlash va zaxira.
+- **🎯 AI buyruq markazi** — ovoz yoki matn: «… yarat», «… qidir», «GitHub'dan … ko'chir», «barcha AI'lardan so'ra», «build qil».
+  Reja → bajarish → statik tekshiruv → o'z-o'zini tuzatish → natija. Rejimlar: Tezkor, Professional, Avtonom, Avval tadqiqot.
+- **📁 Loyihalar** — fayllar va tahrir, jonli ko'rish (konsol bilan), versiyalar/rollback, diff, talablar matritsasi,
+  GitHub'ga yuklash, ZIP, birlashtirish, PWA / Capacitor / Flutter / Godot to'plamlari.
+- **🌍 Internet va tadqiqot** — bir vaqtda ko'p qidiruv tizimi, sahifalarni o'qib AI javob (manbalar bilan), haqiqiy brauzerda
+  Google/Bing/Yandex/AI saytlari, brauzer agenti (xavfli amallar faqat tasdiq bilan).
+- **🏗 Build markazi** — Codemagic API: build boshlash, holat, APK/IPA yuklab olish — telefondan.
+- To'liq spetsifikatsiya: `docs/OMEGA_MASTER_PROMPT.md`
 - Audit: `docs/BUILD_X_AUDIT.md` · Reja va holat matritsasi: `docs/BUILD_X_ROADMAP.md`
 
 ## Arxitektura

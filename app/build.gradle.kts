@@ -15,8 +15,8 @@ android {
         applicationId = "com.murodai.app"
         minSdk = 33
         targetSdk = 35
-        versionCode = 11
-        versionName = "1.1.0-buildx"
+        versionCode = 12
+        versionName = "1.2.0-omega"
         ndk { abiFilters += listOf("arm64-v8a") }
         buildConfigField("boolean", "LITERT_ENABLED", liteRtEnabled.toString())
         buildConfigField("boolean", "LLAMA_ENABLED", llamaEnabled.toString())

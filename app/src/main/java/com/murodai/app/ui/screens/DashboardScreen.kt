@@ -178,8 +178,13 @@ fun DashboardScreen(g: AppGraph, onBack: (() -> Unit)?, go: (String) -> Unit) {
 
             item {
                 Panel {
-                    Header("D · Brauzer agenti · Build · Testlar")
-                    Hint("$NA — bu modullar keyingi bosqichlarda ulanadi (docs/BUILD_X_ROADMAP.md). Soxta raqam ko'rsatilmaydi.")
+                    Header("D · Brauzer agenti · Orkestrator · Loyihalar")
+                    val blog by x.browser.log.collectAsStateWithLifecycle()
+                    val runs by x.orchestrator.runs.collectAsStateWithLifecycle()
+                    Kv("Brauzer harakatlari", if (blog.isEmpty()) "hali yo'q" else "${blog.size} · rad etilgan ${blog.count { it.decision.name == "DENY" }} · tasdiq so'ralgan ${blog.count { it.decision.name == "CONFIRM" }}")
+                    Kv("Buyruqlar", if (runs.isEmpty()) "hali yo'q" else "${runs.size} · bajarilmoqda ${runs.count { it.running }} · xato ${runs.count { it.error != null }}")
+                    Kv("Loyihalar", "${x.workspace.list().size}")
+                    Kv("Unit-test qamrovi", "$NA (qurilmada o'lchanmaydi; CI testlari build log'ida)")
                 }
             }
 

@@ -20,6 +20,33 @@ Belgilar: ✅ amalga oshirilgan va test bilan tekshirilgan · 🟡 amalga oshiri
 | Jonli dashboard + o'z-o'zini tekshirish | 🟡 | `ui/screens/DashboardScreen.kt`, `BuildXGraph.runDiagnostics` |
 | Crash yozuvi | 🟡 | `CrashRecorder` |
 
+
+## Bajarilgan (2-bosqich: OMEGA — ishlaydigan vertikal kesim)
+
+| Qism | Holat | Fayl |
+|---|---|---|
+| Ko'p loyihali ish maydoni: yaratish, fayllar, checkpoint/rollback, ZIP import/eksport, birlashtirish, nusxa | ✅ (17 test) | `buildx/project/Workspace.kt` |
+| Xavfsiz arxiv ochish (path traversal, zip-bomb), SHA-256 | ✅ | `ZipSafety`, `Workspace.sha256` |
+| Qatorma-qator diff (patch ko'rinishi) | ✅ | `buildx/project/LineDiff.kt` |
+| Buyruqni tushunish (uz/ru/en, oflayn) + AI aniqlashtirish | ✅ | `orchestrator/AiProtocol.kt` |
+| AI javobidan fayllar to'plamini xavfsiz ajratish, talablar matritsasi | ✅ | `BundleParser`, `Requirement`, `ImplStatus` |
+| Statik tekshiruv: buzilgan havolalar, JSON, qavslar balansi, qisqartirilgan kod | ✅ | `orchestrator/Engineering.kt` |
+| O'z-o'zini tuzatish sikli (tekshiruv → AI tuzatish → qayta tekshiruv) | 🟡 🔌 | `Orchestrator.verifyAndHeal` |
+| Mustaqil AI ko'rib chiqish (boshqa provayder modeli) → REVIEW.md | 🟡 🔌 | `Orchestrator.review` |
+| Kontekst tanlash (butun loyiha emas, tegishli fayllar) | ✅ | `ContextSelector` |
+| Bosh orkestrator: yaratish, o'zgartirish, tadqiqot, GitHub, barcha AI'lardan so'rash, build | 🟡 🔌 | `orchestrator/Orchestrator.kt` |
+| Ko'p manbali qidiruv (DDG, Bing, Vikipediya, GitHub, Stack Overflow, Google/Brave API) | 🟡 | `web/ResearchEngine.kt`, `SearchEngines.kt` |
+| Brauzer agenti: element xaritasi, bosish, yozish, tanlash, avtopilot, harakatlar jurnali | 🟡 (skriptlar Chromium'da sinaldi) | `browser/AgentBrowser.kt`, `BrowserActions.kt` |
+| Brauzer xavfsizligi: parolga yozmaydi, xarid/yuborish — tasdiq, prompt injection belgisi | ✅ | `ActionPolicy`, `UntrustedContent` |
+| GitHub: qidirish, ko'chirish (zipball, papka), litsenziya ogohlantirishi, yuklash (Git Data API) | 🟡 🔌 | `github/GitHubClient.kt` |
+| Codemagic: build boshlash, kuzatish, bekor qilish, artefakt havolasi | 🟡 ☁ | `build/CodemagicClient.kt` |
+| Build to'plamlari: Capacitor APK, Flutter (Android + iOS tekshiruv), PWA, Godot 4 | ✅ | `build/BuildKits.kt` |
+| Jonli ko'rish (https://project.local, konsol xatolari) | 🟡 | `ProjectPreview` |
+| Ovozli buyruq (uz/ru/en) va javobni ovozda o'qish | 🟡 | `VoiceButton`, `CommandCenterScreen` |
+
+Hali qilinmagan (keyingi bosqichlar): Room + migratsiyalar, Hilt, typed hodisalarni diskka yozish, Knowledge Graph,
+Digital Project Twin, Workflow Studio, plaginlar, rus/ingliz interfeysi, kod muharririda sintaksis rang berish.
+
 ## Keyingi bosqichlar (tartib bilan)
 
 | # | Bosqich | Asosiy ish | Cheklov |

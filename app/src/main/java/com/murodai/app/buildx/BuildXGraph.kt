@@ -34,6 +34,16 @@ class BuildXGraph(private val g: AppGraph) {
     val ai = FederatedClient(models, events)
     private val sampler = TelemetrySampler(g.app, g.monitor, g.secrets)
 
+    // --- 2-bosqich (OMEGA): loyihalar, internet, GitHub, brauzer agenti, build, orkestrator ---
+    val vault = com.murodai.app.buildx.core.KeyVault(g.secrets)
+    val workspace = com.murodai.app.buildx.project.Workspace(java.io.File(g.app.filesDir, "buildx_projects"))
+    val github = com.murodai.app.buildx.github.GitHubClient(vault, workspace, g.app.cacheDir)
+    val research = com.murodai.app.buildx.web.ResearchEngine(vault, g.web, ai, events)
+    val codemagic = com.murodai.app.buildx.build.CodemagicClient(vault, events)
+    val browser = com.murodai.app.buildx.browser.AgentBrowser(g.app, ai, events)
+    val orchestrator = com.murodai.app.buildx.orchestrator.Orchestrator(g.scope, workspace, ai, ledger, events, research, github, codemagic, browser, vault)
+        .also { o -> o.bindRegistry({ models.models.value }, { models.providers.value }) }
+
     private val _device = MutableStateFlow<TelemetrySampler.Device?>(null)
     val device: StateFlow<TelemetrySampler.Device?> = _device.asStateFlow()
     private val _snapshot = MutableStateFlow<TelemetrySnapshot?>(null)
