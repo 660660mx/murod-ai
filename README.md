@@ -43,7 +43,7 @@ www/icon-192.png, icon-512.webp
 assets/                   — APK ikonkasi va splash ekran manbalari
 capacitor.config.json     — Android ilova sozlamalari (uz.fergonamet.reminderm)
 codemagic.yaml            — APK yig‘ish jarayoni
-scripts/patch-android.sh  — bildirishnoma ruxsatlari va versiya raqami
+scripts/patch-android.js  — bildirishnoma ruxsatlari va versiya raqami
 ```
 
 ## Ma’lumotlar xavfsizligi
