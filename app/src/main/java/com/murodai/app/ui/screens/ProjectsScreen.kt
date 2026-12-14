@@ -55,7 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.murodai.app.AppGraph
-import com.murodai.app.buildx.build.BuildKits
+import com.murodai.app.buildx.cicd.BuildKits
 import com.murodai.app.buildx.orchestrator.ExecMode
 import com.murodai.app.buildx.orchestrator.Intent
 import com.murodai.app.buildx.orchestrator.IntentRouter

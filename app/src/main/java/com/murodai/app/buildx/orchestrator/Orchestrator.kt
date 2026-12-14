@@ -4,8 +4,8 @@ import com.murodai.app.buildx.ai.FederatedClient
 import com.murodai.app.buildx.ai.ModelRouter
 import com.murodai.app.buildx.ai.TaskKind
 import com.murodai.app.buildx.browser.AgentBrowser
-import com.murodai.app.buildx.build.BuildKits
-import com.murodai.app.buildx.build.CodemagicClient
+import com.murodai.app.buildx.cicd.BuildKits
+import com.murodai.app.buildx.cicd.CodemagicClient
 import com.murodai.app.buildx.core.EventBus
 import com.murodai.app.buildx.core.KeyVault
 import com.murodai.app.buildx.core.LedgerTask

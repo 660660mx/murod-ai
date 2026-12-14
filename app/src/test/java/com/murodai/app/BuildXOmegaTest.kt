@@ -4,8 +4,8 @@ import com.murodai.app.buildx.browser.ActionPolicy
 import com.murodai.app.buildx.browser.ActionType
 import com.murodai.app.buildx.browser.Decision
 import com.murodai.app.buildx.browser.PageElement
-import com.murodai.app.buildx.build.BuildKits
-import com.murodai.app.buildx.build.CodemagicJson
+import com.murodai.app.buildx.cicd.BuildKits
+import com.murodai.app.buildx.cicd.CodemagicJson
 import com.murodai.app.buildx.github.GitHubJson
 import com.murodai.app.buildx.orchestrator.BundleException
 import com.murodai.app.buildx.orchestrator.BundleParser

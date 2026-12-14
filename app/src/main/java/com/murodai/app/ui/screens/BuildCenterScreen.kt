@@ -37,9 +37,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.murodai.app.AppGraph
-import com.murodai.app.buildx.build.CmApp
-import com.murodai.app.buildx.build.CmBuild
-import com.murodai.app.buildx.build.CodemagicJson
+import com.murodai.app.buildx.cicd.CmApp
+import com.murodai.app.buildx.cicd.CmBuild
+import com.murodai.app.buildx.cicd.CodemagicJson
 import com.murodai.app.buildx.core.KeyVault
 import com.murodai.app.buildx.orchestrator.NameKit
 import kotlinx.coroutines.Job
