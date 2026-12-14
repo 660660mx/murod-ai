@@ -25,7 +25,7 @@ Xodimlar, imtihonlar, himoya vositalari, tug‘ilgan kunlar, smena jadvali va bo
 ## Codemagic orqali APK olish (telefondan)
 
 1. Codemagic’ga GitHub akkaunti bilan kiring.
-2. **Add application** tugmasini bosing, keyin GitHub’ni va `elektr-test` repozitoriyini tanlang. Ilova shu repoda alohida `reminder-m` branch’ida turibdi.
+2. **Add application** tugmasini bosing, keyin GitHub’ni va `murod-ai` ilovasini oching. REMINDER M shu repoda alohida `reminder-m` branch’ida turibdi.
 3. Loyiha turi sifatida **codemagic.yaml** ni tanlang. Bu fayl repozitoriyda tayyor turibdi.
 4. **Start new build** tugmasini bosing, keyin `reminder-m` branch va `android-apk` workflow’ni tanlang.
 5. Taxminan 10–15 daqiqada tayyor bo‘lgan `REMINDER-M-2.0.x.apk` faylini **Artifacts** bo‘limidan yuklab oling.
