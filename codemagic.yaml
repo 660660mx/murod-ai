@@ -1,0 +1,36 @@
+workflows:
+  android-apk:
+    name: REMINDER M — Android APK
+    max_build_duration: 60
+    instance_type: linux_x2
+    environment:
+      node: 20
+      java: 17
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+    scripts:
+      - name: Paketlarni o‘rnatish
+        script: npm install
+      - name: Excel kutubxonasini ilova ichiga joylash (internetsiz ishlashi uchun)
+        script: npm run vendor
+      - name: Android loyihasini yaratish
+        script: |
+          if [ ! -d android ]; then npx cap add android; fi
+      - name: Ikonka va splash ekran
+        script: npm run assets
+      - name: Ruxsatlar va versiya raqami
+        script: bash scripts/patch-android.sh
+      - name: Veb-fayllarni Android’ga ko‘chirish
+        script: npx cap sync android
+      - name: APK yig‘ish
+        script: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "app/build/outputs/apk/debug/REMINDER-M-2.0.${BUILD_NUMBER:-1}.apk"
+    artifacts:
+      - android/app/build/outputs/apk/debug/REMINDER-M-*.apk

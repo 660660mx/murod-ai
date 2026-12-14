@@ -1,0 +1,25 @@
+{
+  "name": "reminder-m",
+  "version": "2.0.0",
+  "private": true,
+  "description": "REMINDER M — xodimlar, imtihonlar, himoya vositalari, smena jadvali va muddatlar nazorati (Farg‘ona MET)",
+  "author": "Murodjon",
+  "scripts": {
+    "vendor": "mkdir -p www/vendor && cp node_modules/xlsx/dist/xlsx.full.min.js www/vendor/",
+    "assets": "capacitor-assets generate --android --iconBackgroundColor '#050b1f' --iconBackgroundColorDark '#050b1f' --splashBackgroundColor '#050b1f' --splashBackgroundColorDark '#050b1f'",
+    "sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.0.0",
+    "@capacitor/app": "^6.0.0",
+    "@capacitor/core": "^6.0.0",
+    "@capacitor/filesystem": "^6.0.0",
+    "@capacitor/local-notifications": "^6.0.0",
+    "@capacitor/share": "^6.0.0",
+    "xlsx": "0.18.5"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^6.0.0"
+  }
+}

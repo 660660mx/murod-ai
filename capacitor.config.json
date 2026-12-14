@@ -1,0 +1,15 @@
+{
+  "appId": "uz.fergonamet.reminderm",
+  "appName": "REMINDER M",
+  "webDir": "www",
+  "backgroundColor": "#050b1f",
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "iconColor": "#2F6BFF"
+    }
+  }
+}
