@@ -10,7 +10,7 @@ workflows:
       events:
         - push
       branch_patterns:
-        - pattern: main
+        - pattern: reminder-m
           include: true
     scripts:
       - name: Paketlarni o‘rnatish
