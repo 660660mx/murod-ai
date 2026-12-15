@@ -1,0 +1,670 @@
+3D M1
+
+NEXT-GENERATION AI SPATIAL BROWSER
+
+PROFESSIONAL MASTER DEVELOPMENT SPECIFICATION
+
+Platforma: Android
+Mahsulot turi: AI-powered 3D / AR Spatial Browser
+Asosiy texnologiya: Real-time Computer Vision, AI Hand Tracking, 3D Rendering, Spatial Computing, Physics Simulation
+Asosiy maqsad: Foydalanuvchiga internet sahifalari va virtual obyektlarni haqiqiy qo‘llari bilan fazoda boshqarish imkonini beruvchi, maksimal darajada realistik, tezkor va qulay brauzer yaratish.
+
+---
+
+1. LOYIHANING ASOSIY MAQSADI
+
+3D M1 oddiy internet brauzeri bo‘lib qolmasligi kerak. U telefon kamerasidan foydalanib, foydalanuvchining haqiqiy qo‘llarini aniqlaydigan va ularni brauzerning virtual 3D muhitiga joylashtiradigan innovatsion spatial browser bo‘lishi kerak.
+
+Foydalanuvchi o‘z qo‘llari yordamida brauzer oynalarini, veb-sahifalarni, rasmlarni, videolarni, 3D obyektlarni va virtual boshqaruv elementlarini xuddi ular haqiqiy fazoda joylashgandek boshqara olishi kerak.
+
+Eng muhim talab:
+
+Qo‘l shunchaki kamera tasviri ustiga qo‘yilgan oddiy video yoki 2D qatlam bo‘lmasligi kerak. U virtual muhitning haqiqiy fazoviy elementi sifatida ishlashi kerak.
+
+Qo‘lning:
+
+- 3D koordinatalari;
+- fazodagi joylashuvi;
+- chuqurligi va masofasi;
+- perspektivasi;
+- o‘lchami;
+- harakat tezligi;
+- virtual obyektlarga nisbatan oldinda yoki orqada turishi;
+- yorug‘lik va soyalar bilan o‘zaro ta’siri;
+- barmoqlar orqali obyektlarga tegishi va ularni ushlashi
+
+imkon qadar realistik hisoblanishi kerak.
+
+2. UNIVERSAL HYBRID SPACE
+
+Ilova uch xil fazoviy rejimni qo‘llab-quvvatlasin.
+
+2.1. Screen-Embedded Space
+
+- 3D elementlar telefon ekrani ichida joylashadi.
+- Qo‘llar ekrandagi virtual obyektlar bilan ishlaydi.
+- Oddiy telefonlarda ham foydalanish imkoniyati bo‘ladi.
+- 2D va 3D elementlar birgalikda ishlaydi.
+
+2.2. World-Anchored Space
+
+- Virtual brauzer oynalari AR fazoda joylashtiriladi.
+- Oynalar tanlangan joyga mahkamlanadi.
+- Kamera harakatlanganda virtual obyektlar fazoda o‘z joyini saqlaydi.
+- Masofa, o‘lcham va burchak boshqariladi.
+
+2.3. Free Spatial Space
+
+- Virtual oynalar erkin 3D fazoda harakatlanadi.
+- Foydalanuvchi ularni oldinga, orqaga, yuqoriga va pastga ko‘chira oladi.
+- Bir nechta mustaqil brauzer oynasi mavjud bo‘ladi.
+- Virtual obyektlar bir-biriga nisbatan fazoviy joylashadi.
+
+Uch rejim o‘rtasida tezkor almashish imkoniyati bo‘lsin.
+
+3. CAMERA INTELLIGENCE SYSTEM
+
+Telefonning old va orqa kameralaridan foydalanish imkoniyati yaratilishi kerak.
+
+Funksiyalar:
+
+- Front Camera Mode.
+- Rear Camera Mode.
+- Camera Switching.
+- Qurilma qo‘llasa, ikki kameradan birgalikda foydalanish.
+- Real-time kamera oqimi.
+- Avtomatik yorug‘lik moslashuvi.
+- Kamera fokusini boshqarish.
+- Qo‘l aniqlash hududini sozlash.
+- Kamera kalibrovkasi.
+- Fonni ajratish.
+- Qo‘lni fondan aniqlik bilan ajratish.
+- Kamera sifatini qurilmaga qarab moslashtirish.
+- Kamera uzilishi va qayta ulanishini boshqarish.
+
+Kamera faolligi foydalanuvchiga doim aniq ko‘rsatilsin.
+
+4. AI HAND TRACKING ENGINE
+
+Qo‘llarni real vaqtda aniqlash va kuzatish tizimi yaratilishi kerak.
+
+Asosiy talablar:
+
+- Bir yoki ikki qo‘lni avtomatik aniqlash.
+- Har bir qo‘lni mustaqil kuzatish.
+- Har bir qo‘l uchun 21 ta asosiy landmark nuqtasini kuzatish.
+- Kaft va barmoqlar koordinatalarini aniqlash.
+- Barmoqlarning bukilishi va yozilishini hisoblash.
+- Qo‘l yo‘nalishini aniqlash.
+- Harakat tezligini hisoblash.
+- Qo‘lning kamera va virtual fazodagi joylashuvini hisoblash.
+- Qo‘l yo‘qolganda kuzatuvni to‘xtatish.
+- Qo‘l qayta paydo bo‘lganda uni qayta aniqlash.
+
+Qat’iy qoida:
+
+- Kamerada bitta qo‘l ko‘rinsa, virtual muhitda faqat bitta qo‘l bo‘lsin.
+- Kamerada ikkita qo‘l ko‘rinsa, ikkita qo‘l alohida ko‘rsatilsin.
+- Bir qo‘lni ikkita qilib ko‘rsatish taqiqlanadi.
+- Aniqlanmagan ikkinchi qo‘lni sun’iy ravishda yaratish taqiqlanadi.
+- Chap va o‘ng qo‘l identifikatsiyasi imkon qadar barqaror saqlansin.
+
+5. HYBRID REALISTIC HAND SYSTEM
+
+Haqiqiy kamera tasviri va anatomik jihatdan realistik virtual 3D qo‘l birgalikda ishlaydigan Hybrid Hand texnologiyasi ishlab chiqilsin.
+
+Real Hand Layer
+
+- Kamera orqali olingan haqiqiy qo‘l tasviri.
+- Qo‘l konturini aniqlash.
+- Fonni ajratish.
+- Rang va yorug‘likni moslashtirish.
+
+Virtual 3D Hand Layer
+
+- Anatomik jihatdan to‘g‘ri 3D qo‘l modeli.
+- Realistik barmoq suyaklari va bo‘g‘imlari.
+- Tabiiy bukilish va yozilish.
+- Realistik teri materiali va teksturasi.
+- Barmoqlarning mustaqil animatsiyasi.
+- Kaft va barmoq harakatlarini aniq takrorlash.
+
+Hybrid Rendering
+
+Ikki qatlam bir-biriga moslashtirilsin. Virtual 3D qo‘l real qo‘l harakatini takrorlasin, fazoviy koordinatalar va chuqurlik hisobga olinsin.
+
+Maqsad — foydalanuvchida qo‘li brauzerning virtual dunyosida mavjuddek taassurot uyg‘otish.
+
+6. HAND DEPTH & SPATIAL POSITION ENGINE
+
+Qo‘lning fazodagi masofasi va chuqurligini aniqlash tizimi.
+
+Funksiyalar:
+
+- Kamera bilan qo‘l orasidagi masofani baholash.
+- Qo‘lning virtual Z koordinatasini hisoblash.
+- Yaqin va uzoq masofani farqlash.
+- Masofaga qarab perspektiva va o‘lchamni o‘zgartirish.
+- Qo‘lning virtual obyektlarga nisbatan joylashuvini aniqlash.
+- Qo‘lning fazoda oldinga va orqaga harakatlanishini kuzatish.
+- Har bir qo‘l uchun alohida masofa sozlamalari.
+
+Masofani aniqlashda ARCore Depth imkoniyatlaridan foydalanish; qo‘llab-quvvatlanmaydigan qurilmalarda kompyuter ko‘rishi asosidagi taxminiy chuqurlik baholash usullarini qo‘llash.
+
+Taxminiy chuqurlikni haqiqiy sensor o‘lchovi sifatida ko‘rsatmaslik kerak.
+
+Masofa rejimlari
+
+1. Near — yaqin.
+2. Mid — o‘rta.
+3. Far — uzoq.
+4. Auto — avtomatik.
+5. Custom — foydalanuvchi belgilagan masofa.
+
+7. HAND OCCLUSION ENGINE
+
+Qo‘l va virtual obyektlarning bir-biriga nisbatan oldinda yoki orqada ko‘rinishini boshqarish.
+
+Misollar:
+
+- Qo‘l virtual brauzer oynasi oldida turishi.
+- Qo‘l brauzer oynasining orqa tomoniga o‘tishi.
+- Barmoqlar virtual obyektni qisman yopishi.
+- Obyekt qo‘lning oldida yoki orqasida ko‘rinishi.
+- Bir nechta virtual obyektlarning chuqurlik tartibini saqlash.
+
+Occlusion hisoblashlari qo‘l segmentatsiyasi, chuqurlik xaritasi va virtual kamera koordinatalariga asoslangan bo‘lsin.
+
+Oddiy shaffof qatlam bilan cheklanib qolmasin.
+
+8. REALISTIC SHADOW & LIGHTING ENGINE
+
+Qo‘l va virtual obyektlar orasida tabiiy yorug‘lik va soya effektlari yaratilishi kerak.
+
+Funksiyalar:
+
+- Real-time shadow.
+- Soft Shadow.
+- Contact Shadow.
+- Ambient Occlusion.
+- Dynamic Lighting.
+- Light Direction Estimation.
+- Virtual obyektga tushadigan qo‘l soyasi.
+- Qo‘lga tushadigan virtual yorug‘lik.
+- Masofaga mos soya intensivligi.
+- Obyektlar orasidagi yorug‘lik ta’siri.
+
+Soya va yorug‘lik qurilma imkoniyatiga qarab sifat darajalariga moslashtirilsin.
+
+9. FINGER COLLISION & TOUCH SIMULATION ENGINE
+
+Barmoqlar virtual obyektlarga tegishi, bosishi va ushlashi mumkin bo‘lsin.
+
+Funksiyalar:
+
+- Finger-to-Object Collision.
+- Fingertip Contact Detection.
+- Virtual Button Press.
+- Touch Simulation.
+- Grab Detection.
+- Release Detection.
+- Collision Feedback.
+- Contact Point Visualization.
+
+Masalan, foydalanuvchi ko‘rsatkich barmog‘i bilan virtual tugmaga tegsa, tugma haqiqiy bosilgandek ishlashi kerak.
+
+Tasodifiy tegishlar buyruqni ishga tushirmasligi uchun aniqlik chegarasi va tasdiqlash mexanizmi bo‘lsin.
+
+10. DUAL-HAND INTELLIGENCE ENGINE
+
+Ikki qo‘l mustaqil va birgalikda ishlay olishi kerak.
+
+Bir qo‘l bilan:
+
+- Bosish.
+- Tanlash.
+- Surish.
+- Oynani ko‘chirish.
+- Obyektni aylantirish.
+- Scroll.
+- Zoom.
+
+Ikki qo‘l bilan:
+
+- Obyektni kattalashtirish.
+- Kichraytirish.
+- Ikki tomonga cho‘zish.
+- Aylantirish.
+- Birgalikda ko‘chirish.
+- 3D obyektni turli yo‘nalishda boshqarish.
+- Virtual oynani ikki qo‘l bilan ushlab joylashtirish.
+
+Chap va o‘ng qo‘l bir-birining harakatiga xalaqit bermasligi kerak.
+
+11. NATURAL GESTURE CONTROL
+
+Barcha asosiy imo-ishoralar tabiiy va tez ishlashi kerak.
+
+Asosiy imo-ishoralar
+
+- Index Finger Tap — bosish.
+- Pinch — ushlash yoki tanlash.
+- Double Pinch — qo‘shimcha buyruq.
+- Open Palm — ochiq kaft.
+- Fist — musht.
+- Swipe Left / Right.
+- Swipe Up / Down.
+- Two-Hand Zoom.
+- Two-Hand Rotate.
+- Grab and Move.
+- Drag and Drop.
+- Long Press.
+- Release.
+
+Foydalanuvchi imo-ishoralarni o‘zi sozlashi va qayta belgilashi mumkin bo‘lsin.
+
+12. GESTURE INTELLIGENCE AI
+
+AI foydalanuvchi harakatlarini tahlil qilib, boshqaruvni yanada tabiiy qiladi.
+
+Gesture Memory
+
+Foydalanuvchining odatiy imo-ishoralarini o‘rganadi.
+
+Gesture Prediction
+
+Harakat yo‘nalishini oldindan baholaydi.
+
+Adaptive Sensitivity
+
+Harakat sezgirligini foydalanuvchiga moslashtiradi.
+
+Accidental Gesture Filter
+
+Tasodifiy imo-ishoralarni aniqlaydi va buyruq bajarilishining oldini oladi.
+
+Gesture Customization
+
+Foydalanuvchi o‘z buyruqlarini yaratishi mumkin.
+
+AI foydalanuvchi harakatini noto‘g‘ri talqin qilganda boshqaruvni bekor qilish va qayta sozlash imkoniyati bo‘lsin.
+
+13. VIRTUAL SPATIAL BROWSER
+
+Brauzer oynalari oddiy 2D sahifalardan tashqari mustaqil virtual obyektlar sifatida ishlasin.
+
+Funksiyalar:
+
+- Multiple Browser Windows.
+- Floating Browser Panels.
+- Spatial Tabs.
+- 3D Window Placement.
+- Window Resize.
+- Window Rotate.
+- Window Move.
+- Window Depth Control.
+- Multi-Page Workspace.
+- Video Extraction to Floating Panel.
+- Image Extraction to Floating Object.
+- Independent Media Panels.
+- Window Grouping.
+- Window Locking.
+- Workspace Save and Restore.
+
+Har bir virtual oynani qo‘l bilan ushlab, istalgan joyga ko‘chirish mumkin bo‘lsin.
+
+14. 3D OBJECT INTERACTION ENGINE
+
+Foydalanuvchi internet sahifalaridagi yoki ilova ichidagi 3D obyektlarni qo‘llari bilan boshqara olsin.
+
+Funksiyalar:
+
+- Grab.
+- Move.
+- Rotate.
+- Scale.
+- Push.
+- Pull.
+- Lift.
+- Drop.
+- Inspect.
+- Separate Components.
+- Reset Position.
+- Object Physics.
+
+Obyektning massasi, harakati, to‘qnashuvi va boshqa fizik xususiyatlari simulyatsiya qilinsin.
+
+15. SPATIAL PHYSICS ENGINE
+
+Virtual obyektlar tabiiy fizik xususiyatlarga ega bo‘lsin.
+
+- Gravity.
+- Collision.
+- Friction.
+- Inertia.
+- Momentum.
+- Object Weight Simulation.
+- Soft Body Simulation.
+- Rigid Body Simulation.
+- Drag Resistance.
+- Natural Object Movement.
+- Realistic Release Motion.
+
+Masalan, foydalanuvchi obyektni qo‘yib yuborsa, u keskin yo‘qolib ketmasdan, fizikaga mos ravishda harakatni davom ettirishi yoki joyiga tushishi mumkin.
+
+16. THREE SPECIAL RECOMMENDATIONS — MAXSUS UCHTA TIZIM
+
+16.1. REALISM TESTING STUDIO
+
+Ilova ichida maxsus sinov muhiti yaratilishi kerak.
+
+Bu muhitda qo‘l va virtual obyektlarning o‘zaro ta’siri tekshiriladi.
+
+Sinovlar:
+
+- Bir qo‘lni aniqlash.
+- Ikki qo‘lni aniqlash.
+- Barmoqlar koordinatalari.
+- Qo‘lning oldinda va orqada ko‘rinishi.
+- Masofaga qarab o‘lcham o‘zgarishi.
+- Virtual tugmani bosish.
+- Obyektni ushlash.
+- Obyektni aylantirish.
+- Ikki qo‘l bilan kattalashtirish.
+- Soya va yorug‘lik.
+- Harakat kechikishi.
+- Tracking barqarorligi.
+- Qo‘l yo‘qolganda virtual qo‘lning yo‘qolishi.
+
+Sinov natijalari ko‘rsatilsin:
+
+- Tracking Accuracy.
+- Estimated Depth Error.
+- Gesture Recognition Accuracy.
+- Collision Accuracy.
+- Motion Latency.
+- FPS.
+- Frame Drops.
+- CPU / GPU Load.
+- Thermal State.
+
+16.2. AI ADAPTIVE PERFORMANCE ENGINE
+
+Ilova telefonning texnik imkoniyatlarini avtomatik tahlil qilsin.
+
+Aniqlanadigan parametrlar:
+
+- CPU.
+- GPU.
+- RAM.
+- Kamera FPS.
+- Ekran yangilanish chastotasi.
+- Qurilma harorati.
+- Batareya holati.
+- AI modelining ishlash tezligi.
+
+Grafik rejimlari:
+
+- Lite.
+- Standard.
+- Advanced.
+- Ultra — faqat qurilma qo‘llab-quvvatlasa.
+
+Tizim quyidagilarni avtomatik boshqarsin:
+
+- AI inference tezligi.
+- 3D model murakkabligi.
+- Shadow sifati.
+- Texture sifati.
+- Rendering resolution.
+- Kamera FPS.
+- Qo‘l kuzatuv chastotasi.
+- Grafik effektlar.
+- Xotira sarfi.
+
+Maqsad: imkon qadar kam kechikish, barqaror FPS va silliq harakat.
+
+Ishlash maqsadlari:
+
+- 60 FPS — asosiy maqsad.
+- 90 FPS — qo‘llab-quvvatlaydigan qurilmalarda.
+- 120 FPS — ekran va qurilma imkoniyati mavjud bo‘lsa.
+
+Bu qiymatlar kafolatlangan natija emas, balki qurilmaga bog‘liq optimallashtirish maqsadlaridir.
+
+16.3. SPATIAL CALIBRATION & SAFETY SYSTEM
+
+Foydalanuvchi uchun avtomatik va qo‘lda kalibrovka tizimi yaratilishi kerak.
+
+Kalibrovka:
+
+- Kamera burchagi.
+- Qo‘lning boshlang‘ich koordinatalari.
+- Chap va o‘ng qo‘lni aniqlash.
+- Qo‘l va virtual obyektlar masofasi.
+- Harakat sezgirligi.
+- Gesture Threshold.
+- Virtual ish maydoni.
+- Qo‘lning ruxsat etilgan harakat hududi.
+
+Xavfsizlik:
+
+- Kamera uchun aniq ruxsat.
+- Kamera faol ekanini ko‘rsatuvchi indikator.
+- Kamera ishlashini bir tugma bilan to‘xtatish.
+- Qo‘l yo‘qolganda xavfsiz holatga o‘tish.
+- Tasodifiy buyruqlarni bloklash.
+- Oddiy touch boshqaruviga qaytish.
+- Kamera ma’lumotlarini imkon qadar qurilmaning o‘zida qayta ishlash.
+- Foydalanuvchi ruxsatisiz tasvirlarni saqlamaslik.
+
+17. BROWSER CORE
+
+3D M1 to‘liq ishlaydigan zamonaviy Android brauzer bo‘lishi kerak.
+
+Asosiy funksiyalar:
+
+- URL va Search Bar.
+- Tab Manager.
+- Bookmark.
+- Browser History.
+- Downloads.
+- Private Browsing.
+- Page Reload.
+- Back / Forward.
+- Desktop Site.
+- Full Screen.
+- Video Playback.
+- Web Standards Support.
+- Cookie Management.
+- Permission Management.
+- Secure Browsing.
+- Download Manager.
+
+Oddiy 2D brauzer rejimi doimo mavjud bo‘lsin. Foydalanuvchi istalgan vaqtda 2D rejimga qayta olsin.
+
+18. USER INTERFACE & UX
+
+Interfeys zamonaviy, sodda, premium va tushunarli bo‘lishi kerak.
+
+Asosiy ekran:
+
+- Browser Home.
+- Address Bar.
+- Search.
+- Tabs.
+- Camera Control.
+- Hand Tracking Status.
+- 2D / 3D Mode Switch.
+- Spatial Workspace.
+- Gesture Settings.
+- Distance Settings.
+- Calibration.
+- Performance Monitor.
+
+Boshqaruv elementlari qo‘l bilan ham, oddiy sensorli ekran orqali ham ishlasin.
+
+Foydalanuvchi har bir funksiyani tez topa olishi kerak.
+
+19. PERFORMANCE & LOW-LATENCY ARCHITECTURE
+
+Ilova imkon qadar tezkor va silliq ishlashi uchun optimallashtirilgan arxitektura yaratilishi kerak.
+
+Talablar:
+
+- GPU Acceleration.
+- Multithreaded Processing.
+- Efficient AI Inference.
+- Camera Pipeline Optimization.
+- Predictive Motion Filtering.
+- Low-Latency Rendering.
+- Memory Optimization.
+- Thermal Management.
+- Adaptive Frame Rate.
+- Efficient 3D Asset Loading.
+- Background Task Optimization.
+
+Harakatni silliqlashda ortiqcha kechikish yuzaga keltirmaslik kerak.
+
+AI kuzatuvi, kamera, fizika va rendering jarayonlari bir-birini keraksiz kutib qolmasligi uchun pipeline optimallashtirilsin.
+
+20. TAVSIYA ETILADIGAN TEXNOLOGIK ARXITEKTURA
+
+Texnologiyalarni amaliy integratsiya imkoniyati, unumdorlik va qurilmalar bilan moslik asosida tanlash kerak.
+
+- Kotlin / Android Native: asosiy Android ilovasi.
+- CameraX: kamera boshqaruvi.
+- MediaPipe Hand Landmarker: qo‘l va barmoq nuqtalarini aniqlash.
+- ARCore: qo‘llab-quvvatlanadigan qurilmalarda fazoviy tracking va Depth.
+- OpenGL ES / Vulkan: GPU rendering.
+- Unity yoki Native 3D Engine: fazoviy sahna va interaktiv obyektlar.
+- WebView yoki Chromium asosidagi browser core: veb-sahifalar.
+- ONNX Runtime yoki mos AI inference texnologiyasi: optimallashtirilgan AI modellar.
+
+Barcha texnologiyalarni birlashtirishdan oldin arxitektura, litsenziya, qurilma mosligi va unumdorlik sinovlari bajarilsin. Bir xil vazifani bajaruvchi ortiqcha tizimlar qo‘shilmasin.
+
+21. MODULAR ARCHITECTURE
+
+Ilova mustaqil, lekin o‘zaro integratsiyalashgan modullardan tashkil topishi kerak.
+
+Asosiy modullar:
+
+1. Browser Core.
+2. Camera Intelligence.
+3. AI Hand Tracking.
+4. Hybrid Hand Rendering.
+5. Hand Depth Engine.
+6. Hand Occlusion Engine.
+7. Realistic Shadow Engine.
+8. Finger Collision Engine.
+9. Dual-Hand Intelligence.
+10. Gesture Intelligence AI.
+11. Spatial Browser Engine.
+12. 3D Object Interaction.
+13. Spatial Physics Engine.
+14. Realism Testing Studio.
+15. Adaptive Performance Engine.
+16. Spatial Calibration & Safety.
+17. Settings & User Experience.
+
+Har bir modul alohida test qilinishi va keyinchalik yangilanishi mumkin bo‘lsin.
+
+22. DEVELOPMENT ROADMAP
+
+Loyihani quyidagi bosqichlarda ishlab chiqish:
+
+1. Android Browser Core.
+2. Camera Integration.
+3. One-Hand Detection.
+4. Two-Hand Detection.
+5. Hand Landmark Tracking.
+6. Virtual 3D Hand Model.
+7. Hybrid Hand Rendering.
+8. 3D Coordinates and Depth.
+9. Hand Occlusion.
+10. Realistic Shadows and Lighting.
+11. Finger Collision.
+12. Basic Gesture Control.
+13. Dual-Hand Control.
+14. Spatial Browser Windows.
+15. 3D Object Interaction.
+16. Physics Simulation.
+17. Gesture Intelligence AI.
+18. Spatial Calibration.
+19. Realism Testing Studio.
+20. Adaptive Performance Engine.
+21. Security and Privacy.
+22. UI / UX Optimization.
+23. Device Compatibility Testing.
+24. Final Performance Optimization.
+
+Har bir bosqich tugagach, keyingi bosqichga o‘tishdan oldin test va sifat nazorati bajarilsin.
+
+23. MANDATORY ACCEPTANCE TESTS
+
+Ilova quyidagi sinovlardan muvaffaqiyatli o‘tishi kerak:
+
+A. One-Hand Test: bitta qo‘l ko‘rinsa, faqat bitta virtual qo‘l ko‘rsatiladi.
+
+B. Two-Hand Test: ikkita qo‘l aniqlansa, ular mustaqil kuzatiladi.
+
+C. No-Fake-Hand Test: mavjud bo‘lmagan qo‘l yaratilmaydi.
+
+D. Depth Test: qo‘lning yaqinlashishi va uzoqlashishi virtual fazoda to‘g‘ri aks etadi.
+
+E. Occlusion Test: qo‘l virtual obyekt oldida va orqasida to‘g‘ri ko‘rinadi.
+
+F. Finger Contact Test: barmoq virtual tugmani bosganda tegishli buyruq bajariladi.
+
+G. Grabbing Test: foydalanuvchi virtual oynani ushlab ko‘chirishi mumkin.
+
+H. Dual-Hand Test: ikkala qo‘l bilan obyektni kattalashtirish, kichraytirish va aylantirish ishlaydi.
+
+I. Shadow Test: qo‘l va obyektlar orasida tabiiy soya hosil bo‘ladi.
+
+J. Tracking Loss Test: qo‘l kamera ko‘rish hududidan chiqsa, virtual qo‘l yo‘qoladi va eski joyda qolib ketmaydi.
+
+K. Recovery Test: qo‘l qayta ko‘rinsa, tracking tiklanadi.
+
+L. Performance Test: qurilma imkoniyatiga mos grafik va FPS rejimi ishlaydi.
+
+M. Calibration Test: foydalanuvchi kamera va qo‘l masofasini sozlay oladi.
+
+N. 2D / 3D Test: rejimlar o‘rtasida tezkor almashish ishlaydi.
+
+O. Privacy Test: kamera ruxsati va to‘xtatish boshqaruvi to‘g‘ri ishlaydi.
+
+24. FINAL QUALITY REQUIREMENTS
+
+3D M1 quyidagi sifat mezonlariga erishishga intilsin:
+
+- Maksimal darajada realistik qo‘l ko‘rinishi.
+- Tabiiy anatomik harakat.
+- Aniq qo‘l va barmoq kuzatuvi.
+- Haqiqiy fazoviy chuqurlik taassuroti.
+- To‘g‘ri old-orqa joylashuvi.
+- Tabiiy soya va yorug‘lik.
+- Barmoq bilan virtual obyektni boshqarish.
+- Ikki qo‘l bilan mustaqil va birgalikdagi boshqaruv.
+- Juda past kechikish.
+- Silliq animatsiya.
+- Barqaror ishlash.
+- Batareya va haroratni nazorat qilish.
+- Qulay va tushunarli interfeys.
+- Qurilmalar bilan keng moslik.
+
+Hech qanday funksiyani faqat namoyish uchun ishlaydigan soxta prototip sifatida qoldirmang. Har bir modulning real ishlash mexanizmi, texnik cheklovlari va test mezonlari bo‘lishi shart.
+
+25. YAKUNIY ISHLAB CHIQISH VAZIFASI
+
+3D M1 — bu oddiy brauzerga kamera orqali qo‘l boshqaruvini qo‘shish loyihasi emas.
+
+Bu — foydalanuvchining haqiqiy qo‘llari bilan virtual brauzer muhitida ishlashiga imkon beradigan, AI yordamida qo‘l harakatlarini tushunadigan, 3D chuqurlikni hisoblaydigan, obyektlarni ushlash va boshqarishni simulyatsiya qiladigan yangi avlod spatial browser platformasidir.
+
+ENG MUHIM NATIJA:
+
+Foydalanuvchi kameraga qo‘lini ko‘rsatganda, o‘z qo‘lini brauzerning virtual 3D dunyosida mavjuddek his qilishi kerak. U virtual oynaga yaqinlashishi, uning oldidan yoki orqasidan qo‘lini olib o‘tishi, barmog‘i bilan tugmalarni bosishi, obyektlarni ushlashi, ko‘chirishi, aylantirishi va ikki qo‘li bilan boshqarishi kerak.
+
+Barcha jarayonlar imkon qadar realistik, tabiiy, tezkor, silliq va barqaror ishlashi kerak.
+
+Loyiha nomi: 3D M1.

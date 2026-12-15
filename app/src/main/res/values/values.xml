@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">3D M1</string>
+    <color name="bg">#0E1116</color>
+    <style name="Theme.M1" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:colorPrimary">@color/bg</item>
+        <item name="android:colorAccent">#FFB454</item>
+        <item name="android:alertDialogTheme">@style/Dialog.M1</item>
+    </style>
+    <style name="Dialog.M1" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#FFB454</item>
+        <item name="android:colorBackground">#1A2029</item>
+        <item name="android:colorBackgroundFloating">#1A2029</item>
+    </style>
+</resources>
