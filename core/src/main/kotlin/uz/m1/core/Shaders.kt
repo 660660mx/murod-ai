@@ -176,7 +176,8 @@ void main(){
   col+=(uLightColor*ggx(bn,v,l,rough,f0)*lit+uGlowColor*ggx(bn,v,normalize(uGlowPos-vPos),rough,f0)*.25)*(1.-real*.85);
   float rim=pow(1.-max(dot(n,v),0.),4.);
   col+=(uAmbient*.35+uGlowColor*.12)*rim*(1.-real);
-  float a=smoothstep(-.050,-.016,vRest.y)*uGhost;
+  float a=smoothstep(-.050,-.012,vRest.y)*uGhost;
+  if(a<.02) discard;
   outColor=vec4(tone(col)*a,a);
 }"""
 

@@ -2,16 +2,24 @@ package uz.m1.browser
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.util.Size
 import androidx.activity.ComponentActivity
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.CameraState
+import androidx.camera.core.ConcurrentCamera
+import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.SurfaceOrientedMeteringPointFactory
+import androidx.camera.core.UseCaseGroup
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
@@ -33,6 +41,7 @@ import uz.m1.core.TrackedHand
 import uz.m1.core.Vec3
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 data class HandFrame(
     val hands: List<TrackedHand>,
@@ -40,13 +49,22 @@ data class HandFrame(
     val aspect: Float,
     val mirrored: Boolean,
     val fps: Int,
+    /** Kadr olingandan natijagacha, ms. */
     val latencyMs: Int,
+    /** Modelning o'zi sarflagan vaqt, ms. */
+    val inferenceMs: Int,
     val lost: Int,
     val recovered: Int,
     val duplicates: Int,
     val gpu: Boolean,
     val receivedAt: Long,
+    /** Kadr olingan vaqt (uptimeMillis). */
+    val capturedAt: Long,
+    val image: Bitmap,
+    val meta: FrameMeta,
 )
+
+enum class CameraUse { FRONT, REAR, BOTH, EXTERNAL }
 
 /**
  * Kamera -> MediaPipe -> HandTracker. Kadrlar faqat xotirada qayta ishlanadi:
@@ -54,10 +72,10 @@ data class HandFrame(
  */
 class HandEngine(
     private val activity: ComponentActivity,
-    private val preview: PreviewView,
     private val prefs: Prefs,
     private val onFrame: (HandFrame) -> Unit,
     private val onError: (String) -> Unit,
+    private val onStatus: (String?) -> Unit,
 ) {
     private val main = Handler(Looper.getMainLooper())
     private val context: Context = activity.applicationContext
@@ -66,20 +84,40 @@ class HandEngine(
 
     private var provider: ProcessCameraProvider? = null
     private var session: Session? = null
+    private var camera: Camera? = null
+    private var retries = 0
+    private var exposureAt = 0L
+    private var focusAt = 0L
     var running = false; private set
+    var use = CameraUse.FRONT; private set
 
-    fun start() {
+    /** Unumdorlik boshqaruvidan: sekundiga necha kadr tahlil qilinadi va kadr balandligi. */
+    @Volatile var inferenceFps = 30
+    var analysisHeight = 480
+
+    private var preview: PreviewView? = null
+    private var background: PreviewView? = null
+
+    /** [preview] — qo'l kamerasi oynasi, [background] — ikki kamera rejimida orqa fon. */
+    fun start(use: CameraUse, preview: PreviewView?, background: PreviewView? = null) {
         stop()
+        this.use = use; this.preview = preview; this.background = background
         running = true
-        val s = Session(prefs.frontCamera, prefs.gpu)
+        retries = 0
+        open()
+    }
+
+    private fun open() {
+        val front = use == CameraUse.FRONT || use == CameraUse.BOTH
+        val s = Session(front, prefs.gpu, focal(front))
         session = s
         synchronized(tracker) {
             tracker.reset()
             stats.clear()
-            tracker.maxHands = if (prefs.twoHands) 2 else 1
-            tracker.swapSides = prefs.swapSides
+            applyPrefs()
         }
         s.worker.execute { s.open(if (prefs.twoHands) 2 else 1) }
+        if (use == CameraUse.EXTERNAL) return
         val future = ProcessCameraProvider.getInstance(context)
         future.addListener({
             if (session !== s) return@addListener
@@ -87,21 +125,59 @@ class HandEngine(
                 provider = future.get().also { bind(it, s) }
             } catch (e: Exception) {
                 Log.e(TAG, "kamera", e)
-                fail("Kamera ochilmadi. Uni boshqa ilova band qilgan bo‘lishi mumkin.")
+                retry(s, "Kamera ochilmadi. Uni boshqa ilova band qilgan bo‘lishi mumkin.")
             }
         }, ContextCompat.getMainExecutor(context))
     }
 
-    fun stop() {
-        running = false
-        provider?.unbindAll()
-        session?.close()
-        session = null
+    /** Sozlamalar kuzatuvni to'xtatmasdan qo'llanadi. */
+    fun applyPrefs() = synchronized(tracker) {
+        tracker.maxHands = if (prefs.twoHands) 2 else 1
+        tracker.swapSides = prefs.calibration.swapSides
+        tracker.zone = prefs.zone
     }
 
-    private fun fail(message: String) {
-        stop()
-        onError(message)
+    fun stop() {
+        running = false
+        main.removeCallbacksAndMessages(null)
+        provider?.unbindAll()
+        camera = null
+        session?.close()
+        session = null
+        onStatus(null)
+    }
+
+    private fun fail(message: String) { stop(); onError(message) }
+
+    /** Kamera uzilsa, uch marta o'zi qayta ulanadi. */
+    private fun retry(s: Session, message: String) {
+        if (session !== s) return
+        if (retries >= 3) { fail(message); return }
+        retries++
+        onStatus("Kamera uzildi, qayta ulanmoqda ($retries/3)")
+        provider?.unbindAll()
+        s.close(); session = null
+        main.postDelayed({ if (running) open() }, 700L * retries)
+    }
+
+    /** Fokus masofasi, tik kadr balandligi birligida. Kadr sensorning to'liq 4:3 maydonidan olinadi. */
+    private fun focal(front: Boolean): Float = runCatching {
+        val m = context.getSystemService(CameraManager::class.java)
+        val want = if (front) CameraCharacteristics.LENS_FACING_FRONT else CameraCharacteristics.LENS_FACING_BACK
+        val c = m.cameraIdList.map { m.getCameraCharacteristics(it) }.first { it.get(CameraCharacteristics.LENS_FACING) == want }
+        val f = c.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)!!.first()
+        val size = c.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE)!!
+        val full = c.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE)!!; val active = c.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)!!
+        val w = size.width * active.width() / full.width; val h = size.height * active.height() / full.height
+        f / minOf(maxOf(w, h), minOf(w, h) * 4f / 3f)
+    }.getOrDefault(0.95f).takeIf { it in 0.4f..2.5f } ?: 0.95f
+
+    private fun ratio() = ResolutionSelector.Builder().setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+
+    private fun previewCase(view: PreviewView?): Preview? {
+        view ?: return null
+        val b = Preview.Builder().setResolutionSelector(ratio().build())
+        return b.build().also { it.setSurfaceProvider(view.surfaceProvider) }
     }
 
     private fun bind(p: ProcessCameraProvider, s: Session) {
@@ -111,17 +187,11 @@ class HandEngine(
             return
         }
         // Ko'rinish va tahlil bir xil 4:3 nisbatda, shunda nuqtalar rasmga aniq tushadi.
-        val previewCase = Preview.Builder().setResolutionSelector(
-            ResolutionSelector.Builder()
-                .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY).build(),
-        ).build()
         val analysis = ImageAnalysis.Builder()
             .setResolutionSelector(
-                ResolutionSelector.Builder()
-                    .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
-                    .setResolutionStrategy(
-                        ResolutionStrategy(Size(640, 480), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER),
-                    ).build(),
+                ratio().setResolutionStrategy(
+                    ResolutionStrategy(Size(analysisHeight * 4 / 3, analysisHeight), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER),
+                ).build(),
             )
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
@@ -129,16 +199,78 @@ class HandEngine(
             .build()
         analysis.setAnalyzer(s.worker) { s.detect(it) }
         p.unbindAll()
-        p.bindToLifecycle(activity, wanted, previewCase, analysis)
-        previewCase.setSurfaceProvider(preview.surfaceProvider)
+        val shown = previewCase(preview)
+        if (use == CameraUse.BOTH) {
+            val rear = previewCase(background) ?: error("fon")
+            fun group(vararg u: androidx.camera.core.UseCase) = UseCaseGroup.Builder().also { b -> u.forEach { b.addUseCase(it) } }.build()
+            val both = p.bindToLifecycle(listOf(
+                ConcurrentCamera.SingleCameraConfig(CameraSelector.DEFAULT_FRONT_CAMERA, group(analysis), activity),
+                ConcurrentCamera.SingleCameraConfig(CameraSelector.DEFAULT_BACK_CAMERA, group(rear), activity),
+            ))
+            camera = both.cameras.firstOrNull()
+        } else {
+            camera = if (shown == null) p.bindToLifecycle(activity, wanted, analysis) else p.bindToLifecycle(activity, wanted, shown, analysis)
+        }
+        camera?.cameraInfo?.cameraState?.observe(activity) { state ->
+            if (session !== s) return@observe
+            val e = state.error
+            when {
+                e == null -> if (state.type == CameraState.Type.OPEN) { onStatus(null); retries = 0 }
+                e.code == CameraState.ERROR_CAMERA_DISABLED -> fail("Telefon sozlamalarida kamera o‘chirilgan.")
+                e.code == CameraState.ERROR_CAMERA_IN_USE || e.code == CameraState.ERROR_MAX_CAMERAS_IN_USE ->
+                    onStatus("Kamera boshqa ilovada band. Bo‘shashi kutilmoqda.")
+                e.code == CameraState.ERROR_CAMERA_FATAL_ERROR || e.code == CameraState.ERROR_STREAM_CONFIG -> main.post { retry(s, "Kamera ishdan chiqdi. Telefonni qayta yoqib ko‘ring.") }
+            }
+        }
     }
 
+    /** Ikki kamerani birga ishlata oladimi. */
+    fun concurrentSupported(done: (Boolean) -> Unit) {
+        val future = ProcessCameraProvider.getInstance(context)
+        future.addListener({ done(runCatching { future.get().availableConcurrentCameraInfos.any { it.size >= 2 } }.getOrDefault(false)) }, ContextCompat.getMainExecutor(context))
+    }
+
+    // ---------- Yorug'lik va fokus ----------
+
+    /** Qo'l juda qorong'i yoki oqarib ketgan bo'lsa ekspozitsiyani bir pog'ona suradi. */
+    fun adjustExposure(handBrightness: Float) {
+        val c = camera ?: return
+        val now = SystemClock.uptimeMillis()
+        if (now - exposureAt < 900) return
+        val e = c.cameraInfo.exposureState
+        if (!e.isExposureCompensationSupported) return
+        val step = if (handBrightness < .24f) 1 else if (handBrightness > .80f) -1 else return
+        exposureAt = now
+        val next = (e.exposureCompensationIndex + step * maxOf(1, (.5f / e.exposureCompensationStep.toFloat()).toInt())).coerceIn(e.exposureCompensationRange.lower, e.exposureCompensationRange.upper)
+        if (next != e.exposureCompensationIndex) c.cameraControl.setExposureCompensationIndex(next)
+    }
+
+    /** Fokus qo'lga qaratiladi; (u, v) — tik kadr nuqtasi. */
+    fun focusAt(u: Float, v: Float, force: Boolean = false) {
+        val c = camera ?: return
+        val now = SystemClock.uptimeMillis()
+        if (!force && now - focusAt < 4000) return
+        focusAt = now
+        val turn = c.cameraInfo.sensorRotationDegrees
+        // Tik kadr nuqtasi sensor koordinatasiga qaytariladi.
+        val (x, y) = when (turn) { 90 -> v to 1 - u; 270 -> 1 - v to u; 180 -> 1 - u to 1 - v; else -> u to v }
+        val point = SurfaceOrientedMeteringPointFactory(1f, 1f).createPoint(x.coerceIn(0f, 1f), y.coerceIn(0f, 1f))
+        val action = FocusMeteringAction.Builder(point).setAutoCancelDuration(5, TimeUnit.SECONDS).build()
+        if (c.cameraInfo.isFocusMeteringSupported(action)) c.cameraControl.startFocusAndMetering(action)
+    }
+
+    fun submit(image: Bitmap, capturedAt: Long, meta: FrameMeta) { session?.external(image, capturedAt, meta) }
+
+    private class Pending(val image: Bitmap, val captured: Long, val meta: FrameMeta, val sent: Long)
+
     /** Bitta kamera seansi: o'z oqimi va modeli bor, yopilgach kelgan natijalar tashlab yuboriladi. */
-    private inner class Session(val front: Boolean, private var gpu: Boolean) {
+    private inner class Session(val front: Boolean, private var gpu: Boolean, private val focal: Float) {
         val worker: ExecutorService = Executors.newSingleThreadExecutor()
         @Volatile private var closed = false
-        private var landmarker: HandLandmarker? = null
+        @Volatile private var landmarker: HandLandmarker? = null
         private var lastStamp = 0L
+        private var lastRun = 0L
+        private val pending = HashMap<Long, Pending>()
 
         fun open(hands: Int) {
             if (closed) return
@@ -164,7 +296,7 @@ class HandEngine(
                     .setMinHandDetectionConfidence(0.6f)
                     .setMinHandPresenceConfidence(0.6f)
                     .setMinTrackingConfidence(0.5f)
-                    .setResultListener { r: HandLandmarkerResult, image: MPImage -> deliver(r, image) }
+                    .setResultListener { r: HandLandmarkerResult, _: MPImage -> deliver(r) }
                     .setErrorListener { e: RuntimeException -> Log.e(TAG, "model", e) }
                     .build(),
             )
@@ -174,22 +306,47 @@ class HandEngine(
         }
 
         fun detect(frame: ImageProxy) {
+            val now = SystemClock.uptimeMillis()
+            var captured = now
             val bitmap: Bitmap = frame.use {
-                if (closed || landmarker == null) return
+                if (closed || landmarker == null || now - lastRun < 1000 / inferenceFps - 6) return
+                // Kamera vaqti telefonga qarab ikki xil soatda keladi.
+                val t = it.imageInfo.timestamp
+                for (clock in longArrayOf(SystemClock.elapsedRealtimeNanos(), System.nanoTime())) {
+                    val age = (clock - t) / 1_000_000
+                    if (age in 0..250) { captured = now - age; break }
+                }
                 it.toBitmap()
             }
-            val stamp = maxOf(SystemClock.uptimeMillis(), lastStamp + 1)
+            // Yotiq kadrda balandlik — qisqa tomon.
+            val f = if (bitmap.width > bitmap.height) focal * bitmap.width / bitmap.height else focal
+            run(bitmap, captured, FrameMeta(null, f, null))
+        }
+
+        fun external(image: Bitmap, captured: Long, meta: FrameMeta) {
+            if (!closed) runCatching { worker.execute { if (!closed && SystemClock.uptimeMillis() - captured < 120) run(image, captured, meta) } }
+        }
+
+        private fun run(image: Bitmap, captured: Long, meta: FrameMeta) {
+            val l = landmarker ?: return
+            lastRun = SystemClock.uptimeMillis()
+            val stamp = maxOf(lastRun, lastStamp + 1)
             lastStamp = stamp
+            synchronized(pending) {
+                pending.keys.removeAll { stamp - it > 1000 }
+                pending[stamp] = Pending(image, captured, meta, stamp)
+            }
             try {
-                landmarker?.detectAsync(BitmapImageBuilder(bitmap).build(), stamp)
+                l.detectAsync(BitmapImageBuilder(image).build(), stamp)
             } catch (e: RuntimeException) {
                 Log.e(TAG, "kadr", e)
             }
         }
 
-        private fun deliver(r: HandLandmarkerResult, image: MPImage) {
+        private fun deliver(r: HandLandmarkerResult) {
             if (closed) return
-            val aspect = image.width.toFloat() / image.height
+            val p = synchronized(pending) { pending.remove(r.timestampMs()) } ?: return
+            val aspect = p.image.width.toFloat() / p.image.height
             val raw = r.landmarks().mapIndexedNotNull { i, points ->
                 val label = r.handedness().getOrNull(i)?.firstOrNull() ?: return@mapIndexedNotNull null
                 RawHand(
@@ -204,10 +361,10 @@ class HandEngine(
             val out = synchronized(tracker) {
                 if (closed) return
                 val hands = tracker.update(raw, r.timestampMs(), aspect)
-                stats.add(now, now - r.timestampMs())
+                stats.add(now, now - p.captured)
                 HandFrame(
-                    hands, aspect, front, stats.fps(now), stats.latencyMs(),
-                    tracker.lostCount, tracker.recoveredCount, tracker.duplicatesRemoved, gpu, now,
+                    hands, aspect, front, stats.fps(now), stats.latencyMs(), (now - p.sent).toInt(),
+                    tracker.lostCount, tracker.recoveredCount, tracker.duplicatesRemoved, gpu, now, p.captured, p.image, p.meta,
                 )
             }
             main.post { if (session === this) onFrame(out) }

@@ -14,7 +14,12 @@ import android.widget.Switch
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.camera.view.PreviewView
+import uz.m1.core.GestureEngine
+import uz.m1.core.GestureEvent
+import uz.m1.core.HandSpace
+import uz.m1.core.Pose
 import uz.m1.core.Side
+import uz.m1.core.View3
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -27,6 +32,7 @@ class CameraPanel(
     private val activity: ComponentActivity,
     private val prefs: Prefs,
     private val onClosed: () -> Unit,
+    private val onGesture: (GestureEvent) -> Unit,
 ) : FrameLayout(activity) {
     private val preview = PreviewView(activity).apply {
         implementationMode = PreviewView.ImplementationMode.COMPATIBLE
@@ -47,10 +53,11 @@ class CameraPanel(
     private val size = activity.iconButton(R.drawable.ic_expand, "Kattalashtirish") { expanded = !expanded }
     private val close = activity.iconButton(R.drawable.ic_stop, "Kamerani to‘xtatish") { stop() }
 
-    private val engine = HandEngine(activity, preview, prefs, ::onFrame) { message ->
-        hide()
-        onError(message)
-    }
+    private var note: String? = null
+    private val engine = HandEngine(activity, prefs, ::onFrame, { message -> hide(); onError(message) }) { note = it; if (it != null) status.text = it }
+    /** 2D rejimda ham siltash va shakllar buyruq beradi. */
+    private val space = HandSpace()
+    val gestures = GestureEngine()
     var onError: (String) -> Unit = {}
     val running get() = engine.running
 
@@ -77,7 +84,7 @@ class CameraPanel(
             addView(details)
             addView(metrics, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = activity.dp(8) })
             addView(toggle("Ikki qo‘lni kuzatish", prefs.twoHands) { prefs.twoHands = it })
-            addView(toggle("Chap va o‘ngni almashtirish", prefs.swapSides) { prefs.swapSides = it })
+            addView(toggle("Chap va o‘ngni almashtirish", prefs.calibration.swapSides) { prefs.calibration = prefs.calibration.copy(swapSides = it) })
         }
         addView(sheet, LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply {
             setMargins(activity.dp(12), 0, activity.dp(12), activity.dp(68))
@@ -106,7 +113,12 @@ class CameraPanel(
         details.text = "Kamera va qo‘l modeli ishga tushmoqda…"
         layoutFor(expanded)
         keepScreenOn = true
-        engine.start()
+        space.reset()
+        gestures.reset()
+        gestures.profile = prefs.calibration.profile
+        gestures.templates.clear()
+        gestures.templates += prefs.templates
+        engine.start(if (prefs.frontCamera) CameraUse.FRONT else CameraUse.REAR, preview)
     }
 
     fun stop() {
@@ -135,7 +147,12 @@ class CameraPanel(
         removeCallbacks(silence)
         postDelayed(silence, 500)
         overlay.show(f)
-        status.text = when (f.hands.size) {
+        if (prefs.gestures2d) {
+            space.handScale = prefs.calibration.handScale
+            val placed = space.place(f.hands, f.aspect, f.meta.focal, f.mirrored, VIEW, false, f.capturedAt)
+            gestures.update(placed, f.receivedAt, Pose.IDENTITY).second.forEach(onGesture)
+        }
+        status.text = note ?: when (f.hands.size) {
             0 -> "Qo‘l yo‘q"
             1 -> "1 ta qo‘l"
             else -> "${f.hands.size} ta qo‘l"
@@ -165,6 +182,8 @@ class CameraPanel(
         layoutParams = if (full) LayoutParams(MATCH, MATCH)
         else LayoutParams(d(148), d(220), Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, d(12), d(68)) }
     }
+
+    private companion object { val VIEW = View3(1080f, 1900f, .87f) }
 
     // Kichik oynani barmoq bilan surish; tugmalar o'z bosishini o'zi oladi.
     private val slop = ViewConfiguration.get(activity).scaledTouchSlop

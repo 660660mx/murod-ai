@@ -72,6 +72,13 @@ class InteractTest {
         assertTrue(ui.undo()); assertEquals(0f, win.pose.pos.x, 1e-6f)
     }
 
+    @Test fun `sarlavhadagi qisqa chimchilash tugmani bosadi`() {
+        step(at(over(.09f, .145f), pinch = 1f) to state())
+        for (i in 0..8) step(at(over(.09f + i * .0002f, .145f), pinch = 1f) to state(pinch = true))
+        step(at(over(.09f, .145f), pinch = 1f) to state())
+        assertEquals(listOf(SpaceEvent.Phase.DOWN, SpaceEvent.Phase.UP), touches()); assertEquals(0f, win.pose.pos.x, 0f)
+    }
+
     @Test fun `qulflangan oyna kochmaydi, guruh birga kochadi`() {
         val b = SpaceWindow(2, .2f, .3f, Pose(Vec3(.3f, 0f, -.5f))); ui.windows += b
         win.group = 1; b.group = 1

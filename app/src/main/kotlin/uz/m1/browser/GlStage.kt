@@ -1,0 +1,475 @@
+package uz.m1.browser
+
+import android.graphics.Bitmap
+import android.graphics.SurfaceTexture
+import android.opengl.EGL14
+import android.opengl.EGLConfig
+import android.opengl.EGLContext
+import android.opengl.EGLDisplay
+import android.opengl.EGLExt
+import android.opengl.EGLSurface
+import android.opengl.GLES11Ext
+import android.opengl.GLES30.*
+import android.opengl.GLUtils
+import android.util.Log
+import android.view.TextureView
+import uz.m1.core.HandMesh
+import uz.m1.core.HandSkeleton
+import uz.m1.core.LightEstimate
+import uz.m1.core.Marker
+import uz.m1.core.Mat4
+import uz.m1.core.Pose
+import uz.m1.core.Quat
+import uz.m1.core.Shaders
+import uz.m1.core.Shape
+import uz.m1.core.SkinEstimate
+import uz.m1.core.Tier
+import uz.m1.core.Vec3
+import uz.m1.core.View3
+import uz.m1.core.cross
+import uz.m1.core.normalized
+import java.nio.Buffer
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.FloatBuffer
+import java.nio.IntBuffer
+
+class QuadDraw(val pose: Pose, val w: Float, val h: Float, val edge: FloatArray)
+class ObjectDraw(val mesh: Int, val matrix: FloatArray, val highlight: Float)
+class ButtonDraw(val matrix: FloatArray, val press: Float, val color: FloatArray)
+class HandDraw(val mirrored: Boolean, val bones: FloatArray, val toImage: FloatArray, val skin: SkinEstimate)
+
+/** Bitta kadrning o'zgarmas tavsifi: asosiy oqim yasaydi, GL oqimi chizadi. */
+class Scene(
+    val view: View3, val windows: List<QuadDraw>, val objects: List<ObjectDraw>, val buttons: List<ButtonDraw>,
+    val hands: List<HandDraw>, val markers: List<Marker>, val tips: FloatArray, val light: LightEstimate,
+    val glowPos: Vec3, val glowColor: Vec3, val floorY: Float?, val grid: Float, val real: Float,
+    val tier: Tier, val scale: Float, val shadowPower: Float,
+)
+
+/** ARCore kabi GL oqimida ishlaydigan kamera manbasi. */
+interface GlCamera {
+    fun attach(texture: Int)
+    /** Yangi kadrni oladi. */
+    fun update()
+    /** Fon uchun 4 uchning tekstura koordinatalari yoki hali kadr yo'q bo'lsa null. */
+    val backgroundUv: FloatArray?
+    fun detach()
+    fun failed()
+}
+
+/** O'z oqimidagi EGL: shaffof ustki qatlam va (AR rejimida) ostki kamera foni. */
+class GlStage(private val front: TextureView, private val back: TextureView, private val onInfo: (String, Int, Int) -> Unit, private val onFail: (String) -> Unit) : Thread("M1-GL") {
+    private val lock = Object()
+    private var scene: Scene? = null
+    private val jobs = ArrayDeque<() -> Unit>()
+    private var quit = false
+    private var camera: GlCamera? = null
+
+    private var display: EGLDisplay = EGL14.EGL_NO_DISPLAY
+    private var context: EGLContext = EGL14.EGL_NO_CONTEXT
+    private var config: EGLConfig? = null
+    private var idle: EGLSurface = EGL14.EGL_NO_SURFACE
+    private inner class Target(val view: TextureView) {
+        var texture: SurfaceTexture? = null
+        var surface: EGLSurface = EGL14.EGL_NO_SURFACE
+        var size = 0L
+    }
+    private val top = Target(front)
+    private val bottom = Target(back)
+
+    /** GPU bitta kadrga sarflagan taxminiy vaqt, ms. */
+    @Volatile var gpuMs = 0f; private set
+    @Volatile var ready = false; private set
+
+    fun draw(s: Scene) { synchronized(lock) { scene = s; lock.notifyAll() } }
+    fun post(job: () -> Unit) { synchronized(lock) { if (!quit) { jobs.addLast(job); lock.notifyAll() } } }
+    fun setCamera(c: GlCamera?) = post {
+        camera?.detach()
+        camera = c
+        if (c != null) runCatching { c.attach(cameraTexture) }.onFailure { Log.e(TAG, "kamera", it); camera = null; runCatching { c.detach() }; c.failed() }
+    }
+
+    fun finish() {
+        synchronized(lock) { quit = true; lock.notifyAll() }
+        join(1500)
+    }
+
+    override fun run() {
+        try {
+            createEgl()
+            setup()
+            ready = true
+            while (true) {
+                var s: Scene?
+                val work = ArrayList<() -> Unit>()
+                synchronized(lock) {
+                    while (!quit && scene == null && jobs.isEmpty()) lock.wait()
+                    if (quit) return@run
+                    s = scene; scene = null
+                    work += jobs; jobs.clear()
+                }
+                work.forEach { it() }
+                s?.let(::frame)
+            }
+        } catch (e: Throwable) {
+            Log.e(TAG, "GL", e)
+            onFail("3D grafika bu telefonda ishga tushmadi (${e.message ?: e.javaClass.simpleName})")
+        } finally {
+            runCatching { camera?.detach() }
+            destroyEgl()
+        }
+    }
+
+    // ---------- EGL ----------
+
+    private fun createEgl() {
+        display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
+        val v = IntArray(2)
+        check(EGL14.eglInitialize(display, v, 0, v, 1)) { "EGL" }
+        fun pick(samples: Int): EGLConfig? {
+            val a = intArrayOf(
+                EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_ALPHA_SIZE, 8, EGL14.EGL_DEPTH_SIZE, 16,
+                EGL14.EGL_RENDERABLE_TYPE, EGLExt.EGL_OPENGL_ES3_BIT_KHR, EGL14.EGL_SURFACE_TYPE, EGL14.EGL_WINDOW_BIT or EGL14.EGL_PBUFFER_BIT,
+                EGL14.EGL_SAMPLE_BUFFERS, if (samples > 0) 1 else 0, EGL14.EGL_SAMPLES, samples, EGL14.EGL_NONE,
+            )
+            val out = arrayOfNulls<EGLConfig>(1); val n = IntArray(1)
+            return if (EGL14.eglChooseConfig(display, a, 0, out, 0, 1, n, 0) && n[0] > 0) out[0] else null
+        }
+        config = pick(4) ?: pick(0) ?: error("OpenGL ES 3 topilmadi")
+        context = EGL14.eglCreateContext(display, config, EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE), 0)
+        check(context != EGL14.EGL_NO_CONTEXT) { "OpenGL ES 3 topilmadi" }
+        idle = EGL14.eglCreatePbufferSurface(display, config, intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE), 0)
+        EGL14.eglMakeCurrent(display, idle, idle, context)
+    }
+
+    /** TextureView yuzasi almashgan yoki o'lchami o'zgargan bo'lsa moslaydi. */
+    private fun use(t: Target, scale: Float): Boolean {
+        val st = t.view.surfaceTexture
+        val w = (t.view.width * scale).toInt(); val h = (t.view.height * scale).toInt()
+        if (st == null || !t.view.isAvailable || w < 8 || h < 8) { drop(t); return false }
+        val size = w.toLong() shl 32 or h.toLong()
+        if (t.texture !== st || t.size != size) {
+            drop(t)
+            st.setDefaultBufferSize(w, h)
+            val s = runCatching { EGL14.eglCreateWindowSurface(display, config, st, intArrayOf(EGL14.EGL_NONE), 0) }.getOrNull()
+            if (s == null || s == EGL14.EGL_NO_SURFACE) return false
+            t.surface = s; t.texture = st; t.size = size
+        }
+        if (!EGL14.eglMakeCurrent(display, t.surface, t.surface, context)) { drop(t); return false }
+        glViewport(0, 0, w, h)
+        return true
+    }
+
+    private fun drop(t: Target) {
+        if (t.surface != EGL14.EGL_NO_SURFACE) {
+            EGL14.eglMakeCurrent(display, idle, idle, context)
+            EGL14.eglDestroySurface(display, t.surface)
+        }
+        t.surface = EGL14.EGL_NO_SURFACE; t.texture = null; t.size = 0
+    }
+
+    private fun swap(t: Target) { if (!EGL14.eglSwapBuffers(display, t.surface)) drop(t) }
+
+    private fun destroyEgl() {
+        if (display == EGL14.EGL_NO_DISPLAY) return
+        drop(top); drop(bottom)
+        EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+        if (idle != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display, idle)
+        if (context != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(display, context)
+        EGL14.eglReleaseThread()
+        display = EGL14.EGL_NO_DISPLAY
+    }
+
+    // ---------- Resurslar ----------
+
+    private class Program(v: String, f: String) {
+        val id = glCreateProgram()
+        private val places = HashMap<String, Int>()
+        init {
+            for ((type, src) in listOf(GL_VERTEX_SHADER to v, GL_FRAGMENT_SHADER to f)) {
+                val s = glCreateShader(type)
+                glShaderSource(s, src); glCompileShader(s)
+                val ok = IntArray(1); glGetShaderiv(s, GL_COMPILE_STATUS, ok, 0)
+                check(ok[0] == GL_TRUE) { "shader: " + glGetShaderInfoLog(s) }
+                glAttachShader(id, s); glDeleteShader(s)
+            }
+            glLinkProgram(id)
+            val ok = IntArray(1); glGetProgramiv(id, GL_LINK_STATUS, ok, 0)
+            check(ok[0] == GL_TRUE) { "dastur: " + glGetProgramInfoLog(id) }
+        }
+        fun at(n: String) = places.getOrPut(n) { glGetUniformLocation(id, n) }
+        fun mat(n: String, m: FloatArray, count: Int = 1) = glUniformMatrix4fv(at(n), count, false, m, 0)
+        fun v3(n: String, v: Vec3) = glUniform3f(at(n), v.x, v.y, v.z)
+        fun v4(n: String, v: FloatArray) = glUniform4fv(at(n), v.size / 4, v, 0)
+        fun f(n: String, v: Float) = glUniform1f(at(n), v)
+        fun i(n: String, v: Int) = glUniform1i(at(n), v)
+    }
+
+    private class Mesh(val vao: Int, val buffers: IntArray, val count: Int, val texture: Int, val color: FloatArray, val metal: Float, val rough: Float)
+
+    private class Set(samples: Int) {
+        val hand = Program(Shaders.handVertex(), Shaders.handFragment(samples))
+        val window = Program(Shaders.objectVertex(), Shaders.windowFragment(samples))
+        val floor = Program(Shaders.objectVertex(), Shaders.floorFragment(samples))
+        val thing = Program(Shaders.objectVertex(), Shaders.objectFragment(samples))
+        fun free() = listOf(hand, window, floor, thing).forEach { glDeleteProgram(it.id) }
+    }
+
+    private var set: Set? = null
+    private var setTier: Tier? = null
+    private lateinit var marker: Program
+    private lateinit var shadowHand: Program
+    private lateinit var shadowThing: Program
+    private var cameraProgram: Program? = null
+    private var hand: Mesh? = null
+    private val meshes = HashMap<Int, Mesh>()
+    private lateinit var quad: Mesh
+    private lateinit var knob: Mesh
+    private val shadowTexture = IntArray(1)
+    private val shadowFrame = IntArray(1)
+    private var shadowSize = 0
+    private var cameraTexture = 0
+    private var frameTexture = 0
+    private var frameBitmap: Bitmap? = null
+    private var fence = 0L
+    private var fenceAt = 0L
+
+    private fun setup() {
+        val gl = IntArray(2)
+        glGetIntegerv(GL_MAJOR_VERSION, gl, 0); glGetIntegerv(GL_MINOR_VERSION, gl, 1)
+        onInfo(glGetString(GL_RENDERER).orEmpty(), gl[0], gl[1])
+        marker = Program(Shaders.objectVertex(), Shaders.markerFragment())
+        shadowHand = Program(Shaders.shadowHandVertex(), Shaders.shadowFragment())
+        shadowThing = Program(Shaders.shadowObjectVertex(), Shaders.shadowFragment())
+        quad = mesh(floatArrayOf(
+            -.5f, -.5f, 0f, 0f, 0f, 1f, 0f, 1f, .5f, -.5f, 0f, 0f, 0f, 1f, 1f, 1f, .5f, .5f, 0f, 0f, 0f, 1f, 1f, 0f, -.5f, .5f, 0f, 0f, 0f, 1f, 0f, 0f,
+        ), intArrayOf(0, 1, 2, 0, 2, 3), OBJECT, Shape.STRIDE)
+        val k = Shape.box(1f, 1f, 1f, .18f)
+        knob = mesh(k.vertices, k.indices, OBJECT, Shape.STRIDE)
+        val t = IntArray(2)
+        glGenTextures(2, t, 0)
+        cameraTexture = t[0]; frameTexture = t[1]
+        glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, cameraTexture)
+        for ((p, v) in FILTERS) glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, p, v)
+        glBindTexture(GL_TEXTURE_2D, frameTexture)
+        for ((p, v) in FILTERS) glTexParameteri(GL_TEXTURE_2D, p, v)
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, null)
+        glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL)
+        glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
+    }
+
+    private fun floats(a: FloatArray): FloatBuffer = ByteBuffer.allocateDirect(a.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().put(a).also { (it as Buffer).position(0) }
+    private fun ints(a: IntArray): IntBuffer = ByteBuffer.allocateDirect(a.size * 4).order(ByteOrder.nativeOrder()).asIntBuffer().put(a).also { (it as Buffer).position(0) }
+
+    private fun mesh(v: FloatArray, idx: IntArray, layout: IntArray, stride: Int, texture: Int = 0, color: FloatArray = WHITE, metal: Float = 0f, rough: Float = .5f): Mesh {
+        val vao = IntArray(1); val b = IntArray(2)
+        glGenVertexArrays(1, vao, 0); glGenBuffers(2, b, 0)
+        glBindVertexArray(vao[0])
+        glBindBuffer(GL_ARRAY_BUFFER, b[0]); glBufferData(GL_ARRAY_BUFFER, v.size * 4, floats(v), GL_STATIC_DRAW)
+        var at = 0
+        layout.forEachIndexed { i, n -> glEnableVertexAttribArray(i); glVertexAttribPointer(i, n, GL_FLOAT, false, stride * 4, at * 4); at += n }
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, b[1]); glBufferData(GL_ELEMENT_ARRAY_BUFFER, idx.size * 4, ints(idx), GL_STATIC_DRAW)
+        glBindVertexArray(0)
+        return Mesh(vao[0], b, idx.size, texture, color, metal, rough)
+    }
+
+    private fun free(m: Mesh?) {
+        m ?: return
+        glDeleteVertexArrays(1, intArrayOf(m.vao), 0); glDeleteBuffers(2, m.buffers, 0)
+        if (m.texture != 0) glDeleteTextures(1, intArrayOf(m.texture), 0)
+    }
+
+    fun setHandMesh(m: HandMesh) = post { free(hand); hand = mesh(m.vertices, m.indices, intArrayOf(3, 3, 2, 2, 4), HandMesh.STRIDE) }
+
+    fun addMesh(id: Int, v: FloatArray, idx: IntArray, color: FloatArray, metal: Float, rough: Float, image: Bitmap?) = post {
+        var tex = 0
+        if (image != null) {
+            val t = IntArray(1); glGenTextures(1, t, 0); tex = t[0]
+            glBindTexture(GL_TEXTURE_2D, tex); GLUtils.texImage2D(GL_TEXTURE_2D, 0, image, 0); glGenerateMipmap(GL_TEXTURE_2D)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+        }
+        free(meshes[id]); meshes[id] = mesh(v, idx, OBJECT, Shape.STRIDE, tex, color, metal, rough)
+    }
+
+    fun removeMesh(id: Int) = post { free(meshes.remove(id)) }
+
+    /** Qo'l yuzasiga tushiriladigan kamera kadri. */
+    fun setFrame(b: Bitmap?) { synchronized(lock) { frameBitmap = b } }
+
+    private fun prepare(tier: Tier) {
+        if (setTier != tier) {
+            set?.free(); set = Set(tier.shadowSamples); setTier = tier
+        }
+        if (tier.shadowSize != shadowSize) {
+            if (shadowSize > 0) { glDeleteFramebuffers(1, shadowFrame, 0); glDeleteTextures(1, shadowTexture, 0) }
+            shadowSize = tier.shadowSize
+            if (shadowSize > 0) {
+                glGenTextures(1, shadowTexture, 0); glBindTexture(GL_TEXTURE_2D, shadowTexture[0])
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, shadowSize, shadowSize, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, null)
+                for (p in intArrayOf(GL_TEXTURE_MIN_FILTER, GL_TEXTURE_MAG_FILTER)) glTexParameteri(GL_TEXTURE_2D, p, GL_NEAREST)
+                for (p in intArrayOf(GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T)) glTexParameteri(GL_TEXTURE_2D, p, GL_CLAMP_TO_EDGE)
+                glGenFramebuffers(1, shadowFrame, 0); glBindFramebuffer(GL_FRAMEBUFFER, shadowFrame[0])
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, shadowTexture[0], 0)
+                glDrawBuffers(1, intArrayOf(GL_NONE), 0); glReadBuffer(GL_NONE)
+                check(glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE) { "soya xotirasi" }
+                glBindFramebuffer(GL_FRAMEBUFFER, 0)
+            }
+        }
+    }
+
+    // ---------- Kadr ----------
+
+    private fun frame(s: Scene) {
+        checkFence()
+        camera?.let { c ->
+            c.backgroundUv?.let { uv -> if (use(bottom, 1f)) { background(uv); swap(bottom) } }
+        }
+        if (use(top, s.scale)) {
+            prepare(s.tier)
+            render(s)
+            if (fence == 0L) { fence = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0); fenceAt = System.nanoTime() }
+            swap(top)
+        }
+        // Keyingi kadr uchun kamera holati: fon va sahna bir xil holatdan chiziladi.
+        camera?.let { c -> runCatching { c.update() }.onFailure { Log.w(TAG, "AR kadr", it) } }
+    }
+
+    private fun checkFence() {
+        if (fence == 0L) return
+        val r = glClientWaitSync(fence, 0, 0)
+        if (r == GL_ALREADY_SIGNALED || r == GL_CONDITION_SATISFIED) {
+            val ms = (System.nanoTime() - fenceAt) / 1e6f
+            gpuMs += (ms - gpuMs) * .1f
+            glDeleteSync(fence); fence = 0
+        }
+    }
+
+    private fun background(uv: FloatArray) {
+        val p = cameraProgram ?: Program(Shaders.CAMERA_VERTEX, Shaders.CAMERA_FRAGMENT).also { cameraProgram = it }
+        glDisable(GL_DEPTH_TEST); glDisable(GL_BLEND)
+        glUseProgram(p.id); glActiveTexture(GL_TEXTURE0); glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, cameraTexture); p.i("uTex", 0)
+        glBindVertexArray(0); glBindBuffer(GL_ARRAY_BUFFER, 0)
+        glEnableVertexAttribArray(0); glVertexAttribPointer(0, 2, GL_FLOAT, false, 0, SCREEN)
+        glEnableVertexAttribArray(1); glVertexAttribPointer(1, 2, GL_FLOAT, false, 0, floats(uv))
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4)
+        glDisableVertexAttribArray(0); glDisableVertexAttribArray(1)
+        glEnable(GL_DEPTH_TEST)
+    }
+
+    private fun bind(m: Mesh) = glBindVertexArray(m.vao)
+    private fun drawMesh(m: Mesh) { bind(m); glDrawElements(GL_TRIANGLES, m.count, GL_UNSIGNED_INT, 0) }
+
+    private fun render(s: Scene) {
+        val set = set ?: return
+        val light = s.view.camera.rot.rotate(s.light.direction).normalized()
+        val shadowMat = shadowMatrix(s.view, light)
+        if (shadowSize > 0) {
+            glBindFramebuffer(GL_FRAMEBUFFER, shadowFrame[0]); glViewport(0, 0, shadowSize, shadowSize)
+            glClear(GL_DEPTH_BUFFER_BIT); glDisable(GL_BLEND)
+            glEnable(GL_POLYGON_OFFSET_FILL); glPolygonOffset(1.5f, 2f)
+            hand?.let { m ->
+                glUseProgram(shadowHand.id); shadowHand.mat("uViewProj", shadowMat)
+                for (h in s.hands) { shadowHand.mat("uBones", h.bones, HandSkeleton.BONES); drawMesh(m) }
+            }
+            glUseProgram(shadowThing.id); shadowThing.mat("uViewProj", shadowMat)
+            for (o in s.objects) meshes[o.mesh]?.let { shadowThing.mat("uModel", o.matrix); drawMesh(it) }
+            for (b in s.buttons) { shadowThing.mat("uModel", b.matrix); drawMesh(knob) }
+            glDisable(GL_POLYGON_OFFSET_FILL)
+            glBindFramebuffer(GL_FRAMEBUFFER, 0)
+            glViewport(0, 0, (front.width * s.scale).toInt(), (front.height * s.scale).toInt())
+        }
+        glClearColor(0f, 0f, 0f, 0f); glDepthMask(true); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
+        glEnable(GL_BLEND)
+        val vp = Mat4.mul(s.view.projection(), s.view.worldToCamera.matrix())
+        val eye = s.view.camera.pos
+
+        fun begin(p: Program) {
+            glUseProgram(p.id)
+            p.mat("uViewProj", vp); p.v3("uEye", eye); p.v3("uLightDir", light)
+            p.v3("uLightColor", s.light.color); p.v3("uAmbient", s.light.ambient)
+            p.v3("uGlowPos", s.glowPos); p.v3("uGlowColor", s.glowColor); p.f("uShadowPower", s.shadowPower)
+            p.i("uTipCount", s.tips.size / 4); if (s.tips.isNotEmpty()) p.v4("uTips[0]", s.tips)
+            p.i("uShadowMap", 0)
+            if (shadowSize > 0) {
+                glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, shadowTexture[0])
+                p.mat("uShadowMat", shadowMat); p.f("uShadowRange", RANGE)
+            }
+        }
+
+        // Oynalar yaqindan uzoqqa: yopilgan oynaning soyasi ustiga chiqmaydi.
+        begin(set.window)
+        for (w in s.windows.sortedBy { (it.pose.pos - eye).length() }) {
+            set.window.mat("uModel", Mat4.trs(w.pose.pos, w.pose.rot, Vec3(w.w, w.h, 1f)))
+            glUniform2f(set.window.at("uSize"), w.w, w.h); set.window.f("uCorner", CORNER); set.window.v4("uEdge", w.edge)
+            drawMesh(quad)
+        }
+        if (s.floorY != null) {
+            begin(set.floor)
+            val c = s.view.camera.apply(Vec3(0f, 0f, -.55f))
+            set.floor.mat("uModel", Mat4.trs(Vec3(c.x, s.floorY, c.z), Quat.axis(Vec3(1f, 0f, 0f), -Math.PI.toFloat() / 2), Vec3(1.6f, 1.6f, 1f)))
+            set.floor.f("uGrid", s.grid)
+            glDepthMask(false); drawMesh(quad); glDepthMask(true)
+        }
+        if (s.objects.isNotEmpty() || s.buttons.isNotEmpty()) {
+            val p = set.thing
+            begin(p); p.i("uTex", 2); glActiveTexture(GL_TEXTURE2)
+            for (o in s.objects) {
+                val m = meshes[o.mesh] ?: continue
+                glBindTexture(GL_TEXTURE_2D, if (m.texture != 0) m.texture else frameTexture)
+                p.f("uHasTex", if (m.texture != 0) 1f else 0f)
+                p.mat("uModel", o.matrix); p.v4("uColor", m.color); p.f("uMetal", m.metal); p.f("uRough", m.rough); p.f("uHighlight", o.highlight)
+                drawMesh(m)
+            }
+            p.f("uHasTex", 0f); p.f("uMetal", 0f); p.f("uRough", .35f)
+            for (b in s.buttons) { p.mat("uModel", b.matrix); p.v4("uColor", b.color); p.f("uHighlight", b.press * .5f); drawMesh(knob) }
+        }
+        hand?.takeIf { s.hands.isNotEmpty() }?.let { m ->
+            val b = synchronized(lock) { frameBitmap.also { frameBitmap = null } }
+            glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, frameTexture)
+            if (b != null && !b.isRecycled) GLUtils.texImage2D(GL_TEXTURE_2D, 0, b, 0)
+            val p = set.hand
+            begin(p); p.i("uCam", 1); p.f("uReal", s.real); p.f("uGhost", 1f)
+            // Bilak kesimidan ichki devor ko'rinmasin; chap qo'l ko'zgulangani uchun yo'nalishi teskari.
+            glEnable(GL_CULL_FACE)
+            for (h in s.hands) {
+                glFrontFace(if (h.mirrored) GL_CW else GL_CCW)
+                p.mat("uBones", h.bones, HandSkeleton.BONES); p.mat("uCamMat", h.toImage); p.v3("uSkin", h.skin.color)
+                glUniform4f(p.at("uChroma"), h.skin.cb, h.skin.cr, h.skin.spreadCb * 1.6f, h.skin.spreadCr * 1.6f)
+                drawMesh(m)
+            }
+            glFrontFace(GL_CCW); glDisable(GL_CULL_FACE)
+        }
+        if (s.markers.isNotEmpty()) {
+            glUseProgram(marker.id); marker.mat("uViewProj", vp); glDepthMask(false)
+            for (k in s.markers) {
+                val r = .022f - .009f * k.press
+                marker.mat("uModel", Mat4.trs(k.at + k.normal * .001f, Quat.between(Vec3(0f, 0f, 1f), k.normal), Vec3(r, r, 1f)))
+                marker.f("uPress", k.press); marker.v4("uColor", if (k.touching) TOUCH else AIM)
+                drawMesh(quad)
+            }
+            glDepthMask(true)
+        }
+        glBindVertexArray(0)
+    }
+
+    private fun shadowMatrix(v: View3, light: Vec3): FloatArray {
+        val c = v.camera.apply(Vec3(0f, 0f, -.5f))
+        val x = Vec3(0f, 1f, 0f).cross(light).normalized(Vec3(1f, 0f, 0f))
+        val eye = Pose(c + light * (RANGE / 2), Quat.basis(x, light.cross(x), light))
+        return Mat4.mul(Mat4.ortho(.40f, 0f, RANGE), eye.inverse().matrix())
+    }
+
+    private companion object {
+        const val TAG = "M1GL"
+        const val RANGE = 1.2f
+        const val CORNER = .008f
+        val OBJECT = intArrayOf(3, 3, 2)
+        val WHITE = floatArrayOf(1f, 1f, 1f, 1f)
+        val TOUCH = floatArrayOf(1f, .71f, .33f, 1f)
+        val AIM = floatArrayOf(.44f, .72f, 1f, .9f)
+        val FILTERS = listOf(GL_TEXTURE_MIN_FILTER to GL_LINEAR, GL_TEXTURE_MAG_FILTER to GL_LINEAR, GL_TEXTURE_WRAP_S to GL_CLAMP_TO_EDGE, GL_TEXTURE_WRAP_T to GL_CLAMP_TO_EDGE)
+        val SCREEN: FloatBuffer = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer()
+            .put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)).also { (it as Buffer).position(0) }
+    }
+}

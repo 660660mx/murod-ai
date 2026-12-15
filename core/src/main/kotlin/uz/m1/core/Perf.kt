@@ -5,12 +5,12 @@ import kotlin.math.min
 
 enum class Tier(
     val title: String, val shadowSize: Int, val shadowSamples: Int, val meshCell: Float,
-    val renderScale: Float, val cameraHeight: Int, val inferenceFps: Int, val anisotropy: Boolean,
+    val renderScale: Float, val cameraHeight: Int, val inferenceFps: Int, val textureSize: Int,
 ) {
-    LITE("Lite", 0, 0, 0.0042f, 0.6f, 240, 20, false),
-    STANDARD("Standard", 768, 6, 0.0032f, 0.8f, 480, 30, false),
-    ADVANCED("Advanced", 1024, 10, 0.0026f, 1f, 480, 30, true),
-    ULTRA("Ultra", 2048, 16, 0.0021f, 1f, 480, 60, true),
+    LITE("Lite", 0, 0, 0.0042f, 0.6f, 240, 20, 512),
+    STANDARD("Standard", 768, 6, 0.0032f, 0.8f, 480, 30, 1024),
+    ADVANCED("Advanced", 1024, 10, 0.0026f, 1f, 480, 30, 1024),
+    ULTRA("Ultra", 2048, 16, 0.0021f, 1f, 480, 60, 2048),
 }
 
 data class DeviceCaps(

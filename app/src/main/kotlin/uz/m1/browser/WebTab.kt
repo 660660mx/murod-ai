@@ -34,6 +34,10 @@ class Tab(val private: Boolean, var url: String? = null, var title: String = "Ya
     /** Xato bergan manzil: shu manzilning kechikkan hodisasi xato ekranini o'chirib yubormaydi. */
     var errorUrl: String? = null
     var usedAt = 0L
+    /** Ajratib olingan rasm yoki video; bunday oyna tarix va saqlangan tablarga yozilmaydi. */
+    var media: PageFind? = null
+    var isolate = false
+    var opener: String? = null
 
     fun clearError() { error = null; errorUrl = null }
 }
@@ -143,7 +147,8 @@ private class PageClient(val tab: Tab, val host: TabHost) : WebViewClient() {
         tab.progress = 100
         val title = view.title
         if (!title.isNullOrBlank()) tab.title = title
-        if (tab.error == null && url.startsWith("http")) host.visited(tab, url, tab.title)
+        if (tab.isolate) view.evaluateJavascript(Media.ISOLATE, null)
+        if (tab.error == null && tab.media == null && url.startsWith("http")) host.visited(tab, url, tab.title)
         host.changed(tab)
     }
 

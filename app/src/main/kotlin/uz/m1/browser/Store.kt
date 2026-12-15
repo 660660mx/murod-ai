@@ -6,6 +6,14 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import org.json.JSONArray
 import org.json.JSONObject
+import uz.m1.core.Calibration
+import uz.m1.core.DistanceMode
+import uz.m1.core.Gesture
+import uz.m1.core.GestureProfile
+import uz.m1.core.PoseTemplate
+import uz.m1.core.SpaceMode
+import uz.m1.core.Tier
+import uz.m1.core.Zone
 
 data class Page(val url: String, val title: String)
 data class SavedTab(val url: String?, val title: String, val desktop: Boolean)
@@ -54,11 +62,63 @@ class Prefs(context: Context) {
     private val p = context.getSharedPreferences("m1", Context.MODE_PRIVATE)
 
     var frontCamera by Flag("front", true)
-    var swapSides by Flag("swap", false)
     var twoHands by Flag("two", true)
     var gpu by Flag("gpu", true)
     var thirdPartyCookies by Flag("cookies3", false)
     var cameraExplained by Flag("explained", false)
+    var monitor by Flag("monitor", false)
+    var confirmTouch by Flag("confirm", false)
+    var gestures2d by Flag("gestures2d", true)
+    var gravity by Flag("gravity", true)
+
+    var mode: SpaceMode get() = pick("mode", SpaceMode.SCREEN); set(v) = p.edit().putString("mode", v.name).apply()
+    var distance: DistanceMode get() = pick("distance", DistanceMode.AUTO); set(v) = p.edit().putString("distance", v.name).apply()
+    var tier: Tier? get() = p.getString("tier", null)?.let { n -> Tier.entries.firstOrNull { it.name == n } }; set(v) = p.edit().putString("tier", v?.name).apply()
+    var customDistance: Float get() = p.getFloat("customDistance", .4f); set(v) = p.edit().putFloat("customDistance", v).apply()
+    var offsetLeft: Float get() = p.getFloat("offsetLeft", 0f); set(v) = p.edit().putFloat("offsetLeft", v).apply()
+    var offsetRight: Float get() = p.getFloat("offsetRight", 0f); set(v) = p.edit().putFloat("offsetRight", v).apply()
+    /** Qo'lda haqiqiy tasvir ulushi; old va orqa kamera uchun alohida. */
+    var realFront: Float get() = p.getFloat("realFront", .35f); set(v) = p.edit().putFloat("realFront", v).apply()
+    var realRear: Float get() = p.getFloat("realRear", .85f); set(v) = p.edit().putFloat("realRear", v).apply()
+
+    var zone: Zone
+        get() = p.getString("zone", null).zone() ?: Zone()
+        set(v) = p.edit().putString("zone", v.text()).apply()
+
+    var calibration: Calibration
+        get() = Calibration(p.getFloat("handScale", 1f), p.getBoolean("swap", false), p.getFloat("tilt", 0f),
+            p.getString("reach", null).zone() ?: Calibration().reach, GestureProfile.decode(p.getString("profile", null)), p.getFloat("neutral", .4f))
+        set(v) = p.edit().putFloat("handScale", v.handScale).putBoolean("swap", v.swapSides).putFloat("tilt", v.tilt)
+            .putString("reach", v.reach.text()).putString("profile", v.profile.encode()).putFloat("neutral", v.neutral).apply()
+
+    private fun Zone.text() = "$left;$top;$right;$bottom"
+    private fun String?.zone() = this?.split(";")?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.size == 4 }?.let { Zone(it[0], it[1], it[2], it[3]) }
+    private inline fun <reified T : Enum<T>> pick(key: String, d: T) = enumValues<T>().firstOrNull { it.name == p.getString(key, null) } ?: d
+
+    var templates: List<PoseTemplate>
+        get() = strings("templates").mapNotNull { PoseTemplate.decode(it) }
+        set(v) = p.edit().putString("templates", JSONArray(v.map { it.encode() }).toString()).apply()
+
+    private fun strings(key: String): List<String> = runCatching { JSONArray(p.getString(key, "[]")).let { a -> List(a.length()) { a.getString(it) } } }.getOrDefault(emptyList())
+
+    /** Imo-ishora nomi -> buyruq. O'z shakllari "c:nom" ko'rinishida. */
+    fun command(key: String): Command = p.getString("cmd:$key", null)?.let { n -> Command.entries.firstOrNull { it.name == n } } ?: when (key) {
+        Gesture.SWIPE_LEFT.name -> Command.FORWARD
+        Gesture.SWIPE_RIGHT.name -> Command.BACK
+        Gesture.SWIPE_UP.name -> Command.SCROLL_DOWN
+        Gesture.SWIPE_DOWN.name -> Command.SCROLL_UP
+        else -> Command.NONE
+    }
+    fun setCommand(key: String, c: Command) = p.edit().putString("cmd:$key", c.name).apply()
+    fun dropCommand(key: String) = p.edit().remove("cmd:$key").apply()
+
+    var workspaces: List<Workspace>
+        get() = runCatching { JSONArray(p.getString("workspaces", "[]")).let { a -> List(a.length()) { Workspace.from(a.getJSONObject(it)) } } }.getOrDefault(emptyList())
+        set(v) = p.edit().putString("workspaces", JSONArray(v.map { it.json() }).toString()).apply()
+
+    var studio: Map<String, String>
+        get() = runCatching { JSONObject(p.getString("studio", "{}")!!).let { o -> o.keys().asSequence().associateWith { o.getString(it) } } }.getOrDefault(emptyMap())
+        set(v) = p.edit().putString("studio", JSONObject(v).toString()).apply()
 
     fun saveTabs(tabs: List<SavedTab>, current: Int) {
         val a = JSONArray()

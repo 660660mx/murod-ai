@@ -242,7 +242,7 @@ data class LightEstimate(val direction: Vec3, val color: Vec3, val ambient: Vec3
 data class SkinEstimate(val color: Vec3, val cb: Float, val cr: Float, val spreadCb: Float, val spreadCr: Float)
 
 class LightEstimator {
-    var light = LightEstimate(Vec3(-0.45f, 0.75f, 0.65f).normalized(), Vec3(2.1f, 1.98f, 1.8f), Vec3(.42f, .48f, .58f), 0.5f)
+    var light = LightEstimate(Vec3(-0.45f, 0.75f, 0.65f).normalized(), Vec3(1.35f, 1.27f, 1.16f), Vec3(.27f, .31f, .37f), 0.5f)
         private set
     private val skins = HashMap<Int, SkinEstimate>()
 
@@ -265,11 +265,11 @@ class LightEstimator {
         val m = max(r + g + b, 1e-3f) / 3
         // Rang tusi yumshatib olinadi: rangli devor butun sahnani bo'yab yubormaydi.
         val tint = Vec3(lerp(1f, r / m, .45f), lerp(1f, g / m, .45f), lerp(1f, b / m, .45f))
-        val power = 1.25f + mean * 1.6f
+        val power = 0.85f + mean * 1.0f
         val k = 0.12f
         light = LightEstimate(
             lerp(light.direction, dir, k).normalized(), lerp(light.color, tint * power, k),
-            lerp(light.ambient, tint * (0.30f + mean * .42f), k), lerp(light.brightness, mean, k),
+            lerp(light.ambient, tint * (0.20f + mean * .26f), k), lerp(light.brightness, mean, k),
         )
     }
 

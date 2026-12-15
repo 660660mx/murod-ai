@@ -54,11 +54,14 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import uz.m1.core.AddressInput
 
-class MainActivity : ComponentActivity(), TabHost {
+class MainActivity : ComponentActivity(), TabHost, SpaceHost {
     private lateinit var store: Store
     private lateinit var prefs: Prefs
     private val tabs = mutableListOf<Tab>()
     private lateinit var current: Tab
+    val currentTab get() = current
+    override val activity get() = this
+    private var space: SpaceScreen? = null
 
     private lateinit var root: FrameLayout
     private lateinit var column: LinearLayout
@@ -91,6 +94,10 @@ class MainActivity : ComponentActivity(), TabHost {
     private val filePicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         fileCallback?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(r.resultCode, r.data))
         fileCallback = null
+    }
+    private val modelPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val uri = r.data?.data ?: return@registerForActivityResult
+        readModel(uri)
     }
     private var siteRequest: Pair<PermissionRequest, AlertDialog>? = null
 
@@ -126,6 +133,7 @@ class MainActivity : ComponentActivity(), TabHost {
     override fun onStop() {
         super.onStop()
         camera.clear()
+        space?.stop()
         current.web?.onPause()
         saveTabs()
         CookieManager.getInstance().flush()
@@ -134,10 +142,12 @@ class MainActivity : ComponentActivity(), TabHost {
     override fun onStart() {
         super.onStart()
         if (!current.home) current.web?.onResume()
+        space?.start()
     }
 
     override fun onDestroy() {
         if (camera.running) camera.stop()
+        space?.destroy()
         tabs.forEach { it.web?.destroy() }
         store.close()
         super.onDestroy()
@@ -145,7 +155,7 @@ class MainActivity : ComponentActivity(), TabHost {
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= TRIM_MEMORY_BACKGROUND) freeze(keep = 1)
+        if (level >= TRIM_MEMORY_BACKGROUND && space == null) freeze(keep = 1)
     }
 
     // ---------- Interfeys ----------
@@ -208,6 +218,7 @@ class MainActivity : ComponentActivity(), TabHost {
         bottomBar = LinearLayout(this).apply {
             val buttons = listOf(
                 back, forward, iconButton(R.drawable.ic_home, "Bosh sahifa") { goHome() }, hand,
+                iconButton(R.drawable.ic_space, "3D rejim") { enterSpace() },
             )
             for (b in buttons) addView(b, LinearLayout.LayoutParams(0, dp(52), 1f))
             addView(FrameLayout(context).apply {
@@ -223,7 +234,10 @@ class MainActivity : ComponentActivity(), TabHost {
         column.addView(content, LinearLayout.LayoutParams(MATCH, 0, 1f))
         column.addView(bottomBar, LinearLayout.LayoutParams(MATCH, WRAP))
 
-        camera = CameraPanel(this, prefs) { updateHandButton() }
+        camera = CameraPanel(this, prefs, {
+            updateHandButton()
+            if (space == null) requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }, ::onFlatGesture)
         camera.onError = { message -> AlertDialog.Builder(this).setTitle("Kamera to‘xtadi").setMessage(message)
             .setPositiveButton("Tushunarli", null).show() }
 
@@ -236,8 +250,9 @@ class MainActivity : ComponentActivity(), TabHost {
         ViewCompat.setOnApplyWindowInsetsListener(safe) { v, insets ->
             val b = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or
-                    WindowInsetsCompat.Type.ime(),
+                    (if (space == null) WindowInsetsCompat.Type.ime() else 0),
             )
+            space?.keyboard((insets.getInsets(WindowInsetsCompat.Type.ime()).bottom - b.bottom).coerceAtLeast(0))
             v.setPadding(b.left, b.top, b.right, b.bottom)
             WindowInsetsCompat.CONSUMED
         }
@@ -287,15 +302,16 @@ class MainActivity : ComponentActivity(), TabHost {
         hand.imageTintList = ColorStateList.valueOf(if (camera.running) Palette.amber else Palette.text)
     }
 
+    private fun mount(t: Tab): View? = when {
+        t.home -> homeView(t)
+        t.error != null -> errorView(t, t.error!!)
+        else -> t.web
+    }
+
     /** Joriy tab holatiga mos ko'rinishni qo'yadi: bosh sahifa, xato yoki sayt. */
     private fun render() {
-        val t = current
-        val web = t.web
-        val wanted: View = when {
-            t.home -> homeView()
-            t.error != null -> errorView(t.error!!)
-            else -> web ?: return
-        }
+        space?.let { it.sync(current); return }
+        val wanted = mount(current) ?: return
         if (content.childCount != 1 || content.getChildAt(0) !== wanted) {
             content.removeAllViews()
             (wanted.parent as? ViewGroup)?.removeView(wanted)
@@ -303,7 +319,7 @@ class MainActivity : ComponentActivity(), TabHost {
         }
     }
 
-    private fun homeView(): View = ScrollView(this).apply {
+    private fun homeView(t: Tab): View = ScrollView(this).apply {
         isFillViewport = true
         addView(LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -311,30 +327,30 @@ class MainActivity : ComponentActivity(), TabHost {
             fun heading(s: String) = addView(label(s, 14f, Palette.muted).apply {
                 setPadding(dp(16), dp(20), dp(16), dp(4))
             })
-            addView(label(if (current.private) "Maxfiy tab" else "3D M1", 28f).apply {
+            addView(label(if (t.private) "Maxfiy tab" else "3D M1", 28f).apply {
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
                 setPadding(dp(16), 0, dp(16), dp(4))
             })
             addView(label(
-                if (current.private) "Tarix yozilmaydi. Maxfiy tablar yopilganda ularning cookie fayllari o‘chadi. Yuklab olingan fayllar qoladi."
-                else "Manzil yozing yoki pastdagi qo‘l tugmasi bilan kuzatuvni sinab ko‘ring.",
+                if (t.private) "Tarix yozilmaydi. Maxfiy tablar yopilganda ularning cookie fayllari o‘chadi. Yuklab olingan fayllar qoladi."
+                else "Manzil yozing yoki pastdagi kub tugmasi bilan 3D rejimga o‘ting.",
                 15f, Palette.muted,
             ).apply { setPadding(dp(16), 0, dp(16), dp(8)) })
-            if (current.private) return@apply
+            if (t.private) return@apply
             val marks = store.bookmarks().take(8)
             val recent = store.history(8)
             if (marks.isNotEmpty()) {
                 heading("Xatcho‘plar")
-                marks.forEach { p -> addView(row(p.title, p.url, { load(p.url) })) }
+                marks.forEach { p -> addView(row(p.title, p.url, { focus(t); load(p.url) })) }
             }
             if (recent.isNotEmpty()) {
                 heading("Yaqinda ochilgan")
-                recent.forEach { p -> addView(row(p.title, p.url, { load(p.url) })) }
+                recent.forEach { p -> addView(row(p.title, p.url, { focus(t); load(p.url) })) }
             }
         })
     }
 
-    private fun errorView(message: String): View = LinearLayout(this).apply {
+    private fun errorView(t: Tab, message: String): View = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
         setPadding(dp(32), dp(16), dp(32), dp(16))
@@ -346,14 +362,14 @@ class MainActivity : ComponentActivity(), TabHost {
         addView(Button(context).apply {
             text = "Qayta yuklash"
             isAllCaps = false
-            setOnClickListener { reloadPage() }
+            setOnClickListener { focus(t); reloadPage() }
         }, LinearLayout.LayoutParams(WRAP, dp(52)))
     }
 
     // ---------- Tablar va yurish ----------
 
     private fun select(tab: Tab) {
-        if (::current.isInitialized && current !== tab) current.web?.onPause()
+        if (::current.isInitialized && current !== tab && space == null) current.web?.onPause()
         current = tab
         tab.usedAt = System.currentTimeMillis()
         if (tab.private) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -362,6 +378,7 @@ class MainActivity : ComponentActivity(), TabHost {
         tab.web?.onResume()
         freeze(keep = 4)
         render()
+        space?.front(tab)
         refresh()
     }
 
@@ -376,7 +393,7 @@ class MainActivity : ComponentActivity(), TabHost {
 
     /** Xotira uchun faqat so'nggi [keep] ta tab jonli turadi, qolgani holatini saqlab yopiladi. */
     private fun freeze(keep: Int) {
-        tabs.filter { it.web != null && it !== current }.sortedByDescending { it.usedAt }.drop(keep - 1).forEach { t ->
+        tabs.filter { it.web != null && it !== current && space?.windowFor(it) == null }.sortedByDescending { it.usedAt }.drop(keep - 1).forEach { t ->
             t.state = Bundle().also { t.web?.saveState(it) }
             t.web?.destroy()
             t.web = null
@@ -400,6 +417,7 @@ class MainActivity : ComponentActivity(), TabHost {
         if (i < 0) return
         tabs.removeAt(i)
         if (tabs.isEmpty()) tabs += Tab(false)
+        space?.remove(tab)
         if (tab === current) {
             hideVideo()
             select(tabs[i.coerceAtMost(tabs.lastIndex)])
@@ -414,7 +432,7 @@ class MainActivity : ComponentActivity(), TabHost {
     }
 
     private fun saveTabs() {
-        val normal = tabs.filter { !it.private }
+        val normal = tabs.filter { !it.private && it.media == null }
         prefs.saveTabs(
             normal.map { SavedTab(it.url.takeUnless { _ -> it.home }, it.title, it.desktop) },
             normal.indexOf(current).coerceAtLeast(0),
@@ -430,6 +448,8 @@ class MainActivity : ComponentActivity(), TabHost {
     private fun load(url: String) {
         val t = current
         t.clearError()
+        t.media = null
+        t.isolate = false
         t.home = false
         t.url = url
         t.title = url
@@ -449,6 +469,7 @@ class MainActivity : ComponentActivity(), TabHost {
         val web = t.web
         when {
             web == null -> revive(t)
+            t.media != null && !t.isolate -> showMedia(t)
             !failed.isNullOrEmpty() -> web.loadUrl(failed)
             else -> web.reload()
         }
@@ -483,8 +504,9 @@ class MainActivity : ComponentActivity(), TabHost {
             videoView != null -> hideVideo()
             immersive -> setFullPage(false)
             camera.expanded -> camera.expanded = false
+            space?.back() == true -> Unit
             address.isFocused -> hideKeyboard()
-            current.home -> moveTaskToBack(true)
+            current.home -> if (space != null) leave() else moveTaskToBack(true)
             current.web?.canGoBack() == true -> {
                 current.clearError()
                 current.web?.goBack()
@@ -502,7 +524,7 @@ class MainActivity : ComponentActivity(), TabHost {
     private fun setFullPage(on: Boolean) {
         immersive = on
         topBar.visibility = if (on) View.GONE else View.VISIBLE
-        bottomBar.visibility = if (on) View.GONE else View.VISIBLE
+        bottomBar.visibility = if (on || space != null) View.GONE else View.VISIBLE
         val bars = WindowCompat.getInsetsController(window, root)
         if (on) bars.hide(WindowInsetsCompat.Type.systemBars()) else bars.show(WindowInsetsCompat.Type.systemBars())
         refresh()
@@ -512,8 +534,11 @@ class MainActivity : ComponentActivity(), TabHost {
 
     private fun toggleHand() {
         hideKeyboard()
-        if (camera.running) { camera.stop(); return }
-        if (prefs.cameraExplained) { startHand(); return }
+        if (camera.running) camera.stop() else explainCamera { startHand() }
+    }
+
+    private fun explainCamera(go: () -> Unit) {
+        if (prefs.cameraExplained) { go(); return }
         AlertDialog.Builder(this)
             .setTitle("Qo‘l kuzatuvi")
             .setMessage(
@@ -521,13 +546,13 @@ class MainActivity : ComponentActivity(), TabHost {
                     "saqlanmaydi va hech qayerga yuborilmaydi. Kamera ishlayotganda uning oynasi ekranda turadi, " +
                     "qizil tugma kamerani darhol o‘chiradi.",
             )
-            .setPositiveButton("Kamerani yoqish") { _, _ -> prefs.cameraExplained = true; startHand() }
+            .setPositiveButton("Kamerani yoqish") { _, _ -> prefs.cameraExplained = true; go() }
             .setNegativeButton("Hozir emas", null)
             .show()
     }
 
     private fun startHand() = withPermissions(Manifest.permission.CAMERA) { ok ->
-        if (ok) camera.start() else permissionDenied("Qo‘l kuzatuvi uchun kamera ruxsati kerak.")
+        if (ok) { requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LOCKED; camera.start() } else permissionDenied("Qo‘l kuzatuvi uchun kamera ruxsati kerak.")
         updateHandButton()
     }
 
@@ -561,6 +586,7 @@ class MainActivity : ComponentActivity(), TabHost {
         val items = mutableListOf<Pair<String, () -> Unit>>()
         items += "Yangi tab" to { newTab(false) }
         items += "Yangi maxfiy tab" to { newTab(true) }
+        if (space != null) items += "Tablar (${tabs.size})" to { showTabs() }
         if (page != null) {
             val marked = store.isBookmarked(page)
             items += (if (marked) "Xatcho‘pni olib tashlash" else "Xatcho‘pga qo‘shish") to {
@@ -700,6 +726,7 @@ class MainActivity : ComponentActivity(), TabHost {
     }
 
     private fun showSettings() {
+        // Qo'l, masofa va grafika sozlamalari 3D rejimning "Yana" menyusida.
         val names = arrayOf("Uchinchi tomon cookie fayllari", "Qo‘l modelini GPU’da ishlatish")
         val values = booleanArrayOf(prefs.thirdPartyCookies, prefs.gpu)
         AlertDialog.Builder(this).setTitle("Sozlamalar")
@@ -733,11 +760,146 @@ class MainActivity : ComponentActivity(), TabHost {
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
 
+    // ---------- 3D rejim ----------
+
+    private fun enterSpace() {
+        hideKeyboard()
+        val hands = camera.running
+        if (hands) camera.stop()
+        content.removeAllViews()
+        val s = SpaceScreen(this, prefs)
+        space = s
+        content.addView(s, FrameLayout.LayoutParams(MATCH, MATCH))
+        bottomBar.visibility = View.GONE
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LOCKED
+        // Ekran o'lchami ma'lum bo'lgach oynalar joylanadi.
+        s.whenSized {
+            if (space !== s) return@whenSized
+            val recent = tabs.filter { it !== current && !it.home && it.private == current.private }.sortedByDescending { it.usedAt }.take(2)
+            s.sync(current)
+            for (t in recent) { if (t.web == null && t.error == null) revive(t); t.web?.onResume(); s.sync(t) }
+            s.start()
+            s.arrange(undoable = false)
+            if (prefs.mode != uz.m1.core.SpaceMode.SCREEN) s.setMode(prefs.mode)
+            if (s.mode != uz.m1.core.SpaceMode.WORLD && (hands || prefs.cameraExplained && granted(Manifest.permission.CAMERA))) s.cameraStart()
+        }
+        refresh()
+    }
+
+    override fun leave() {
+        val s = space ?: return
+        s.layer.windows.forEach { it.body.removeAllViews() }
+        s.destroy()
+        space = null
+        content.removeAllViews()
+        bottomBar.visibility = View.VISIBLE
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        ViewCompat.requestApplyInsets(root)
+        tabs.filter { it !== current }.forEach { it.web?.onPause() }
+        select(current)
+    }
+
+    override fun contentFor(tab: Tab): View {
+        if (!tab.home && tab.error == null && tab.web == null) revive(tab)
+        // Bosh sahifa har yangilashda qayta qurilmaydi.
+        val shown = space?.windowFor(tab)?.body?.getChildAt(0)
+        if (tab.home && shown is ScrollView) return shown
+        return mount(tab)!!
+    }
+    override fun focus(tab: Tab) { if (tab !== current && tab in tabs) select(tab) }
+    override fun close(tab: Tab) = closeTab(tab)
+    override fun openTab(url: String?): Tab { newTab(current.private, url); return current }
+    override fun pageMenu() = showMenu()
+    override fun say(text: String) = toast(text)
+
+    override fun openMedia(find: PageFind, opener: Tab) {
+        when (find.kind) {
+            PageFind.Kind.MODEL -> fetchModel(find.url)
+            PageFind.Kind.LINK -> newTab(opener.private, find.url)
+            else -> {
+                val t = Tab(opener.private, find.url, find.label.ifBlank { if (find.kind == PageFind.Kind.IMAGE) "Rasm" else "Video" })
+                t.media = find; t.isolate = find.kind == PageFind.Kind.LIVE_VIDEO; t.opener = opener.url
+                t.web = createWebView(this, t, prefs, this)
+                tabs += t
+                showMedia(t)
+                select(t)
+                // Media oynasi kichikroq va asosiy oynadan oldinda turadi.
+                space?.windowFor(t)?.let { v -> v.window.height = .17f; v.window.width = .24f; space?.layer?.requestLayout() }
+            }
+        }
+    }
+
+    private fun showMedia(t: Tab) {
+        val m = t.media ?: return
+        val web = t.web ?: return
+        web.settings.mediaPlaybackRequiresUserGesture = false
+        // Asl sahifa manzili asos qilinadi: ko'p saytlar faylni faqat o'z sahifasidan so'raganga beradi.
+        if (t.isolate) web.loadUrl(m.url) else web.loadDataWithBaseURL(t.opener, Media.page(m), "text/html", "utf-8", t.opener)
+    }
+
+    override fun pickModel() {
+        runCatching { modelPicker.launch(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")) }.onFailure { toast("Fayl tanlash ilovasi topilmadi") }
+    }
+
+    private fun readModel(uri: Uri) = loadModel(uri.lastPathSegment?.substringAfterLast('/') ?: "Model") { contentResolver.openInputStream(uri)!! }
+
+    private fun fetchModel(url: String) = loadModel(Uri.parse(url).lastPathSegment ?: "Model") {
+        val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        c.connectTimeout = 15000; c.readTimeout = 20000
+        check(c.responseCode == 200) { "server ${c.responseCode} javob berdi" }
+        c.inputStream
+    }
+
+    private fun loadModel(name: String, open: () -> java.io.InputStream) {
+        if (space == null) enterSpace()
+        Thread {
+            val r = runCatching {
+                open().use { s ->
+                    val out = java.io.ByteArrayOutputStream(); val b = ByteArray(65536)
+                    while (true) { val n = s.read(b); if (n < 0) break; out.write(b, 0, n); check(out.size() <= 60_000_000) { "fayl 60 MB dan katta" } }
+                    out.toByteArray()
+                }
+            }
+            runOnUiThread { if (!isDestroyed) r.onSuccess { space?.loadModel(name.removeSuffix(".glb"), it) }.onFailure { toast("Model yuklanmadi: ${it.message ?: "aloqa xatosi"}") } }
+        }.start()
+    }
+
+    private fun granted(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
+    override fun withCamera(done: () -> Unit) = explainCamera { withPermissions(Manifest.permission.CAMERA) { ok -> if (ok) done() else permissionDenied("Qo‘l kuzatuvi uchun kamera ruxsati kerak.") } }
+
+    /** Buyruqni bajaradi va uni bekor qiladigan amalni qaytaradi. */
+    override fun command(c: Command): (() -> Unit)? {
+        val t = current; val web = t.web
+        when (c) {
+            Command.BACK -> if (!t.home && web?.canGoBack() == true) { t.clearError(); web.goBack(); render(); return { web.goForward() } } else if (!t.home) { goHome(); return { focus(t); goForward() } }
+            Command.FORWARD -> if (canForward()) { val home = t.home; goForward(); return { if (home) goHome() else web?.goBack() } }
+            Command.SCROLL_DOWN, Command.SCROLL_UP -> if (!t.home && web != null) {
+                val down = c == Command.SCROLL_DOWN
+                web.evaluateJavascript("scrollBy({top:innerHeight*${if (down) .75 else -.75},behavior:'smooth'})", null)
+            }
+            Command.RELOAD -> reloadPage()
+            Command.HOME -> if (!t.home) { goHome(); return { focus(t); goForward() } }
+            Command.NEW_TAB -> { newTab(t.private); val n = current; return { closeTab(n) } }
+            Command.NEXT_TAB -> if (tabs.size > 1) { select(tabs[(tabs.indexOf(t) + 1) % tabs.size]); return { focus(t) } }
+            Command.SWITCH -> if (space == null) enterSpace() else root.post { leave() }
+            Command.NONE, Command.ARRANGE, Command.UNDO -> Unit
+        }
+        return null
+    }
+
+    private fun onFlatGesture(e: uz.m1.core.GestureEvent) {
+        val key = e.custom?.let { "c:$it" } ?: e.gesture?.name ?: return
+        if (camera.expanded || e.gesture in setOf(uz.m1.core.Gesture.PINCH, uz.m1.core.Gesture.LONG_PRESS, uz.m1.core.Gesture.TAP)) return
+        val c = prefs.command(key)
+        if (c != Command.NONE) { command(c); toast(c.title) }
+    }
+
     // ---------- TabHost ----------
 
     override fun changed(tab: Tab) {
+        if (tab !== current) space?.let { s -> if (s.windowFor(tab) != null) s.sync(tab) }
         if (tab !== current) return
-        if (!tab.home) render()
+        if (!tab.home || space != null && space?.windowFor(tab) == null) render()
         refresh()
     }
 
@@ -773,6 +935,10 @@ class MainActivity : ComponentActivity(), TabHost {
     }
 
     override fun download(tab: Tab, url: String, agent: String, disposition: String?, mime: String?) {
+        if (URLUtil.isNetworkUrl(url) && (mime == "model/gltf-binary" || Uri.parse(url).path.orEmpty().endsWith(".glb", true))) {
+            confirm("Bu 3D model. 3D fazoda ochilsinmi?", "Ochish") { fetchModel(url) }
+            return
+        }
         if (!URLUtil.isNetworkUrl(url)) {
             toast("Sahifa ichida yaratilgan faylni yuklash hozircha qo‘llanmaydi")
             return
@@ -825,7 +991,7 @@ class MainActivity : ComponentActivity(), TabHost {
                 withPermissions(*names.toTypedArray()) { ok ->
                     if (!ok) { request.deny(); return@withPermissions }
                     // Kamerani bir vaqtda faqat bittasi ishlata oladi.
-                    if (wantsCamera && camera.running) camera.stop()
+                    if (wantsCamera) { if (camera.running) camera.stop(); space?.cameraStop() }
                     request.grant(listOfNotNull(
                         PermissionRequest.RESOURCE_VIDEO_CAPTURE.takeIf { wantsCamera },
                         PermissionRequest.RESOURCE_AUDIO_CAPTURE.takeIf { wantsMic },

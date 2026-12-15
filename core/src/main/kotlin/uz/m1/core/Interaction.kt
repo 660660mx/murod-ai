@@ -52,7 +52,7 @@ class Interaction(val physics: Physics) {
     private class Grip(
         val hand: Int, val kind: Kind, val window: SpaceWindow?, val body: Body?, val byFist: Boolean,
         val handStart: Vec3, val palmStart: Quat, val start: Pose, val ratio: Float, val size: Pair<Float, Float>,
-    ) { var sent = Vec3(0f, 0f, 0f); var longDone = false; var moved = false; var since = 0L; var bodyAt = start }
+    ) { var sent = Vec3(0f, 0f, 0f); var longDone = false; var moved = false; var since = 0L; var title: Vec3? = null; var paired = false }
     private class Poke { var armed = false; var window: SpaceWindow? = null; var lastZ = 1f; var down = false; var since = 0L; var at = ZERO }
     private class Pair2(
         val a: Grip, val b: Grip, val la: Vec3, val lb: Vec3, val poses: Map<SpaceWindow, Pair<Pose, Float>>, val body: Body?, val bodyPose: Pose,
@@ -93,6 +93,7 @@ class Interaction(val physics: Physics) {
     ): List<SpaceEvent> {
         val out = ArrayList<SpaceEvent>()
         markers.clear()
+        latestMs = nowMs
         val ids = hands.map { it.id }.toSet()
         // Qo'l yo'qolsa: hamma narsa xavfsiz holatga qaytadi, bosilgan tugma bekor bo'ladi.
         for (id in grips.keys - ids) drop(grips.getValue(id), ZERO, out, cancel = true)
@@ -179,6 +180,7 @@ class Interaction(val physics: Physics) {
         }
         val g = Grip(h.id, kind, w, hit?.body, fist, p, h.palm.rot, hit?.body?.pose ?: w?.pose ?: Pose.IDENTITY, ratio, (w?.width ?: 0f) to (w?.height ?: 0f))
         g.since = now
+        if (kind == Kind.WINDOW && !fist && other == null) g.title = hit!!.local
         pokes[h.id]?.let { k -> if (k.down) { k.window?.let { out += SpaceEvent.Touch(it.id, SpaceEvent.Phase.CANCEL, k.at.x, k.at.y) }; k.down = false } }
         grips[h.id] = g
         when (kind) {
@@ -195,6 +197,7 @@ class Interaction(val physics: Physics) {
     }
 
     private val latest = HashMap<Int, Vec3>()
+    private var latestMs = 0L
     private val latestTurn = HashMap<Int, Quat>()
 
     private fun lift(p: Vec3, ratio: Float, view: View3) = view.camera.pos + (p - view.camera.pos) * ratio
@@ -202,6 +205,7 @@ class Interaction(val physics: Physics) {
     private fun startPair(a: Grip, b: Grip, h: SpaceHand, view: View3, ws: List<SpaceWindow>, body: Body?) {
         val pa = latest[a.hand] ?: a.handStart
         if (ws.size > 1) remember()
+        a.paired = true; b.paired = true
         pair = Pair2(a, b, lift(pa, b.ratio, view), lift(tool(h, b.byFist), b.ratio, view), ws.associateWith { it.pose to it.scale }, body, body?.pose ?: Pose.IDENTITY)
         bodyScale = body?.let { scales[it.id] } ?: 1f
     }
@@ -242,7 +246,7 @@ class Interaction(val physics: Physics) {
         val body = p.body?.let { b -> scales[b.id]?.let { rescale(b, it) } ?: b }
         val g = Grip(rest.hand, if (rest.kind == Kind.CONTENT) Kind.WINDOW else rest.kind, rest.window, body ?: rest.body, rest.byFist, at, latestTurn[rest.hand] ?: rest.palmStart,
             body?.pose ?: rest.window?.pose ?: Pose.IDENTITY, rest.ratio, (rest.window?.width ?: 0f) to (rest.window?.height ?: 0f))
-        g.since = rest.since
+        g.since = rest.since; g.paired = true
         if (body != null) physics.grab(body, body.pose)
         grips[rest.hand] = g
     }
@@ -310,7 +314,16 @@ class Interaction(val physics: Physics) {
         when (g.kind) {
             Kind.CONTENT -> if (!g.longDone) out += SpaceEvent.Touch(g.window!!.id, if (cancel) SpaceEvent.Phase.CANCEL else SpaceEvent.Phase.UP, g.sent.x, g.sent.y)
             Kind.RESIZE -> g.window!!.let { out += SpaceEvent.Resized(it.id, it.width, it.height); out += SpaceEvent.Released(it.id, null) }
-            Kind.WINDOW -> out += SpaceEvent.Released(g.window!!.id, null)
+            Kind.WINDOW -> {
+                val w = g.window!!
+                out += SpaceEvent.Released(w.id, null)
+                // Sarlavhadagi qisqa chimchilash ko'chirish emas, tugma bosish.
+                val q = g.title
+                if (q != null && !cancel && !g.paired && latestMs - g.since < 380 && (w.pose.pos - g.start.pos).length() < 0.008f) {
+                    w.pose = g.start; history.removeLastOrNull()
+                    out += SpaceEvent.Touch(w.id, SpaceEvent.Phase.DOWN, q.x, q.y); out += SpaceEvent.Touch(w.id, SpaceEvent.Phase.UP, q.x, q.y)
+                }
+            }
             Kind.BODY -> if (grips.values.none { it !== g && it.body === g.body }) {
                 physics.release(g.body!!, velocity * g.ratio.coerceAtMost(2f)); out += SpaceEvent.Released(null, g.body.id)
             }

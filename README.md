@@ -1,31 +1,41 @@
 # 3D M1
 
-Qo‘l bilan boshqariladigan fazoviy brauzer. Android 9 va undan yuqori.
-
-**Versiya 0.1:** oddiy brauzer va kamera orqali qo‘l kuzatuvi. Qo‘l hozircha faqat kuzatiladi, sahifani boshqarmaydi.
+Qo‘l bilan boshqariladigan fazoviy brauzer. Android 9 va undan yuqori, OpenGL ES 3.
 
 ## APK yasash (Codemagic)
 
 Branch: `3d-m1`, workflow: **3D M1 — Android APK**. Tayyor fayl **Artifacts** ichida chiqadi.
 
-## Telefonda sinash
+## Boshqarish
 
-Qo‘l tugmasini bosing, kamera oynasini kattalashtiring va tekshiring:
+Pastdagi **kub** tugmasi 3D rejimni ochadi. **Qo‘l** tugmasi kamerani yoqadi va o‘chiradi.
 
-1. **A.** Bitta qo‘l ko‘rsating: “1 ta qo‘l” chiqadi, ikkinchisi paydo bo‘lmaydi.
-2. **B.** Ikki qo‘l ko‘rsating: chap ko‘k, o‘ng sariq, ranglari almashib ketmaydi. Teskari bo‘lsa, “Chap va o‘ngni almashtirish”ni yoqing.
-3. **C.** Qo‘lsiz turing: hech qanday qo‘l chizilmaydi.
-4. **J.** Qo‘lni kadrdan oling: chizma darhol yo‘qoladi.
-5. **K.** Qaytaring: kuzatuv tiklanadi.
-6. **O.** Qizil tugma kamerani o‘chiradi, tepadagi yashil kamera belgisi ham o‘chadi.
+| Harakat | Natija |
+|---|---|
+| Ko‘rsatkich barmoq bilan oynaga tegish | Bosish |
+| Chimchilash (bosh va ko‘rsatkich barmoq) | Sahifada bosish yoki varaqlash |
+| Chimchilab, ushlab turish | Rasm, video, havola menyusi |
+| Sarlavhani chimchilab surish | Oynani ko‘chirish |
+| Pastki o‘ng burchakni chimchilash | Oyna o‘lchami |
+| Musht bilan ushlash | Ko‘chirish va burish |
+| Ikki qo‘l bilan chimchilash | Kattalashtirish, kichraytirish, aylantirish |
+| Ochiq kaft bilan siltash | Orqaga, oldinga, varaqlash |
 
-FPS va kechikish raqamlarini yozib oling.
+Hammasi oddiy barmoq bilan ekranda ham ishlaydi.
+
+## Telefonda birinchi tekshiruv
+
+1. Yana → **Kalibrovka** (A4 qog‘oz kerak).
+2. Yana → **Sinov studiyasi** → Hammasini ketma-ket o‘tkazish.
+3. **Natijalarni ulashish** orqali natijani yuboring.
 
 ## Tuzilishi
 
-- `core` — kuzatuv mantig‘i va testlari: `./gradlew :core:test`
+- `core` — mantiq va testlar: `./gradlew :core:test`
 - `app` — ilova
-- `docs/SPEC.md` — barcha talablar va holati, `docs/PLAN.md` — reja va qarorlar
+- `docs/SPEC.md` — barcha talablar, `docs/PLAN.md` — modullar, qarorlar va cheklovlar
+
+Kamera kadrlari faqat telefon xotirasida ishlanadi: saqlanmaydi, yuborilmaydi.
 
 `debug.keystore` faqat sinov APK’lari uchun. Do‘konga chiqarishda alohida maxfiy kalit ishlatiladi.
 
