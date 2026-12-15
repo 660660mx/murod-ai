@@ -17,6 +17,8 @@ data class TrackedHand(
     val extendedFingers get() = curls.count { it < 0.35f }
 }
 
+data class Zone(val left: Float = 0f, val top: Float = 0f, val right: Float = 1f, val bottom: Float = 1f)
+
 /**
  * Detektor natijalarini barqaror qo'llarga aylantiradi.
  *
@@ -29,6 +31,8 @@ class HandTracker(
     var maxHands: Int = 2,
     /** Kamera chap/o'ngni teskari bersa, kalibrovkada yoqiladi. */
     var swapSides: Boolean = false,
+    /** Qo'l aniqlanadigan hudud, kadrga nisbatan 0..1. */
+    var zone: Zone = Zone(),
     private val minScore: Float = 0.5f,
     private val memoryMs: Long = 700,
 ) {
@@ -40,6 +44,7 @@ class HandTracker(
         var lastSeen = 0L
         var visible = false
         val filters = Array(Lm.COUNT * 3) { OneEuro(minCutoff = 1.7f, beta = 6f) }
+        val worldFilters = Array(Lm.COUNT * 3) { OneEuro(minCutoff = 1.6f, beta = 14f) }
     }
 
     private val tracks = mutableListOf<Track>()
@@ -88,7 +93,8 @@ class HandTracker(
     }
 
     private fun valid(h: RawHand) = h.score >= minScore && h.points.size == Lm.COUNT &&
-        h.points.all { it.isFinite } && h.world.all { it.isFinite }
+        h.points.all { it.isFinite } && (h.world.isEmpty() || h.world.size == Lm.COUNT) && h.world.all { it.isFinite } &&
+        zone.let { z -> HandMath.palmCenter(h.points, 1f).let { it.x in z.left..z.right && it.y in z.top..z.bottom } }
 
     private fun signed(h: RawHand): Float =
         if ((h.side == Side.RIGHT) != swapSides) h.score else -h.score
@@ -140,6 +146,7 @@ class HandTracker(
         val dt = (timeMs - t.lastSeen) / 1000f
         if (fresh) {
             t.filters.forEach { it.reset() }
+            t.worldFilters.forEach { it.reset() }
             t.velocity = Vec3(0f, 0f, 0f)
         } else if (dt > 0f) {
             t.velocity += ((center - t.center) * (1f / dt) - t.velocity) * 0.5f
@@ -155,10 +162,17 @@ class HandTracker(
                 t.filters[i * 3 + 2].filter(p.z, dt),
             )
         }
+        val world = h.world.mapIndexed { i, p ->
+            Vec3(
+                t.worldFilters[i * 3].filter(p.x, dt),
+                t.worldFilters[i * 3 + 1].filter(p.y, dt),
+                t.worldFilters[i * 3 + 2].filter(p.z, dt),
+            )
+        }
         // Metrdagi nuqtalar bo'lsa bukilish aniqroq chiqadi: kamera burchagi ta'sir qilmaydi.
-        val shape = if (h.world.size == Lm.COUNT) h.world else pts.map { Vec3(it.x * aspect, it.y, it.z * aspect) }
+        val shape = if (world.size == Lm.COUNT) world else pts.map { Vec3(it.x * aspect, it.y, it.z * aspect) }
         return TrackedHand(
-            id = t.id, side = t.side, score = h.score, points = pts, world = h.world,
+            id = t.id, side = t.side, score = h.score, points = pts, world = world,
             curls = List(5) { HandMath.curl(shape, it) },
             directionDeg = HandMath.directionDeg(pts, aspect),
             speed = Vec3(t.velocity.x, t.velocity.y, 0f).length() / t.size,
