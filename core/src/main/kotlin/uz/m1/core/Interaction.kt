@@ -22,6 +22,10 @@ class SpaceButton(val id: Int, val pose: Pose, val halfW: Float, val halfH: Floa
 sealed interface SpaceEvent {
     /** Sahifaga barmoq hodisasi; x, y — oynaning chap-yuqori burchagidan 0..1. */
     data class Touch(val window: Int, val phase: Phase, val x: Float, val y: Float) : SpaceEvent
+    /** Bitta sahifada ikki qo'l: haqiqiy sensordagi ikki barmoq kabi. */
+    data class TwoTouch(val window: Int, val phase: Phase, val x0: Float, val y0: Float, val x1: Float, val y1: Float) : SpaceEvent
+    /** Bo'sh joyni ushlab tortish: atrofga qarash, radian. */
+    data class Look(val yaw: Float, val pitch: Float) : SpaceEvent
     data class LongPress(val window: Int, val x: Float, val y: Float) : SpaceEvent
     data class Button(val id: Int, val error: Float) : SpaceEvent
     data class Grabbed(val window: Int?, val body: Int?) : SpaceEvent
@@ -48,11 +52,11 @@ class Interaction(val physics: Physics) {
     /** true bo'lsa sahifaga tegish uchun barmoq biroz kutishi kerak (tasodifiy bosishga qarshi). */
     var confirmTouch = false
 
-    private enum class Kind { WINDOW, RESIZE, CONTENT, BODY, SPACE }
+    private enum class Kind { WINDOW, RESIZE, CONTENT, BODY, SPACE, DEAD }
     private class Grip(
         val hand: Int, val kind: Kind, val window: SpaceWindow?, val body: Body?, val byFist: Boolean,
         val handStart: Vec3, val palmStart: Quat, val start: Pose, val ratio: Float, val size: Pair<Float, Float>,
-    ) { var sent = Vec3(0f, 0f, 0f); var longDone = false; var moved = false; var since = 0L; var title: Vec3? = null; var paired = false }
+    ) { var sent = Vec3(0f, 0f, 0f); var longDone = false; var moved = false; var since = 0L; var title: Vec3? = null; var paired = false; var lookAt: Vec3? = null }
     private class Poke { var armed = false; var window: SpaceWindow? = null; var lastZ = 1f; var down = false; var since = 0L; var at = ZERO }
     private class Pair2(
         val a: Grip, val b: Grip, val la: Vec3, val lb: Vec3, val poses: Map<SpaceWindow, Pair<Pose, Float>>, val body: Body?, val bodyPose: Pose,
@@ -62,6 +66,7 @@ class Interaction(val physics: Physics) {
     private val pokes = HashMap<Int, Poke>()
     private val active = HashMap<Int, Boolean>()
     private var pair: Pair2? = null
+    private var zoom: Pair<Grip, Grip>? = null
     private val history = ArrayDeque<Map<SpaceWindow, Triple<Pose, Float, Pair<Float, Float>>>>()
 
     val busyHands: Set<Int> get() = grips.keys + pokes.filterValues { it.down }.keys
@@ -71,6 +76,7 @@ class Interaction(val physics: Physics) {
     fun remove(w: SpaceWindow) {
         windows -= w
         grips.values.removeAll { it.window === w }
+        zoom = null
         pokes.values.forEach { if (it.window === w) { it.window = null; it.down = false } }
         pair = null
         history.clear()
@@ -101,6 +107,7 @@ class Interaction(val physics: Physics) {
         for ((id, p) in pokes) if (id !in ids && p.down) p.window?.let { out += SpaceEvent.Touch(it.id, SpaceEvent.Phase.CANCEL, p.at.x, p.at.y) }
         pokes.keys.retainAll(ids); active.keys.retainAll(ids)
         if (pair?.let { it.a.hand !in ids || it.b.hand !in ids } == true) pair = null
+        if (zoom?.let { it.first.hand !in ids || it.second.hand !in ids } == true) endZoom(out)
 
         for (h in hands) {
             val st = states[h.id] ?: continue
@@ -109,13 +116,15 @@ class Interaction(val physics: Physics) {
             active[h.id] = on
             if (on && !was) begin(h, st, view, nowMs, out)
             if (!on && was) grips.remove(h.id)?.let { g ->
+                if (zoom?.let { it.first === g || it.second === g } == true) { endZoom(out); latest.remove(h.id); return@let }
                 if (pair?.let { it.a === g || it.b === g } == true) endPair(g)
                 drop(g, velocity(h.id), out, cancel = false)
             }
         }
         val byId = hands.associateBy { it.id }
         movePair(byId, view)
-        for (g in grips.values.toList()) if (pair?.let { it.a === g || it.b === g } != true) move(g, byId.getValue(g.hand), view, nowMs, out)
+        for (g in grips.values.toList()) if (zoom?.let { it.first === g || it.second === g } == true) Unit else if (pair?.let { it.a === g || it.b === g } != true) move(g, byId.getValue(g.hand), view, nowMs, out)
+        moveZoom(byId, view, out)
         for (h in hands) poke(h, states[h.id] ?: continue, view, nowMs, out)
         pressButtons(hands, out)
         physics.pushers = hands.flatMap { h -> pushers(h, velocity(h.id)) }
@@ -171,27 +180,30 @@ class Interaction(val physics: Physics) {
         val kind = when {
             hit?.body != null -> Kind.BODY
             w == null -> Kind.SPACE
-            other != null && !w.locked -> Kind.WINDOW
             w.locked -> if (fist) return else Kind.CONTENT
             fist -> Kind.WINDOW
             hit.local.y * w.h < titleHeight * w.scale -> Kind.WINDOW
             (1 - hit.local.x) * w.w < cornerSize * w.scale && (1 - hit.local.y) * w.h < cornerSize * w.scale -> Kind.RESIZE
             else -> Kind.CONTENT
-        }
+        }.let { if (it != Kind.CONTENT && other != null && it == Kind.RESIZE || it == Kind.CONTENT && other != null && other.kind != Kind.CONTENT && w?.locked != true) Kind.WINDOW else it }
         val g = Grip(h.id, kind, w, hit?.body, fist, p, h.palm.rot, hit?.body?.pose ?: w?.pose ?: Pose.IDENTITY, ratio, (w?.width ?: 0f) to (w?.height ?: 0f))
         g.since = now
         if (kind == Kind.WINDOW && !fist && other == null) g.title = hit!!.local
         pokes[h.id]?.let { k -> if (k.down) { k.window?.let { out += SpaceEvent.Touch(it.id, SpaceEvent.Phase.CANCEL, k.at.x, k.at.y) }; k.down = false } }
         grips[h.id] = g
+        if (kind == Kind.CONTENT && other?.kind == Kind.CONTENT) {
+            g.sent = hit!!.local; zoom = other to g
+            out += SpaceEvent.TwoTouch(w!!.id, SpaceEvent.Phase.DOWN, other.sent.x, other.sent.y, g.sent.x, g.sent.y)
+            return
+        }
         when (kind) {
             Kind.CONTENT -> { g.sent = hit!!.local; out += SpaceEvent.Touch(w!!.id, SpaceEvent.Phase.DOWN, hit.local.x, hit.local.y) }
             Kind.WINDOW, Kind.RESIZE -> { remember(); out += SpaceEvent.Grabbed(w!!.id, null) }
             Kind.BODY -> { physics.grab(hit!!.body!!, hit.body.pose); out += SpaceEvent.Grabbed(null, hit.body.id) }
-            Kind.SPACE -> Unit
+            Kind.SPACE, Kind.DEAD -> Unit
         }
         if (other != null) {
             if (other.kind == Kind.CONTENT) { out += SpaceEvent.Touch(w!!.id, SpaceEvent.Phase.CANCEL, other.sent.x, other.sent.y); remember() }
-            if (kind == Kind.CONTENT) return
             startPair(other, g, h, view, if (hit?.body != null) emptyList() else if (w == null) windows.filter { !it.locked } else listOf(w), hit?.body)
         }
     }
@@ -296,9 +308,52 @@ class Interaction(val physics: Physics) {
                 physics.grab(b, Pose(grab0 + shift + turn.rotate(g.start.pos - grab0), (turn * g.start.rot).normalized()))
                 markers += Marker(p, view.camera.rot.rotate(Vec3(0f, 0f, 1f)), 1f, true)
             }
-            Kind.SPACE -> Unit
+            Kind.SPACE -> {
+                val was = g.lookAt; g.lookAt = p
+                if (was != null) {
+                    val q = cam.rotate(p - was); val far = (p - view.camera.pos).length().coerceAtLeast(.2f)
+                    out += SpaceEvent.Look(q.x / far * 1.7f, q.y / far * 1.7f)
+                }
+            }
+            Kind.DEAD -> Unit
         }
     }
+
+    private fun moveZoom(hands: Map<Int, SpaceHand>, view: View3, out: MutableList<SpaceEvent>) {
+        val (a, b) = zoom ?: return
+        for (g in listOf(a, b)) {
+            val p = tool(hands.getValue(g.hand), g.byFist); latest[g.hand] = p
+            g.sent = edge(p, g.window!!, view) ?: g.sent
+            markers += Marker(onWindow(g.window, g.sent), g.window.pose.rot.rotate(Vec3(0f, 0f, 1f)), 1f, true)
+        }
+        out += SpaceEvent.TwoTouch(a.window!!.id, SpaceEvent.Phase.MOVE, a.sent.x, a.sent.y, b.sent.x, b.sent.y)
+    }
+
+    /** Bir qo'l qo'yib yuborsa ham ikkala bosish tugaydi: qolgan qo'l sahifani kutilmaganda surib yubormaydi. */
+    private fun endZoom(out: MutableList<SpaceEvent>) {
+        val (a, b) = zoom ?: return
+        zoom = null
+        out += SpaceEvent.TwoTouch(a.window!!.id, SpaceEvent.Phase.UP, a.sent.x, a.sent.y, b.sent.x, b.sent.y)
+        for (g in listOf(a, b)) if (grips[g.hand] === g) grips[g.hand] = Grip(g.hand, Kind.DEAD, null, null, g.byFist, g.handStart, g.palmStart, g.start, g.ratio, g.size)
+    }
+
+    /** Masofadan bosish: ekranning ([x], [y]) nuqtasida ko'ringan narsa. */
+    class Target(val window: SpaceWindow?, val body: Body?, val button: SpaceButton?, val u: Float, val v: Float, val distance: Float)
+    fun target(x: Float, y: Float, view: View3): Target? {
+        val ray = view.ray(x, y); val eye = view.camera.pos
+        var best = pick(eye + ray.dir * .06f, view)?.let { Target(it.window, it.body, null, it.local.x, it.local.y, it.t) }
+        for (b in buttons) {
+            val inv = b.pose.inverse(); val o = inv.apply(eye); val d = inv.rot.rotate(ray.dir)
+            if (o.z <= 0 || d.z >= -1e-4f) continue
+            val t = (b.travel - o.z) / d.z; val q = o + d * t
+            if (abs(q.x) <= b.halfW * 1.15f && abs(q.y) <= b.halfH * 1.15f && (best == null || t < best.distance)) best = Target(null, null, b, q.x, q.y, t)
+        }
+        return best
+    }
+
+    /** Barmoq uchi hozir oynaga jismonan yaqinmi: unda masofadan bosish emas, tegish ishlaydi. */
+    fun near(h: SpaceHand) = windows.any { w -> val q = w.pose.inverse().apply(h.indexTip); q.z > -.05f && q.z < .022f && abs(q.x) < w.w / 2 && abs(q.y) < w.h / 2 } ||
+        buttons.any { b -> val q = b.pose.inverse().apply(h.indexTip); q.z > -.04f && q.z < .035f && abs(q.x) < b.halfW * 1.4f && abs(q.y) < b.halfH * 1.4f }
 
     /** Barmoq oynadan chiqib ketsa ham surish uzilmaydi: chetiga eng yaqin nuqta olinadi. */
     private fun edge(p: Vec3, w: SpaceWindow, view: View3): Vec3? {
@@ -327,7 +382,7 @@ class Interaction(val physics: Physics) {
             Kind.BODY -> if (grips.values.none { it !== g && it.body === g.body }) {
                 physics.release(g.body!!, velocity * g.ratio.coerceAtMost(2f)); out += SpaceEvent.Released(null, g.body.id)
             }
-            Kind.SPACE -> Unit
+            Kind.SPACE, Kind.DEAD -> Unit
         }
         latest.remove(g.hand)
     }

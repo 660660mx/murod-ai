@@ -11,8 +11,8 @@ class InteractTest {
     private val log = ArrayList<SpaceEvent>()
     init { ui.windows += win }
 
-    private fun at(tip: Vec3, curl: List<Float> = SynthHand.POINT, id: Int = 1, pinch: Float = 0f, side: Side = Side.RIGHT, fist: Boolean = false): SpaceHand {
-        val p = SynthHand.points(side, curl, pinch = pinch)
+    private fun at(tip: Vec3, curl: List<Float> = HandPoser.POINT, id: Int = 1, pinch: Float = 0f, side: Side = Side.RIGHT, fist: Boolean = false): SpaceHand {
+        val p = HandPoser.points(side, curl, pinch = pinch)
         val ref = if (fist) HandSkeleton.palmPose(p, side).pos else if (pinch > 0) (p[4] + p[8]) * .5f else p[8]
         val w = p.map { it - ref + tip }
         return SpaceHand(id, side, w, HandSkeleton.palmPose(w, side), List(5) { HandMath.curl(w, it) }, .95f, .4f, DepthSource.ESTIMATED, Mat4.identity(), now, 0)
@@ -86,23 +86,60 @@ class InteractTest {
         assertEquals(.25f, b.pose.pos.x, .003f)
         step()
         win.locked = true; val was = win.pose
-        step(at(over(0f, 0f), fist = true, curl = SynthHand.FIST) to state(fist = true)); step(at(over(.1f, 0f), fist = true, curl = SynthHand.FIST) to state(fist = true))
+        step(at(over(0f, 0f), fist = true, curl = HandPoser.FIST) to state(fist = true)); step(at(over(.1f, 0f), fist = true, curl = HandPoser.FIST) to state(fist = true))
         assertEquals(was, win.pose)
     }
 
-    @Test fun `ikki qol kattalashtiradi va aylantiradi`() {
-        val l = { x: Float, y: Float, on: Boolean -> at(over(x, y), pinch = 1f, id = 1, side = Side.LEFT) to state(pinch = on) }
-        val r = { x: Float, y: Float, on: Boolean -> at(over(x, y), pinch = 1f, id = 2) to state(pinch = on) }
+    @Test fun `ikki musht oynani kattalashtiradi va aylantiradi`() {
+        val l = { x: Float, y: Float, on: Boolean -> at(over(x, y), fist = true, curl = HandPoser.FIST, id = 1, side = Side.LEFT) to state(fist = on) }
+        val r = { x: Float, y: Float, on: Boolean -> at(over(x, y), fist = true, curl = HandPoser.FIST, id = 2) to state(fist = on) }
         step(l(-.04f, 0f, false), r(.04f, 0f, false)); step(l(-.04f, 0f, true), r(.04f, 0f, false)); step(l(-.04f, 0f, true), r(.04f, 0f, true))
         for (i in 0..10) step(l(-.04f - i * .004f, 0f, true), r(.04f + i * .004f, 0f, true))
         assertEquals(2f, win.scale, .05f)
         for (i in 0..10) { val a = i * .05f; step(l(-.08f * Math.cos(a.toDouble()).toFloat(), -.08f * Math.sin(a.toDouble()).toFloat(), true), r(.08f * Math.cos(a.toDouble()).toFloat(), .08f * Math.sin(a.toDouble()).toFloat(), true)) }
         assertEquals(.5f, win.pose.rot.angle(), .03f)
-        assertTrue("birinchi qo'lning bosishi bekor bo'lgan", SpaceEvent.Phase.UP !in touches() && SpaceEvent.Phase.CANCEL in touches())
-        // Bir qo'l qo'yib yuborsa, oyna sakramaydi.
         val p = win.pose.pos
         step(l(-.07f, -.0383f, true), r(.07f, .0383f, false)); step(l(-.07f, -.0383f, true))
         assertTrue((win.pose.pos - p).length() < .006f)
+    }
+
+    @Test fun `bitta sahifada ikki chimchilash - ikki barmoqli sensor`() {
+        val l = { x: Float, on: Boolean -> at(over(x, 0f), pinch = 1f, id = 1, side = Side.LEFT) to state(pinch = on) }
+        val r = { x: Float, on: Boolean -> at(over(x, 0f), pinch = 1f, id = 2) to state(pinch = on) }
+        step(l(-.02f, true), r(.02f, false)); step(l(-.02f, true), r(.02f, true))
+        for (i in 0..10) step(l(-.02f - i * .003f, true), r(.02f + i * .003f, true))
+        step(l(-.05f, false), r(.05f, true)); step(l(-.05f, false), r(.09f, true))
+        val z = log.filterIsInstance<SpaceEvent.TwoTouch>()
+        assertEquals(SpaceEvent.Phase.DOWN, z.first().phase); assertEquals(SpaceEvent.Phase.UP, z.last().phase)
+        assertTrue(z.last().x1 - z.last().x0 > .45f); assertEquals(1f, win.scale, 0f)
+        assertEquals(1, touches().size)
+    }
+
+    @Test fun `bosh joyni tortish atrofga qaratadi`() {
+        step(at(Vec3(.2f, .2f, -.4f), pinch = 1f) to state(pinch = true)); step(at(Vec3(.22f, .2f, -.4f), pinch = 1f) to state(pinch = true)); step(at(Vec3(.24f, .2f, -.4f), pinch = 1f) to state(pinch = true))
+        assertTrue(log.filterIsInstance<SpaceEvent.Look>().sumOf { it.yaw.toDouble() } > .05)
+    }
+
+    private fun bend(c: Float) = listOf(.7f, c, .9f, .92f, .92f)
+    @Test fun `havoda bosish nishondan siljimaydi`() {
+        val a = AirPointer(); val out = ArrayList<AirPointer.Click>(); var mark = 0f to 0f
+        fun run(ms: Int, c: (Float) -> Float) { for (i in 0..ms / 16) { now += 16; val h = at(Vec3(.03f, .02f, -.4f) + if (c(0f) != c(.5f)) Vec3(0f, -.02f * (c(i * 16f / ms) - .04f) / .4f, 0f) else ZERO, bend(c(i * 16f / ms))); val st = state(); out += a.update(listOf(h), mapOf(1 to st), VIEW, now, emptySet()); if (out.isEmpty()) a.cursors.firstOrNull()?.let { if (it.dip == 0f) mark = it.x to it.y } } }
+        run(700) { .04f }; assertTrue(out.isEmpty())
+        run(260) { .04f + .4f * Math.sin(it * Math.PI).toFloat() }
+        assertEquals(1, out.size); assertEquals(mark.first, out[0].x, 12f); assertEquals(mark.second, out[0].y, 12f)
+        run(500) { .04f }; run(1500) { .04f + .35f * it } // sekin bukish bosish emas
+        assertEquals(1, out.size)
+    }
+    @Test fun `ushlab turib bosish bir marta`() {
+        val a = AirPointer().apply { dwellMs = 700; tapOn = false }; var n = 0
+        for (i in 0..200) { now += 16; n += a.update(listOf(at(Vec3(.03f, .02f, -.4f), bend(.04f))), mapOf(1 to state()), VIEW, now, emptySet()).size }
+        assertEquals(1, n)
+    }
+    @Test fun `masofadan nishon`() {
+        val s = VIEW.project(Vec3(.05f, .06f, -.5f))!!
+        val t = ui.target(s.x, s.y, VIEW)!!; assertEquals(win, t.window); assertEquals(.75f, t.u, .01f); assertEquals(.3f, t.v, .01f)
+        ui.buttons += SpaceButton(3, Pose(Vec3(0f, 0f, -.45f)), .03f, .03f); val c = VIEW.project(Vec3(0f, 0f, -.44f))!!
+        assertEquals(3, ui.target(c.x, c.y, VIEW)!!.button!!.id); assertNull(ui.target(5f, 5f, VIEW))
     }
 
     @Test fun `qol oyna ortida bolsa uni tanlamaydi`() {
@@ -161,7 +198,7 @@ class InteractTest {
         gesture(150, OPEN)
         assertEquals(listOf<Gesture?>(Gesture.DOUBLE_PINCH), gesture(100, OPEN, 1f))
         assertEquals(listOf<Gesture?>(Gesture.OPEN_PALM), gesture(1500, OPEN))
-        assertEquals(listOf<Gesture?>(Gesture.FIST), gesture(800, SynthHand.FIST))
+        assertEquals(listOf<Gesture?>(Gesture.FIST), gesture(800, HandPoser.FIST))
         gesture(200, OPEN)
         assertEquals(listOf<Gesture?>(Gesture.PINCH, Gesture.LONG_PRESS), gesture(1000, OPEN, 1f))
     }

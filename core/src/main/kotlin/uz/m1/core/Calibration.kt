@@ -1,101 +1,145 @@
 package uz.m1.core
 
 import kotlin.math.abs
-import kotlin.math.sqrt
+import kotlin.math.max
+import kotlin.math.min
 
 data class Calibration(
     val handScale: Float = 1f, val swapSides: Boolean = false, val tilt: Float = 0f,
-    val reach: Zone = Zone(0.12f, 0.12f, 0.88f, 0.88f), val profile: GestureProfile = GestureProfile(), val neutral: Float = 0.40f,
+    val reach: Zone = Zone(0.16f, 0.16f, 0.84f, 0.84f), val profile: GestureProfile = GestureProfile(), val neutral: Float = 0.40f,
+    val bones: List<Float> = emptyList(), val tap: Float = 1f, val done: Boolean = false,
 )
 
 /**
- * Qadam-baqadam kalibrovka. Har qadam qo'l tinch turgan so'nggi o'lchovlardan medianani oladi,
- * shuning uchun bitta yomon kadr natijani buzmaydi.
+ * Tez kalibrovka, taxminan 30 soniya, hech qanday buyum kerak emas.
+ * Aniq o'lchov ko'z qorachig'idan olinadi: u hamma odamda deyarli bir xil (11,7 mm).
  */
-class CalibrationFlow(private val old: Calibration) {
+class CalibrationFlow(private val old: Calibration, private val withFace: Boolean = true) {
     enum class Step(val title: String, val hint: String) {
-        SIDE("O‘ng qo‘l", "Faqat o‘ng qo‘lingizni kaftini ochib ko‘rsating va qimirlatmay turing."),
-        DISTANCE("Masofa", "A4 qog‘ozning uzun tomonini (30 sm) telefon kamerasiga tirang. Kaftingizni qog‘ozning narigi uchida tuting."),
-        PINCH("Chimchilash", "Bosh va ko‘rsatkich barmog‘ingizni 5 marta birlashtirib, to‘liq oching."),
-        REACH("Ish maydoni", "Ochiq kaftingizni o‘zingizga qulay hududning to‘rt burchagiga olib boring."),
-        NEUTRAL("Tinch holat", "Qo‘lingizni charchamaydigan qulay joyda tuting va qimirlatmay turing."),
-        DONE("Tayyor", "Kalibrovka saqlandi."),
+        FACE("Yuzingiz", "Telefonga to‘g‘ri qarab turing."),
+        HANDS("Ikki qo‘l", "Ikkala kaftingizni ochib, yuzingizning ikki yonida, yuz bilan bir tekisda tuting."),
+        PINCH("Chimchilash", "Bitta qo‘lda bosh va ko‘rsatkich barmoqni 3 marta birlashtirib oching."),
+        TAP("Havoda bosish", "Ko‘rsatkich barmoq bilan ekranga qarab, uni 3 marta tez bukib yozing, xuddi tugma bosgandek."),
+        REACH("Ish maydoni", "Ko‘rsatkich barmoq bilan yonib turgan nuqtalarga ketma-ket ishora qiling."),
+        DONE("Tayyor", "Telefon qo‘lingizga moslashdi."),
     }
-    var step = Step.SIDE; private set
-    /** 0..1 */
+    var step = if (withFace) Step.FACE else Step.HANDS; private set
     var progress = 0f; private set
     var warning: String? = null; private set
     var result = old; private set
-    private val values = ArrayList<Float>()
+    /** REACH qadamida yonib turgan nuqta, ekranning 0..1 nuqtasi. */
+    val target: Pair<Float, Float>? get() = if (step == Step.REACH) TARGETS[hit] else null
+    var headBase: HeadPose? = null; private set
+    val total get() = if (withFace) 5 else 4
+    val number get() = step.ordinal + if (withFace) 1 else 0
+
+    private val scales = ArrayList<Float>(); private val dist = ArrayList<Float>(); private val heads = ArrayList<HeadPose>(); private var votes = 0
     private val closed = ArrayList<Float>(); private val open = ArrayList<Float>()
-    private var last: Vec3? = null; private var stillMs = 0L; private var lastMs = 0L
     private var low = 9f; private var high = 0f; private var isClosed = false
-    private var l = 1f; private var t = 1f; private var r = 0f; private var b = 0f
+    private var okMs = 0L; private var lastMs = 0L
+    private var hit = 0; private val marks = ArrayList<Vec3>(); private val still = ArrayDeque<Vec3>()
+    private val dips = ArrayList<Float>(); private var floor = 1f; private var peak = 0f; private var dipping = false
 
     fun skip() = next()
-    private fun next() {
-        step = Step.entries[step.ordinal + 1]
-        values.clear(); stillMs = 0; progress = 0f; warning = null; last = null
-    }
+    private fun next() { step = Step.entries[min(step.ordinal + 1, Step.DONE.ordinal)]; okMs = 0; progress = 0f; warning = null; if (step == Step.DONE) result = result.copy(done = true) }
 
-    /** [tracked] — kadr koordinatalarida, [placed] — masofasi bilan. Orqa kamerada [front] = false. */
-    fun update(tracked: List<TrackedHand>, placed: List<SpaceHand>, swapNow: Boolean, scaleNow: Float, pitch: Float, front: Boolean, aspect: Float, nowMs: Long) {
-        val dt = (nowMs - lastMs).coerceIn(0, 100); lastMs = nowMs
-        if (step == Step.DONE) return
-        if (tracked.isEmpty() || placed.isEmpty()) { warning = "Qo‘l ko‘rinmayapti"; return }
-        if (step != Step.PINCH && step != Step.REACH && tracked.size > 1) { warning = "Faqat bitta qo‘l ko‘rsating"; return }
-        val h = tracked.first(); val s = placed.firstOrNull { it.id == h.id } ?: return
-        val c = HandMath.palmCenter(h.points, aspect)
-        val move = last?.let { HandMath.dist2(c, it, 1f) } ?: 1f
-        last = c
-        val still = move < 0.006f
+    class Input(
+        val tracked: List<TrackedHand>, val placed: List<SpaceHand>, val head: HeadPose?, val swapNow: Boolean, val scaleNow: Float, val pitch: Float,
+        val front: Boolean, val aspect: Float, val nowMs: Long, val bones: FloatArray? = null,
+    )
+
+    fun update(i: Input) {
+        val dt = (i.nowMs - lastMs).coerceIn(0, 100); lastMs = i.nowMs
         warning = null
         when (step) {
-            Step.SIDE -> hold(still && h.extendedFingers >= 4, dt, 1200, if (h.side == Side.RIGHT) 1f else 0f) { v ->
-                result = result.copy(swapSides = if (median(v) > .5f) swapNow else !swapNow)
+            Step.FACE -> {
+                val h = i.head
+                if (h == null) { warning = "Yuzingiz ko‘rinmayapti. Yorug‘roq joyga o‘ting."; okMs = 0; return }
+                heads += h; if (heads.size > 40) heads.removeAt(0)
+                val calm = heads.size >= 8 && heads.maxOf { it.yaw } - heads.minOf { it.yaw } < .10f
+                okMs = if (calm) okMs + dt else 0
+                progress = (okMs / 900f).coerceAtMost(1f)
+                if (okMs >= 900) {
+                    fun m(f: (HeadPose) -> Float) = median(heads.map(f))
+                    headBase = HeadPose(m { it.yaw }, m { it.pitch }, m { it.roll }, m { it.x }, m { it.y }, m { it.distance })
+                    result = result.copy(tilt = if (i.front) i.pitch.coerceIn(-.7f, .7f) else 0f)
+                    next()
+                }
             }
-            Step.DISTANCE -> hold(still, dt, 1500, s.distance) { v ->
-                // Masofa qo'l o'lchamiga mutanosib baholanadi, shu nisbat tuzatiladi.
-                val k = REFERENCE / median(v)
-                if (k in 0.55f..1.8f) result = result.copy(handScale = (scaleNow * k).coerceIn(.6f, 1.6f))
-                else { warning = "O‘lchov mos kelmadi, qayta urinib ko‘ring"; values.clear(); stillMs = 0; return@hold false }
-                true
+            Step.HANDS -> {
+                if (i.tracked.size < 2) { warning = if (i.tracked.isEmpty()) "Qo‘llar ko‘rinmayapti" else "Ikkinchi qo‘lingizni ham ko‘rsating"; okMs = max(0, okMs - dt); return }
+                if (i.tracked.any { it.extendedFingers < 4 }) { warning = "Barmoqlaringizni yozing"; return }
+                // Old kamera kadrida foydalanuvchining o'ng qo'li chapda turadi. Qo'llar kesishmagan bo'lsa, bu aniq belgi.
+                val s = i.tracked.sortedBy { it.points[9].x }
+                if (s[1].points[9].x - s[0].points[9].x < .2f) { warning = "Qo‘llaringizni kengroq oching"; return }
+                val rightHand = if (i.front) s[0] else s[1]
+                votes += if (rightHand.side == Side.RIGHT) 1 else -1
+                val d = i.placed.map { it.distance }.average().toFloat()
+                dist += d
+                i.head?.let { scales += i.scaleNow * it.distance / d }
+                okMs += dt; progress = (okMs / 1600f).coerceAtMost(1f)
+                if (okMs >= 1600 && dist.size >= 10) {
+                    // Yuz ko'rinmagan bo'lsa o'lcham o'zgarmaydi: noto'g'ri tuzatishdan ko'ra yaxshi.
+                    val k = if (scales.size >= 8) median(scales).takeIf { it in .6f..1.6f } else null
+                    result = result.copy(
+                        swapSides = if (votes >= 0) i.swapNow else !i.swapNow, handScale = k ?: i.scaleNow,
+                        bones = i.bones?.map { b -> b * (k ?: i.scaleNow) / i.scaleNow } ?: result.bones,
+                    )
+                    next()
+                }
             }
             Step.PINCH -> {
-                val g = PoseTemplate.pinch(s)
-                low = minOf(low, g); high = maxOf(high, g)
-                if (!isClosed && g < .35f) { isClosed = true; if (high > .5f) open += high; low = g }
-                if (isClosed && g > .6f) { isClosed = false; closed += low; high = g }
-                progress = (closed.size / 5f).coerceAtMost(1f)
-                if (closed.size >= 5) {
+                val h = i.placed.minByOrNull { PoseTemplate.pinch(it) } ?: run { warning = "Qo‘l ko‘rinmayapti"; return }
+                val g = PoseTemplate.pinch(h)
+                low = min(low, g); high = max(high, g)
+                if (!isClosed && g < .36f) { isClosed = true; if (high > .5f) open += high; low = g }
+                if (isClosed && g > .58f) { isClosed = false; closed += low; high = g }
+                progress = (closed.size / 3f).coerceAtMost(1f)
+                if (closed.size >= 3) {
                     result = result.copy(profile = result.profile.copy(
                         pinchClosed = median(closed).coerceIn(.05f, .4f), pinchOpen = (if (open.isEmpty()) .95f else median(open)).coerceIn(.6f, 1.6f)))
                     next()
                 }
             }
-            Step.REACH -> {
-                val x = h.points[Lm.MIDDLE_MCP].x; val y = h.points[Lm.MIDDLE_MCP].y
-                l = minOf(l, x); r = maxOf(r, x); t = minOf(t, y); b = maxOf(b, y)
-                val w = (r - l) / .45f; val hh = (b - t) / .40f
-                progress = minOf(1f, minOf(w, hh).coerceAtLeast(0f))
-                if (progress >= 1f && still) { result = result.copy(reach = Zone(l.coerceAtLeast(.02f), t.coerceAtLeast(.02f), r.coerceAtMost(.98f), b.coerceAtMost(.98f))); next() }
+            Step.TAP -> {
+                val h = i.placed.minByOrNull { it.curls[1] } ?: run { warning = "Qo‘l ko‘rinmayapti"; return }
+                val c = h.curls[1]
+                if (!dipping) { floor = if (c < floor) c else lerp(floor, c, .03f); if (c > floor + .09f) { dipping = true; peak = c } }
+                else { peak = max(peak, c); if (c < floor + (peak - floor) * .5f) { dipping = false; if (peak - floor > .10f) dips += peak - floor } }
+                progress = (dips.size / 3f).coerceAtMost(1f)
+                if (dips.size >= 3) { result = result.copy(tap = (.15f / (median(dips) * .55f)).coerceIn(.6f, 1.7f)); next() }
             }
-            Step.NEUTRAL -> hold(still, dt, 1500, s.distance) { v ->
-                result = result.copy(neutral = median(v).coerceIn(.15f, .9f), tilt = if (front) pitch.coerceIn(-.7f, .7f) else 0f); true
+            Step.REACH -> {
+                val h = i.tracked.firstOrNull() ?: run { warning = "Qo‘l ko‘rinmayapti"; return }
+                val p = h.points[8].let { if (i.front) Vec3(1 - it.x, it.y, 0f) else it }
+                still.addLast(p); if (still.size > 12) still.removeFirst()
+                val calm = still.size == 12 && still.maxOf { it.x } - still.minOf { it.x } < .022f && still.maxOf { it.y } - still.minOf { it.y } < .022f
+                val away = marks.all { m -> abs(m.x - p.x) + abs(m.y - p.y) > .14f }
+                okMs = if (calm && away) okMs + dt else 0
+                progress = (hit + (okMs / 350f).coerceAtMost(1f)) / TARGETS.size
+                if (okMs > 350) {
+                    marks += p; hit++; okMs = 0; still.clear()
+                    if (hit == TARGETS.size) { hit = 0; result = result.copy(reach = solve() ?: result.reach, neutral = if (i.placed.isEmpty()) result.neutral else median(i.placed.map { it.distance }).coerceIn(.15f, .9f)); next() }
+                }
             }
             Step.DONE -> Unit
         }
     }
 
-    private fun hold(ok: Boolean, dt: Long, need: Long, v: Float, done: (List<Float>) -> Any) {
-        if (ok) { stillMs += dt; values += v } else stillMs = maxOf(0, stillMs - dt)
-        if (!ok) warning = "Qo‘lni qimirlatmay turing"
-        progress = (stillMs / need.toFloat()).coerceAtMost(1f)
-        if (stillMs >= need && values.size >= 8 && done(values.toList()) != false) next()
+    /** Ishora qilingan joylar ekran nuqtalariga tushadigan hudud. */
+    private fun solve(): Zone? {
+        fun fit(a: List<Float>, b: List<Float>): Pair<Float, Float>? { // kadr = p + q * ekran
+            val ma = a.average(); val mb = b.average()
+            val q = a.indices.sumOf { (a[it] - ma) * (b[it] - mb) } / a.indices.sumOf { (a[it] - ma) * (a[it] - ma) }
+            return if (q in .18.. .95) (mb - q * ma).toFloat() to q.toFloat() else null
+        }
+        val x = fit(TARGETS.map { it.first }, marks.map { it.x }) ?: return null
+        val y = fit(TARGETS.map { it.second }, marks.map { it.y }) ?: return null
+        return Zone(x.first, y.first, x.first + x.second, y.first + y.second)
     }
 
     companion object {
-        const val REFERENCE = 0.297f
+        val TARGETS = listOf(.5f to .45f, .2f to .25f, .8f to .25f, .8f to .7f, .2f to .7f)
         fun median(v: List<Float>) = v.sorted()[v.size / 2]
     }
 }

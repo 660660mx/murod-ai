@@ -43,8 +43,8 @@ class HandTracker(
         var size = 0.1f
         var lastSeen = 0L
         var visible = false
-        val filters = Array(Lm.COUNT * 3) { OneEuro(minCutoff = 1.7f, beta = 6f) }
-        val worldFilters = Array(Lm.COUNT * 3) { OneEuro(minCutoff = 1.6f, beta = 14f) }
+        val filters = Array(Lm.COUNT * 3) { OneEuro(minCutoff = 2.2f, beta = 45f) }
+        val worldFilters = Array(Lm.COUNT * 3) { OneEuro(minCutoff = 2.0f, beta = 90f) }
     }
 
     private val tracks = mutableListOf<Track>()

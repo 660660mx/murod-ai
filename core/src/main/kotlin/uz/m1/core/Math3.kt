@@ -148,7 +148,14 @@ data class Ray(val from: Vec3, val dir: Vec3) {
 }
 
 /** Virtual kamera: ekran piksellari bilan fazo orasidagi bog'lanish. */
-data class View3(val width: Float, val height: Float, val fovY: Float, val camera: Pose = Pose.IDENTITY) {
+data class View3(
+    val width: Float, val height: Float, val fovY: Float, val camera: Pose = Pose.IDENTITY,
+    /** Bosh nuqtaning ekran markazidan siljishi, piksel: bosh harakatiga mos "derazadan qarash" uchun. */
+    val shiftX: Float = 0f, val shiftY: Float = 0f,
+) {
+    /** Ko'z [x], [y] metrga siljiganda [plane] masofadagi tekislik joyida qoladi, qolgani chuqurligiga mos suriladi. */
+    fun eye(x: Float, y: Float, plane: Float) = copy(camera = camera * Pose(Vec3(x, y, 0f)), shiftX = focal * x / plane, shiftY = -focal * y / plane)
+
     val aspect get() = width / height
     val focal get() = height / 2 / tan(fovY / 2)
     val worldToCamera: Pose = camera.inverse()
@@ -157,20 +164,20 @@ data class View3(val width: Float, val height: Float, val fovY: Float, val camer
     fun project(p: Vec3): Vec3? {
         val c = worldToCamera.apply(p)
         if (c.z > -0.01f) return null
-        return Vec3(width / 2 + focal * c.x / -c.z, height / 2 - focal * c.y / -c.z, -c.z)
+        return Vec3(width / 2 + shiftX + focal * c.x / -c.z, height / 2 + shiftY - focal * c.y / -c.z, -c.z)
     }
 
     fun ray(px: Float, py: Float): Ray {
-        val d = Vec3((px - width / 2) / focal, (height / 2 - py) / focal, -1f)
+        val d = Vec3((px - shiftX - width / 2) / focal, (height / 2 - py + shiftY) / focal, -1f)
         return Ray(camera.pos, camera.rot.rotate(d.normalized()))
     }
 
     /** Kameradan [depth] metr oldindagi, ekranda ([px], [py]) da ko'rinadigan nuqta. */
     fun unproject(px: Float, py: Float, depth: Float) = camera.apply(
-        Vec3((px - width / 2) / focal * depth, (height / 2 - py) / focal * depth, -depth),
+        Vec3((px - shiftX - width / 2) / focal * depth, (height / 2 - py + shiftY) / focal * depth, -depth),
     )
 
-    fun projection(near: Float = 0.02f, far: Float = 30f) = Mat4.perspective(fovY, aspect, near, far)
+    fun projection(near: Float = 0.02f, far: Float = 30f) = Mat4.perspective(fovY, aspect, near, far).also { it[8] = -2 * shiftX / width; it[9] = 2 * shiftY / height }
 
     /**
      * Fazodagi to'rtburchakning ([pose], [w] x [h] metr) mahalliy piksellaridan ekran piksellariga
@@ -184,7 +191,7 @@ data class View3(val width: Float, val height: Float, val fovY: Float, val camer
         for (c in listOf(ox, ox + ex * localW, ox + ey * localH, ox + ex * localW + ey * localH)) if (c.z > -0.03f) return null
         // Musbat w bo'lishi uchun -z olinadi.
         fun row(k: (Vec3) -> Float) = floatArrayOf(k(ex), k(ey), k(ox))
-        val cx = width / 2; val cy = height / 2
+        val cx = width / 2 + shiftX; val cy = height / 2 + shiftY
         val a = row { focal * it.x - cx * it.z }
         val b = row { -focal * it.y - cy * it.z }
         val c = row { -it.z }

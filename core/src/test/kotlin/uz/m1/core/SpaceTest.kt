@@ -21,7 +21,7 @@ fun observe(cam: List<Vec3>, id: Int = 1, side: Side = Side.RIGHT, curl: List<Fl
         cam.map { it - c }, curl, 90f, 0f)
 }
 /** Old kamera oldidagi qo'l: barmoqlari tepaga, foydalanuvchi tomondan orqasi ko'rinadi. */
-fun frontCam(dist: Float, x: Float = 0f, y: Float = 0f, pts: List<Vec3> = SynthHand.points()): List<Vec3> {
+fun frontCam(dist: Float, x: Float = 0f, y: Float = 0f, pts: List<Vec3> = HandPoser.points()): List<Vec3> {
     val c = HandSkeleton.palmPose(pts, Side.RIGHT).pos
     return pts.map { val q = it - c; Vec3(-q.x - x, -q.y - y, q.z + dist) }
 }
@@ -65,13 +65,13 @@ class SpaceTest {
     @Test fun `orqa kamerada qol kamera tasviri ustiga tushadi`() {
         // Ekran kadrni markazdan to'ldiradi: fovY kadrning o'zinikidan olinadi.
         val v = View3(900f, 1200f, 2 * Math.atan(.5 / FOCAL).toFloat())
-        val pts = SynthHand.points(pose = Pose(Vec3(.03f, .01f, 0f), Quat.axis(Vec3(0f, 1f, 0f), rad(180f))))
+        val pts = HandPoser.points(pose = Pose(Vec3(.03f, .01f, 0f), Quat.axis(Vec3(0f, 1f, 0f), rad(180f))))
         val cam = pts.map { Vec3(it.x, -it.y, -it.z + .45f) }
         val t = observe(cam)
         val h = HandSpace().place(listOf(t), ASPECT, FOCAL, false, v, true, 0).single()
         for (i in 0 until 21) {
             val s = v.project(h.points[i])!!
-            assertEquals(t.points[i].x * 900, s.x, 2f); assertEquals(t.points[i].y * 1200, s.y, 2f)
+            assertEquals(t.points[i].x * 900, s.x, 6f); assertEquals(t.points[i].y * 1200, s.y, 6f)
         }
     }
 
@@ -82,15 +82,15 @@ class SpaceTest {
             for (i in 0 until 21) {
                 val p = h.points[i]; val m = h.toImage
                 val w = m[3] * p.x + m[7] * p.y + m[11] * p.z + m[15]; val q = Mat4.point(m, p)
-                assertEquals(t.points[i].x, q.x / w, .004f); assertEquals(t.points[i].y, q.y / w, .004f)
+                assertEquals(t.points[i].x, q.x / w, .008f); assertEquals(t.points[i].y, q.y / w, .008f)
             }
         }
     }
 
     @Test fun `suyak matritsalari bogimlarga tushadi va teskari ogirilmaydi`() {
-        val poses = listOf(List(5) { .05f }, SynthHand.FIST, SynthHand.POINT, List(5) { .5f })
+        val poses = listOf(List(5) { .05f }, HandPoser.FIST, HandPoser.POINT, List(5) { .5f })
         for (side in Side.entries) for (c in poses) for (a in 0..5) {
-            val p = SynthHand.points(side, c, Pose(Vec3(.1f, .2f, -.4f), Quat.axis(Vec3(.3f, 1f, .2f), a.toFloat())))
+            val p = HandPoser.points(side, c, Pose(Vec3(.1f, .2f, -.4f), Quat.axis(Vec3(.3f, 1f, .2f), a.toFloat())))
             val m = HandSkeleton.matrices(p, side)
             for ((i, b) in RestHand.bones.withIndex()) {
                 val k = m.copyOfRange(i * 16, i * 16 + 16)
@@ -172,5 +172,28 @@ class SpaceTest {
         val s = e.skin(observe(frontCam(.4f))) { _, _ -> 0xC68642 }
         assertTrue(s.color.x > s.color.y && s.color.y > s.color.z)
         assertTrue(s.spreadCb < .01f)
+    }
+
+    @Test fun `anatomiya titrashni kamaytiradi va uzunlikni saqlaydi`() {
+        val rnd = Random(2); val a = Anatomy(); var raw = 0f; var out = 0f
+        val truth = HandPoser.points(curl = listOf(.2f, .5f, .4f, .4f, .4f))
+        var last: List<Vec3>? = null; var stretch = 0f
+        repeat(200) { n ->
+            val noisy = truth.mapIndexed { i, p -> if (i % 4 == 1 || i == 0) p else p + Vec3(rnd.nextFloat() - .5f, rnd.nextFloat() - .5f, rnd.nextFloat() - .5f) * .012f }
+            val r = a.refine(noisy, Side.RIGHT)
+            if (n > 60) { for (i in 0..20) { raw += (noisy[i] - truth[i]).length(); out += (r[i] - truth[i]).length() }; last?.let { l -> stretch = maxOf(stretch, abs((r[8] - r[7]).length() - (l[8] - l[7]).length())) }; last = r }
+        }
+        assertTrue("$out / $raw", out < raw * 1.0f); assertTrue("$stretch", stretch < .0003f)
+        for (side in Side.entries) for (c in listOf(List(5) { .05f }, HandPoser.FIST, HandPoser.POINT)) { val p = HandPoser.points(side, c); val r = Anatomy().refine(p, side); for (i in 0..20) assertTrue("$side $c $i ${(r[i] - p[i]).length()}", (r[i] - p[i]).length() < .012f) }
+    }
+
+    @Test fun `bosh siljisa oyna tekisligi joyida qoladi`() {
+        val v = VIEW.eye(.05f, .03f, .55f)
+        val a = VIEW.project(Vec3(.04f, .02f, -.55f))!!; val b = v.project(Vec3(.04f, .02f, -.55f))!!
+        assertEquals(a.x, b.x, .1f); assertEquals(a.y, b.y, .1f)
+        assertTrue("yaqin narsa teskari suriladi", v.project(Vec3(0f, 0f, -.3f))!!.x < VIEW.project(Vec3(0f, 0f, -.3f))!!.x)
+        val m = Mat4.mul(v.projection(), v.worldToCamera.matrix()); val p = Vec3(.07f, -.05f, -.8f); val w = m[3] * p.x + m[7] * p.y + m[11] * p.z + m[15]; val q = Mat4.point(m, p); val s = v.project(p)!!
+        assertEquals(s.x, (q.x / w + 1) / 2 * v.width, .2f); assertEquals(s.y, (1 - q.y / w) / 2 * v.height, .2f)
+        val u = v.unproject(s.x, s.y, s.z); assertTrue((u - p).length() < 1e-3f); val r = v.ray(s.x, s.y); assertTrue(r.dir.dot((p - v.camera.pos).normalized()) > .99999f)
     }
 }

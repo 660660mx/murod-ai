@@ -102,11 +102,15 @@ data class SpaceHand(
 
 /** Kadr nuqtalaridan sahnadagi qo'lni quradi. */
 class HandSpace(val depth: DepthMapper = DepthMapper()) {
-    private class Memory(var distance: OneEuro = OneEuro(1.1f, 9f), var born: Long = 0, var last: Long = 0)
+    private class Memory(val anatomy: Anatomy = Anatomy(), var distance: OneEuro = OneEuro(1.4f, 14f), var born: Long = 0, var last: Long = 0)
     private val memory = HashMap<Int, Memory>()
 
     /** Kalibrovkadan: haqiqiy qo'l o'lchami modelnikidan necha marta katta. */
     var handScale = 1f
+    /** Kalibrovkada o'lchangan barmoq uzunliklari; null — yo'l-yo'lakay o'rganiladi. */
+    var bones: FloatArray? = null
+    /** Har kuzatilayotgan qo'lning o'rganilgan suyak uzunliklari. */
+    fun learned(id: Int) = memory[id]?.anatomy?.save()
     /** Kamera egilishi, radian: telefon qiya turganda qo'l tik ko'rinadi. */
     var tilt = 0f
     /** Kadrdagi shu hudud butun ekranni qoplaydi (virtual ish maydoni). */
@@ -127,12 +131,13 @@ class HandSpace(val depth: DepthMapper = DepthMapper()) {
         memory.keys.retainAll(hands.map { it.id }.toSet())
         return hands.mapNotNull { h ->
             var cam = DepthSolver.solve(h.points, h.world, aspect, focal, handScale) ?: return@mapNotNull null
-            val m = memory.getOrPut(h.id) { Memory(born = timeMs) }
+            val m = memory.getOrPut(h.id) { Memory(born = timeMs).also { m -> bones?.let(m.anatomy::load) } }
             val dt = ((timeMs - m.last) / 1000f).coerceIn(0f, 0.2f)
             m.last = timeMs
             val raw = palmCenter(cam).z
             val sensor = sensorDepth(h)?.takeIf { it > 0.1f && it / raw in 0.6f..1.65f }
             val d = m.distance.filter(sensor ?: raw, dt)
+            cam = m.anatomy.refine(cam, h.side)
             // Silliqlangan masofa: nuqtalar nur bo'ylab siljitiladi, kadrdagi o'rni o'zgarmaydi.
             cam = cam.map { it * (d / raw) }
             depth.learn(d, dt)
@@ -183,14 +188,23 @@ class HandSpace(val depth: DepthMapper = DepthMapper()) {
     }
 }
 
-/** 30 FPS kuzatuvdan 60–120 FPS harakat: qisqa bashorat va silliq tuzatish. */
+/**
+ * Sekin kuzatuvdan (15–60 FPS) silliq 60–120 FPS harakat.
+ * Har nuqta uchun joy va tezlik saqlanadi; kamera va model kechikishi oldindan bashorat bilan yopiladi,
+ * harakat keskin sekinlashsa bashorat qisqaradi — qo'l o'tib ketib qaytmaydi.
+ */
 class HandPredictor {
     private class Motion(var hand: SpaceHand) {
-        var velocity = List(Lm.COUNT) { ZERO }
+        val p = hand.points.toTypedArray()
+        val v = Array(Lm.COUNT) { ZERO }
         var shown = hand.points
+        var trust = 0f
+        var interval = .033f
     }
     private val motions = HashMap<Int, Motion>()
     private var lastRender = 0L
+    /** Ekranga chiqish vaqti ham hisobga olinadi. */
+    var displayMs = 14L
 
     fun clear() = motions.clear()
 
@@ -200,14 +214,24 @@ class HandPredictor {
             val m = motions[h.id]
             if (m == null) { motions[h.id] = Motion(h); continue }
             val dt = (h.timeMs - m.hand.timeMs) / 1000f
-            if (dt > 0.001f) {
-                m.velocity = List(Lm.COUNT) { i -> lerp(m.velocity[i], (h.points[i] - m.hand.points[i]) * (1 / dt), 0.6f) }
+            if (dt > .001f) {
+                m.interval = lerp(m.interval, dt.coerceAtMost(.2f), .2f)
+                // Kaft bo'ylab umumiy tezlik va har nuqtaning o'z tezligi.
+                val palm = (h.points[0] + h.points[5] + h.points[17] - m.hand.points[0] - m.hand.points[5] - m.hand.points[17]) * (1f / (3 * dt))
+                val old = (m.v[0] + m.v[5] + m.v[17]) * (1f / 3)
+                val turn = if (palm.length() > .04f && old.length() > .04f) palm.normalized().dot(old.normalized()) * min(1f, palm.length() / old.length() + .15f) else if (palm.length() < .03f) 0f else .5f
+                m.trust = lerp(m.trust, turn.coerceIn(0f, 1f), .65f)
+                for (i in 0 until Lm.COUNT) {
+                    val raw = (h.points[i] - m.hand.points[i]) * (1 / dt)
+                    m.v[i] = lerp(m.v[i], lerp(raw, palm, .55f), .85f)
+                    m.p[i] = h.points[i]
+                }
             }
             m.hand = h
         }
     }
 
-    fun velocity(id: Int): Vec3 = motions[id]?.velocity?.get(Lm.MIDDLE_MCP) ?: ZERO
+    fun velocity(id: Int): Vec3 = motions[id]?.v?.get(Lm.MIDDLE_MCP) ?: ZERO
 
     /** [nowMs] dagi holat. Kuzatuv [STALE_MS] dan uzoq jim qolsa, qo'l yo'qoladi. */
     fun at(nowMs: Long): List<SpaceHand> {
@@ -219,12 +243,15 @@ class HandPredictor {
             val m = it.next()
             val age = nowMs - m.hand.timeMs
             if (age > STALE_MS) { it.remove(); continue }
-            val ahead = min(age, MAX_AHEAD_MS) / 1000f * 0.85f
-            val k = 1 - Math.exp((-frame / 0.022f).toDouble()).toFloat()
+            val want = min(age + displayMs, MAX_AHEAD_MS) / 1000f
+            // Bashorat uzoqlashgan sari tezlik so'nadi.
+            val tau = .28f
+            val ahead = tau * (1 - Math.exp((-want / tau).toDouble()).toFloat()) * (.3f + .7f * m.trust)
+            val speed = (m.v[0] + m.v[9]).length() * .5f
+            val k = 1 - Math.exp((-frame / lerp(.026f, .006f, (speed / .25f).coerceIn(0f, 1f))).toDouble()).toFloat()
             m.shown = List(Lm.COUNT) { i ->
-                val goal = m.hand.points[i] + m.velocity[i] * ahead
-                // Sakrash bo'lsa darhol, mayda farq bo'lsa silliq.
-                if ((goal - m.shown[i]).length() > 0.12f) goal else lerp(m.shown[i], goal, k)
+                val goal = m.p[i] + m.v[i] * ahead
+                if ((goal - m.shown[i]).length() > .14f) goal else lerp(m.shown[i], goal, k)
             }
             out += m.hand.copy(points = m.shown, palm = HandSkeleton.palmPose(m.shown, m.hand.side))
         }
@@ -232,8 +259,8 @@ class HandPredictor {
     }
 
     companion object {
-        const val STALE_MS = 300L
-        const val MAX_AHEAD_MS = 70L
+        const val STALE_MS = 320L
+        const val MAX_AHEAD_MS = 130L
     }
 }
 

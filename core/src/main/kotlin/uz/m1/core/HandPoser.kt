@@ -1,7 +1,7 @@
 package uz.m1.core
 
-/** Sinov uchun anatomik qo'l: barmoq bukilishlaridan 21 nuqta (to'g'ri kinematika). */
-object SynthHand {
+/** Anatomik qo‘l: barmoq bukilishlaridan 21 nuqta, raqib qo‘li va sinovlar uchun (to'g'ri kinematika). */
+object HandPoser {
     /** [curl] — bosh barmoqdan jimjiloqqacha 0..1; [pinch] — ko'rsatkich uchi bosh barmoq uchiga qancha yaqin. */
     fun points(
         side: Side = Side.RIGHT, curl: List<Float> = List(5) { 0.05f }, pose: Pose = Pose.IDENTITY,

@@ -120,18 +120,61 @@ class WorldTest {
 
     @Test fun `kalibrovka toliq otadi`() {
         val f = CalibrationFlow(Calibration()); var t = 0L
-        // Bu odamning qo'li modelnikidan kichik: 29,7 sm da turgan qo'l 33 sm deb ko'rinadi.
-        fun feed(ms: Int, d: Float = .33f, side: Side = Side.LEFT, x: Float = 0f, y: Float = 0f, pts: List<Vec3> = SynthHand.points()) = repeat(ms / 33) {
-            t += 33; val (a, b) = space(frontCam(d, x, y, pts), t, side = side); f.update(listOf(a), listOf(b), false, 1f, .2f, true, .75f, t) }
-        feed(2000); assertEquals(CalibrationFlow.Step.DISTANCE, f.step)
-        assertTrue("o'ng qo'l chap deb ko'ringan edi", f.result.swapSides)
-        feed(2200); assertEquals(CalibrationFlow.Step.PINCH, f.step); assertEquals(.9f, f.result.handScale, .03f)
-        repeat(6) { feed(200); feed(200, pts = SynthHand.points(pinch = 1f)) }
+        val head = HeadPose(0f, 0f, 0f, 0f, 0f, .42f)
+        val sp = HandSpace()
+        fun feed(ms: Int, hands: () -> List<TrackedHand>) = repeat(ms / 33) { t += 33; val o = hands()
+            f.update(CalibrationFlow.Input(o, sp.place(o, .75f, .95f, true, VIEW, false, t), head, false, 1f, -.2f, true, .75f, t, sp.learned(1))) }
+        fun one(pts: List<Vec3>, x: Float = 0f, y: Float = 0f, curl: List<Float> = List(5) { .05f }) = listOf(observe(frontCam(.4f, x, y, pts), curl = curl))
+        feed(1500) { emptyList() }; assertEquals(CalibrationFlow.Step.HANDS, f.step); assertEquals(-.2f, f.result.tilt, 0f)
+        // Qo'l modelnikidan kichik: 42 sm da turgan qo'l 48 sm deb ko'rinadi. O'ng qo'l chap deb belgilangan.
+        feed(2500) { listOf(observe(frontCam(.48f, .14f), 1, Side.LEFT), observe(frontCam(.48f, -.14f), 2, Side.RIGHT)) }
+        assertEquals(CalibrationFlow.Step.PINCH, f.step); assertTrue(f.result.swapSides); assertEquals(.875f, f.result.handScale, .03f); assertEquals(21, f.result.bones.size)
+        repeat(4) { feed(200) { one(HandPoser.points()) }; feed(200) { one(HandPoser.points(pinch = 1f)) } }
+        assertEquals(CalibrationFlow.Step.TAP, f.step)
+        repeat(4) { for (c in listOf(.04f, .04f, .04f, .15f, .3f, .3f, .15f, .04f, .04f)) { val k = listOf(.7f, c, .9f, .9f, .9f); feed(34) { one(HandPoser.points(curl = k), curl = k) } } }
         assertEquals(CalibrationFlow.Step.REACH, f.step)
-        for (k in 0..40) feed(33, x = -.09f + k * .0045f, y = -.1f + k * .005f)
-        feed(200, x = .09f, y = .1f)
-        assertEquals(CalibrationFlow.Step.NEUTRAL, f.step)
-        feed(2500, .45f); assertEquals(CalibrationFlow.Step.DONE, f.step); assertEquals(.45f, f.result.neutral, .02f)
+        for ((x, y) in CalibrationFlow.TARGETS) feed(1200) { val o = one(HandPoser.points(curl = HandPoser.POINT)).single(); val dx = 1 - (.25f + .5f * x) - o.points[8].x; val dy = .3f + .4f * y - o.points[8].y; listOf(o.copy(points = o.points.map { Vec3(it.x + dx, it.y + dy, 0f) })) }
+        assertEquals(CalibrationFlow.Step.DONE, f.step); assertTrue(f.result.done)
+        assertEquals(.25f, f.result.reach.left, .02f); assertEquals(.75f, f.result.reach.right, .02f); assertEquals(.7f, f.result.reach.bottom, .02f)
+    }
+
+    private fun face(yaw: Float, roll: Float = 0f, pitch: Float = 0f, d: Float = .5f): List<Vec3> {
+        // Kamera qarshisidagi yuz; yaw > 0 — o'z o'ngiga. Kamera kadrida foydalanuvchining o'ngi chapda.
+        val q = Quat.axis(Vec3(0f, 0f, 1f), roll) * Quat.axis(Vec3(0f, 1f, 0f), -yaw) * Quat.axis(Vec3(1f, 0f, 0f), -pitch)
+        val m = HashMap<Int, Vec3>(); m[33] = Vec3(-.045f, 0f, 0f); m[263] = Vec3(.045f, 0f, 0f); m[10] = Vec3(0f, .09f, 0f); m[152] = Vec3(0f, -.09f, 0f)
+        m[469] = Vec3(-.032f + .00585f, 0f, 0f); m[471] = Vec3(-.032f - .00585f, 0f, 0f); m[474] = Vec3(.032f + .00585f, 0f, 0f); m[476] = Vec3(.032f - .00585f, 0f, 0f)
+        return List(478) { i -> val v = q.rotate(m[i] ?: ZERO); Vec3(v.x / d * .95f / .75f + .5f, -v.y / d * .95f + .5f, -v.z / d * .95f / .75f) }
+    }
+    @Test fun `bosh holati va masofa`() {
+        val p = Face.pose(face(0f), .75f, .95f)!!; assertEquals(.5f, p.distance, .01f); assertEquals(0f, p.yaw, .01f)
+        assertEquals(.4f, Face.pose(face(.4f), .75f, .95f)!!.yaw, .03f); assertEquals(.3f, Face.pose(face(0f, .3f), .75f, .95f)!!.roll, .03f); assertEquals(.25f, Face.pose(face(0f, 0f, .25f), .75f, .95f)!!.pitch, .03f)
+    }
+    @Test fun `yuz buyruqlari bir marta, egish takror, ketish va qaytish`() {
+        val f = FaceLogic(); var t = 0L
+        fun run(ms: Int, yaw: Float = 0f, roll: Float = 0f, b: Map<String, Float> = emptyMap(), on: Boolean = true): List<FaceSign> { val o = ArrayList<FaceSign>(); repeat(ms / 66) { t += 66; o += f.update(if (on) HeadPose(yaw, 0f, roll, 0f, 0f, .5f) else null, b, t) }; return o }
+        run(800)
+        assertEquals(listOf(FaceSign.TURN_RIGHT), run(1500, .6f)); assertTrue(run(800).isEmpty())
+        assertTrue("sekin qarash buyruq emas", run(1500, .2f).isEmpty()); run(600)
+        assertTrue(run(1600, 0f, -.4f).let { it.size >= 3 && it.all { s -> s == FaceSign.TILT_LEFT } }); run(800)
+        assertEquals(listOf(FaceSign.MOUTH), run(1200, b = mapOf("jawOpen" to .8f))); run(500)
+        assertTrue("oddiy ko'z yumish", run(260, b = mapOf("eyeBlinkLeft" to .9f, "eyeBlinkRight" to .9f)).isEmpty()); run(300)
+        assertEquals(listOf(FaceSign.EYES), run(1400, b = mapOf("eyeBlinkLeft" to .9f, "eyeBlinkRight" to .9f)))
+        assertEquals(listOf(FaceSign.AWAY), run(7000, on = false)); assertEquals(FaceSign.BACK, run(200).first())
+    }
+
+    @Test fun `oynalar joylashuvi ustma-ust tushmaydi`() {
+        val rnd = kotlin.random.Random(3)
+        for (n in listOf(1, 2, 3, 5, 8, 14, 30)) for (l in listOf(Layout.ROW, Layout.WALL, Layout.MOSAIC)) {
+            val s = List(n) { (.16f + rnd.nextFloat() * .14f) to (.18f + rnd.nextFloat() * .16f) }; val p = Layouts.place(l, s)
+            assertEquals(n, p.size)
+            // Bitta silindrda yoyilgan to'rtburchaklar kesishmasligi kerak.
+            val r = p.map { q -> val rad = kotlin.math.hypot(q.pose.pos.x, q.pose.pos.z); Triple(kotlin.math.atan2(q.pose.pos.x, -q.pose.pos.z) * rad, q.pose.pos.y, q.scale) }
+            for (i in 0 until n) for (j in 0 until i) {
+                val dx = abs(r[i].first - r[j].first); val dy = abs(r[i].second - r[j].second)
+                assertTrue("$l $n: $i $j", dx > (s[i].first * r[i].third + s[j].first * r[j].third) / 2 || dy > (s[i].second * r[i].third + s[j].second * r[j].third) / 2)
+            }
+            assertTrue(r.all { abs(it.first) < 4.5f && abs(it.second) < .8f })
+        }
     }
 
     private fun studio(test: StudioTest, ms: Int, hands: (Long) -> List<SpaceHand>, err: (Long) -> Float? = { null }, win: SpaceWindow? = null): StudioResult? {
