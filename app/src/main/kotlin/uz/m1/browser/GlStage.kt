@@ -35,7 +35,10 @@ import java.nio.FloatBuffer
 import java.nio.IntBuffer
 
 class QuadDraw(val pose: Pose, val w: Float, val h: Float, val edge: FloatArray)
-class ObjectDraw(val mesh: Int, val matrix: FloatArray, val highlight: Float)
+/** [color] berilsa, to'rning o'z rangi o'rniga ishlatiladi (o'yinlar). */
+class ObjectDraw(val mesh: Int, val matrix: FloatArray, val highlight: Float, val color: FloatArray? = null, val metal: Float = 0f, val rough: Float = .5f, val glow: Float = 0f)
+/** Virtual muhit; [place] — Shaders.ENV_FRAGMENT dagi raqam. */
+class EnvDraw(val place: Int, val table: Float, val hasTable: Boolean, val tint: Vec3, val scale: Float, val detail: Boolean, val time: Float)
 class ButtonDraw(val matrix: FloatArray, val press: Float, val color: FloatArray)
 class HandDraw(val mirrored: Boolean, val bones: FloatArray, val toImage: FloatArray, val skin: SkinEstimate)
 
@@ -45,6 +48,7 @@ class Scene(
     val hands: List<HandDraw>, val markers: List<Marker>, val tips: FloatArray, val light: LightEstimate,
     val glowPos: Vec3, val glowColor: Vec3, val floorY: Float?, val grid: Float, val real: Float,
     val tier: Tier, val scale: Float, val shadowPower: Float,
+    val env: EnvDraw? = null, val fog: Float = 0f, val far: Float = 30f, val shadowHalf: Float = .40f, val shadowDepth: Float = .5f, val lightWorld: Vec3? = null,
 )
 
 /** ARCore kabi GL oqimida ishlaydigan kamera manbasi. */
@@ -325,6 +329,7 @@ class GlStage(private val front: TextureView, private val back: TextureView, pri
         camera?.let { c ->
             c.backgroundUv?.let { uv -> if (use(bottom, 1f)) { background(uv); swap(bottom) } }
         }
+        if (camera == null) s.env?.let { e -> if (use(bottom, e.scale)) { environment(s, e); swap(bottom) } }
         if (use(top, s.scale)) {
             prepare(s.tier)
             render(s)
@@ -357,13 +362,29 @@ class GlStage(private val front: TextureView, private val back: TextureView, pri
         glEnable(GL_DEPTH_TEST)
     }
 
+    private var envProgram: Program? = null
+    private fun environment(s: Scene, e: EnvDraw) {
+        val p = envProgram ?: Program(Shaders.ENV_VERTEX, Shaders.ENV_FRAGMENT).also { envProgram = it }
+        glDisable(GL_DEPTH_TEST); glDisable(GL_BLEND); glUseProgram(p.id)
+        val v = s.view; val r = v.camera.rot; val f = v.focal
+        p.v3("uEye", v.camera.pos)
+        p.v3("uX", r.rotate(Vec3(v.width / 2 / f, 0f, 0f))); p.v3("uY", r.rotate(Vec3(0f, v.height / 2 / f, 0f)))
+        // Bosh siljishida nur markazi ham siljiydi.
+        p.v3("uZ", r.rotate(Vec3(-v.shiftX / f, v.shiftY / f, -1f)))
+        p.i("uPlace", e.place); p.f("uTable", e.table); p.f("uHasTable", if (e.hasTable) 1f else 0f); p.f("uTime", e.time); p.v3("uTint", e.tint); p.f("uDetail", if (e.detail) 1f else 0f)
+        glBindVertexArray(0); glBindBuffer(GL_ARRAY_BUFFER, 0)
+        glEnableVertexAttribArray(0); glVertexAttribPointer(0, 2, GL_FLOAT, false, 0, SCREEN)
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4)
+        glDisableVertexAttribArray(0); glEnable(GL_DEPTH_TEST)
+    }
+
     private fun bind(m: Mesh) = glBindVertexArray(m.vao)
     private fun drawMesh(m: Mesh) { bind(m); glDrawElements(GL_TRIANGLES, m.count, GL_UNSIGNED_INT, 0) }
 
     private fun render(s: Scene) {
         val set = set ?: return
-        val light = s.view.camera.rot.rotate(s.light.direction).normalized()
-        val shadowMat = shadowMatrix(s.view, light)
+        val light = s.lightWorld ?: s.view.camera.rot.rotate(s.light.direction).normalized()
+        val shadowMat = shadowMatrix(s, light)
         if (shadowSize > 0) {
             glBindFramebuffer(GL_FRAMEBUFFER, shadowFrame[0]); glViewport(0, 0, shadowSize, shadowSize)
             glClear(GL_DEPTH_BUFFER_BIT); glDisable(GL_BLEND)
@@ -381,7 +402,7 @@ class GlStage(private val front: TextureView, private val back: TextureView, pri
         }
         glClearColor(0f, 0f, 0f, 0f); glDepthMask(true); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
         glEnable(GL_BLEND)
-        val vp = Mat4.mul(s.view.projection(), s.view.worldToCamera.matrix())
+        val vp = Mat4.mul(s.view.projection(if (s.far > 100f) .05f else .02f, s.far), s.view.worldToCamera.matrix())
         val eye = s.view.camera.pos
 
         fun begin(p: Program) {
@@ -417,11 +438,11 @@ class GlStage(private val front: TextureView, private val back: TextureView, pri
             for (o in s.objects) {
                 val m = meshes[o.mesh] ?: continue
                 glBindTexture(GL_TEXTURE_2D, if (m.texture != 0) m.texture else frameTexture)
-                p.f("uHasTex", if (m.texture != 0) 1f else 0f)
-                p.mat("uModel", o.matrix); p.v4("uColor", m.color); p.f("uMetal", m.metal); p.f("uRough", m.rough); p.f("uHighlight", o.highlight)
+                p.f("uHasTex", if (m.texture != 0) 1f else 0f); p.f("uGlow", o.glow); p.f("uFog", s.fog)
+                p.mat("uModel", o.matrix); p.v4("uColor", o.color ?: m.color); p.f("uMetal", if (o.color != null) o.metal else m.metal); p.f("uRough", if (o.color != null) o.rough else m.rough); p.f("uHighlight", o.highlight)
                 drawMesh(m)
             }
-            p.f("uHasTex", 0f); p.f("uMetal", 0f); p.f("uRough", .35f)
+            p.f("uHasTex", 0f); p.f("uMetal", 0f); p.f("uRough", .35f); p.f("uGlow", 0f); p.f("uFog", 0f)
             for (b in s.buttons) { p.mat("uModel", b.matrix); p.v4("uColor", b.color); p.f("uHighlight", b.press * .5f); drawMesh(knob) }
         }
         hand?.takeIf { s.hands.isNotEmpty() }?.let { m ->
@@ -453,16 +474,16 @@ class GlStage(private val front: TextureView, private val back: TextureView, pri
         glBindVertexArray(0)
     }
 
-    private fun shadowMatrix(v: View3, light: Vec3): FloatArray {
-        val c = v.camera.apply(Vec3(0f, 0f, -.5f))
+    private fun shadowMatrix(s: Scene, light: Vec3): FloatArray {
+        val c = s.view.camera.apply(Vec3(0f, 0f, -s.shadowDepth))
         val x = Vec3(0f, 1f, 0f).cross(light).normalized(Vec3(1f, 0f, 0f))
         val eye = Pose(c + light * (RANGE / 2), Quat.basis(x, light.cross(x), light))
-        return Mat4.mul(Mat4.ortho(.40f, 0f, RANGE), eye.inverse().matrix())
+        return Mat4.mul(Mat4.ortho(s.shadowHalf, 0f, RANGE), eye.inverse().matrix())
     }
 
     private companion object {
         const val TAG = "M1GL"
-        const val RANGE = 1.2f
+        const val RANGE = 1.6f
         const val CORNER = .008f
         val OBJECT = intArrayOf(3, 3, 2)
         val WHITE = floatArrayOf(1f, 1f, 1f, 1f)

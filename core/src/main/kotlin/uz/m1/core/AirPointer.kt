@@ -117,11 +117,10 @@ object Layouts {
             Layout.ROW -> {
                 val r = max(.60f, sizes.sumOf { (it.first + gap).toDouble() }.toFloat() / 4.2f)
                 val order = center(sizes.indices.toList())
-                val total = sizes.sumOf { (it.first + gap).toDouble() }.toFloat()
                 val out = arrayOfNulls<Place>(sizes.size)
                 var x = 0f; val mid = centerOf(order, sizes, gap)
                 for (i in order) { val w = sizes[i].first + gap; out[i] = Place(on(r, (x + w / 2 - mid) / r, 0f), 1f); x += w }
-                check(total >= 0); out.map { it!! }
+                out.map { it!! }
             }
             Layout.WALL -> shelves(sizes, gap, if (sizes.size <= 3) 1 else if (sizes.size <= 8) 2 else if (sizes.size <= 18) 3 else 4)
             Layout.MOSAIC -> mosaic(sizes, gap)

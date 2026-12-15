@@ -54,6 +54,16 @@ class WindowView(context: Context, val window: SpaceWindow, val tab: Tab, privat
         refresh()
     }
 
+    /** Uxlayotgan oyna: sahifa xotiradan bo'shatilgan, so'nggi surati turibdi. Tegilganda uyg'onadi. */
+    var sleeping = false
+    fun sleep(shot: android.graphics.Bitmap?) {
+        sleeping = true; body.removeAllViews()
+        body.addView(if (shot != null) ImageView(context).apply { setImageBitmap(shot); scaleType = ImageView.ScaleType.CENTER_CROP; alpha = .86f }
+        else LinearLayout(context).apply { orientation = VERTICAL; gravity = Gravity.CENTER; setPadding(context.dp(16), 0, context.dp(16), 0)
+            addView(context.label(tab.title, 18f).apply { gravity = Gravity.CENTER; maxLines = 3 }); addView(context.label(android.net.Uri.parse(tab.url ?: "").host.orEmpty(), 14f, Palette.muted).apply { gravity = Gravity.CENTER; setPadding(0, context.dp(6), 0, 0) }) }, FrameLayout.LayoutParams(MATCH, MATCH))
+        refresh()
+    }
+
     fun refresh() {
         name.text = if (tab.error != null) tab.error else tab.title
         val secure = tab.url?.startsWith("https://") == true
@@ -87,7 +97,7 @@ class SpatialLayer(context: Context, private val ui: Interaction) : ViewGroup(co
     var lastTouchY = 0f; private set
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
-        base = h / 2f / kotlin.math.tan(SpaceScreen.FOV / 2)
+        base = maxOf(w, h) / 2f / kotlin.math.tan(SpaceScreen.FOV / 2)
         ui.titleHeight = context.dp(WindowView.TITLE_DP) / pxPerMeter
         ui.cornerSize = context.dp(30) / pxPerMeter
     }
@@ -137,6 +147,25 @@ class SpatialLayer(context: Context, private val ui: Interaction) : ViewGroup(co
         if (action == MotionEvent.ACTION_DOWN) matrices[w]?.let { m -> val p = floatArrayOf(x * w.width, y * w.height); m.mapPoints(p); lastTouchY = p[1] }
         w.dispatchTouchEvent(e)
         e.recycle()
+    }
+
+    /** Qisqa bosish. */
+    fun tap(id: Int, x: Float, y: Float) { touch(id, MotionEvent.ACTION_DOWN, x, y); postDelayed({ touch(id, MotionEvent.ACTION_UP, x, y) }, 45) }
+
+    /** Ikki qo'l bitta sahifada: haqiqiy ikki barmoqli sensor hodisasi. */
+    private val twoDown = HashMap<Int, Long>()
+    fun twoTouch(t: uz.m1.core.SpaceEvent.TwoTouch) {
+        val w = windows.firstOrNull { it.window.id == t.window } ?: return
+        val now = android.os.SystemClock.uptimeMillis(); val down = downs[t.window] ?: now
+        val props = Array(2) { i -> MotionEvent.PointerProperties().apply { id = i; toolType = MotionEvent.TOOL_TYPE_FINGER } }
+        val at = Array(2) { i -> MotionEvent.PointerCoords().apply { x = (if (i == 0) t.x0 else t.x1) * w.width; y = (if (i == 0) t.y0 else t.y1) * w.height; pressure = 1f; size = 1f } }
+        fun send(a: Int, n: Int) { val e = MotionEvent.obtain(down, now, a, n, props, at, 0, 0, 1f, 1f, 0, 0, android.view.InputDevice.SOURCE_TOUCHSCREEN, 0); w.dispatchTouchEvent(e); e.recycle() }
+        val second = 1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT
+        when (t.phase) {
+            uz.m1.core.SpaceEvent.Phase.DOWN -> { twoDown[t.window] = now; send(MotionEvent.ACTION_POINTER_DOWN or second, 2) }
+            uz.m1.core.SpaceEvent.Phase.MOVE -> if (twoDown.containsKey(t.window)) send(MotionEvent.ACTION_MOVE, 2)
+            else -> if (twoDown.remove(t.window) != null) { send(MotionEvent.ACTION_POINTER_UP or second, 2); send(MotionEvent.ACTION_UP, 1) }
+        }
     }
 
     // ---------- Oddiy barmoq bilan boshqarish ----------

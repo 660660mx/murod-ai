@@ -8,26 +8,22 @@ Branch: `3d-m1`, workflow: **3D M1 — Android APK**. Tayyor fayl **Artifacts** 
 
 ## Boshqarish
 
-Pastdagi **kub** tugmasi 3D rejimni ochadi. **Qo‘l** tugmasi kamerani yoqadi va o‘chiradi.
+Birinchi ochilishda ilova o'zi o'rgatadi. Keyin: **Yana → O'rgatish**.
 
 | Harakat | Natija |
 |---|---|
-| Ko‘rsatkich barmoq bilan oynaga tegish | Bosish |
-| Chimchilash (bosh va ko‘rsatkich barmoq) | Sahifada bosish yoki varaqlash |
-| Chimchilab, ushlab turish | Rasm, video, havola menyusi |
-| Sarlavhani chimchilab surish | Oynani ko‘chirish |
-| Pastki o‘ng burchakni chimchilash | Oyna o‘lchami |
-| Musht bilan ushlash | Ko‘chirish va burish |
-| Ikki qo‘l bilan chimchilash | Kattalashtirish, kichraytirish, aylantirish |
+| Ko'rsatkich barmoqni havoda tez bukib yozish | Ishora qilingan narsani bosish |
+| Chimchilash | Ushlash, varaqlash |
+| Bitta sahifada ikki qo'l bilan chimchilash | Sahifani kattalashtirish |
+| Musht yoki ikki musht | Oynani burish, cho'zish |
+| Bo'sh joyni chimchilab tortish yoki boshni burish | Keng devorda atrofga qarash |
+| Ochiq kaftni bir soniya tutish | Kaft menyusi |
 | Ochiq kaft bilan siltash | Orqaga, oldinga, varaqlash |
+| Boshni burish / egish / qosh / og'iz | Oldingi-keyingi oyna / ovoz / menyu / ovozsiz |
 
-Hammasi oddiy barmoq bilan ekranda ham ishlaydi.
+2D rejimda ham pastdagi **qo'l** tugmasi butun ilovani qo'l bilan boshqarish imkonini beradi.
 
-## Telefonda birinchi tekshiruv
-
-1. Yana → **Kalibrovka** (A4 qog‘oz kerak).
-2. Yana → **Sinov studiyasi** → Hammasini ketma-ket o‘tkazish.
-3. **Natijalarni ulashish** orqali natijani yuboring.
+2.0 dagi o'zgarishlar: `docs/YANGILIK-2.0.md`.
 
 ## Tuzilishi
 
@@ -39,4 +35,4 @@ Kamera kadrlari faqat telefon xotirasida ishlanadi: saqlanmaydi, yuborilmaydi.
 
 `debug.keystore` faqat sinov APK’lari uchun. Do‘konga chiqarishda alohida maxfiy kalit ishlatiladi.
 
-Qo‘l modeli: Google MediaPipe Hand Landmarker (Apache 2.0), build paytida yuklanadi.
+Qo‘l va yuz modellari: Google MediaPipe (Apache 2.0), build paytida yuklanadi.

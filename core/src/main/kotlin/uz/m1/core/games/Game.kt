@@ -176,6 +176,7 @@ object Solids {
 /** Katakli taxta o'yinlari uchun umumiy qism: donani ushlab ko'chirish yoki ikki marta bosib yurish. */
 abstract class BoardGame(title: String, hint: String) : Game(title, hint) {
     protected val cell = .031f
+    override val needTall = .33f
     protected var whiteTurn = true
     protected var vsComputer = true
     protected var level = 1

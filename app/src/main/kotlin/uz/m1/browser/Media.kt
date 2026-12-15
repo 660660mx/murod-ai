@@ -5,7 +5,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Sahifadagi bosilgan joyda topilgan narsalar. */
-class PageFind(val kind: Kind, val url: String, val label: String) { enum class Kind { IMAGE, VIDEO, LIVE_VIDEO, MODEL, LINK } }
+class PageFind(val kind: Kind, val url: String, val label: String) { enum class Kind { IMAGE, VIDEO, LIVE_VIDEO, MODEL, LINK, NOTE } }
 
 object Media {
     /** (u, v) — sahifa ko'rinishining 0..1 nuqtasi. */
@@ -44,6 +44,39 @@ object Media {
         }
     }
 
+    /** Yaqin atrofdagi bosiladigan narsaga tortilgan nuqta (0..1). Topilmasa o'sha nuqtaning o'zi. */
+    fun snap(web: WebView, u: Float, v: Float, done: (Float, Float) -> Unit) {
+        var sent = false
+        // Sahifa band bo'lsa kutib o'tirmaydi.
+        web.postDelayed({ if (!sent) { sent = true; done(u, v) } }, 90)
+        web.evaluateJavascript("""(function(){try{var W=innerWidth,H=innerHeight,x=$u*W,y=$v*H,q='a[href],button,input,textarea,select,summary,label,video,[role=button],[role=link],[role=tab],[role=menuitem],[onclick],[contenteditable=true]';
+            function hit(a,b){var e=document.elementFromPoint(a,b);return e&&e.closest?e.closest(q):null}
+            if(hit(x,y))return [x/W,y/H];
+            for(var r=8;r<=34;r+=8)for(var k=0;k<8;k++){var a=x+Math.cos(k*.785)*r,b=y+Math.sin(k*.785)*r;if(hit(a,b)){return [a/W,b/H]}}
+            return [x/W,y/H]}catch(e){return null}})()""") { r ->
+            if (!sent) { sent = true; val p = runCatching { JSONArray(r).let { it.getDouble(0).toFloat() to it.getDouble(1).toFloat() } }.getOrNull() ?: (u to v); done(p.first, p.second) }
+        }
+    }
+
+    /** Hozir yozish maydoni tanlanganmi. */
+    fun editing(web: WebView, done: (Boolean) -> Unit) = web.evaluateJavascript("(function(){var e=document.activeElement;while(e&&e.shadowRoot&&e.shadowRoot.activeElement)e=e.shadowRoot.activeElement;return !!e&&(e.isContentEditable||e.tagName=='TEXTAREA'||e.tagName=='IFRAME'||e.tagName=='INPUT'&&!/button|checkbox|radio|submit|range|color|file|image|reset/.test(e.type))})()") { done(it == "true") }
+
+    fun insert(web: WebView, text: String) = web.evaluateJavascript("document.execCommand('insertText',false,${JSONObject.quote(text)})", null)
+
+    /** Sahifaning asosiy matni va tili. */
+    fun text(web: WebView, done: (String, String) -> Unit) = web.evaluateJavascript("(function(){var s=String(getSelection());var e=document.querySelector('article,main,[role=main]')||document.body;return [document.documentElement.lang||'',(s.length>20?s:e.innerText).replace(/\\s*\\n\\s*/g,'. ').slice(0,30000)]})()") { r ->
+        val a = runCatching { JSONArray(r) }.getOrNull(); done(a?.optString(0).orEmpty(), a?.optString(1).orEmpty())
+    }
+
+    fun save(context: android.content.Context, b: android.graphics.Bitmap): Boolean {
+        val v = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "3D-M1-${System.currentTimeMillis()}.jpg"); put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+            if (android.os.Build.VERSION.SDK_INT >= 29) put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/3D M1")
+        }
+        val uri = context.contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v) ?: return false
+        return context.contentResolver.openOutputStream(uri)!!.use { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, it) }
+    }
+
     /** Rasm yoki video uchun faqat o'zidan iborat sahifa. */
     fun page(f: PageFind): String {
         val src = escape(f.url)
@@ -51,6 +84,8 @@ object Media {
         return "<!doctype html><meta name=viewport content=\"width=device-width,initial-scale=1\"><title>${escape(f.label.ifBlank { if (f.kind == PageFind.Kind.VIDEO) "Video" else "Rasm" })}</title>" +
             "<style>html,body{margin:0;height:100%;background:#0E1116;display:flex;align-items:center;justify-content:center}img,video{max-width:100%;max-height:100vh;width:100%;height:100%;object-fit:contain}</style>$tag"
     }
+
+    fun note(text: String) = "<!doctype html><meta name=viewport content=\"width=device-width,initial-scale=1\"><title>Eslatma</title><style>body{margin:0;background:#FFF1C9;color:#33290F;font:19px/1.5 sans-serif}div{min-height:96vh;padding:16px;outline:0;white-space:pre-wrap}</style><div id=n contenteditable=true>${escape(text)}</div>"
 
     /** Oqimli video: sahifa yangi oynada ochiladi va unda faqat video qoldiriladi. */
     const val ISOLATE = """(function(){var n=0,t=setInterval(function(){var v=Array.from(document.querySelectorAll('video')).sort(function(a,b){return b.clientWidth*b.clientHeight-a.clientWidth*a.clientHeight})[0];
@@ -84,6 +119,8 @@ class Workspace(val name: String, val items: List<Item>) {
 }
 
 enum class Command(val title: String) {
+    MENU("Kaft menyusi"), LAYOUT("Joylashuvni almashtirish"), PREV_TAB("Oldingi oyna"), VOLUME_UP("Ovozni balandlatish"), VOLUME_DOWN("Ovozni pasaytirish"), MUTE("Ovozni o‘chirish/yoqish"),
+    PLAY_PAUSE("Video: to‘xtatish/davom"), PAUSE("Videoni to‘xtatish"), PLAY("Videoni davom ettirish"), KEYBOARD("Havo klaviaturasi"), VOICE("Ovozli yozish"), READ("Sahifani o‘qib berish"), GAMES("O‘yinlar"), SHOW_ALL("Hamma tablarni fazoga chiqarish"), SHOT("Sahna surati"),
     NONE("Hech narsa"), BACK("Orqaga"), FORWARD("Oldinga"), SCROLL_DOWN("Sahifani pastga varaqlash"), SCROLL_UP("Sahifani yuqoriga varaqlash"),
     RELOAD("Qayta yuklash"), HOME("Bosh sahifa"), NEW_TAB("Yangi oyna"), NEXT_TAB("Keyingi oyna"), ARRANGE("Oynalarni yoyish"), SWITCH("2D / 3D almashtirish"), UNDO("Oxirgi harakatni bekor qilish"),
 }

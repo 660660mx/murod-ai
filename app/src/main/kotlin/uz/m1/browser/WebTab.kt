@@ -22,6 +22,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.ProfileStore
+import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 
@@ -38,6 +39,8 @@ class Tab(val private: Boolean, var url: String? = null, var title: String = "Ya
     var media: PageFind? = null
     var isolate = false
     var opener: String? = null
+    /** Uxlayotgan oynada ko'rinadigan so'nggi surat. */
+    var shot: Bitmap? = null
 
     fun clearError() { error = null; errorUrl = null }
 }
@@ -99,6 +102,7 @@ fun createWebView(context: Context, tab: Tab, prefs: Prefs, host: TabHost): WebV
         mediaPlaybackRequiresUserGesture = true
     }
     applyDesktop(web, tab.desktop)
+    if (prefs.darkPages && WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) WebSettingsCompat.setAlgorithmicDarkeningAllowed(web.settings, true)
     val cookies = if (tab.private) PrivateProfile.cookies() else CookieManager.getInstance()
     cookies.setAcceptThirdPartyCookies(web, prefs.thirdPartyCookies)
     web.setBackgroundColor(android.graphics.Color.WHITE)

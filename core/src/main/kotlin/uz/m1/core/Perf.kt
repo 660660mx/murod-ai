@@ -7,8 +7,8 @@ enum class Tier(
     val title: String, val shadowSize: Int, val shadowSamples: Int, val meshCell: Float,
     val renderScale: Float, val cameraHeight: Int, val inferenceFps: Int, val textureSize: Int,
 ) {
-    LITE("Lite", 0, 0, 0.0042f, 0.6f, 240, 20, 512),
-    STANDARD("Standard", 768, 6, 0.0032f, 0.8f, 480, 30, 1024),
+    LITE("Lite", 512, 4, 0.0032f, 0.65f, 480, 30, 512),
+    STANDARD("Standard", 768, 6, 0.0026f, 0.8f, 480, 30, 1024),
     ADVANCED("Advanced", 1024, 10, 0.0026f, 1f, 480, 30, 1024),
     ULTRA("Ultra", 2048, 16, 0.0021f, 1f, 480, 60, 2048),
 }
@@ -64,7 +64,7 @@ class PerfGovernor(private val caps: DeviceCaps) {
         cooldown = max(0f, cooldown - dt)
         val want = s.targetFps
         var reason = ""
-        val slow = s.fps < want * .82f || s.inferenceMs > 70f
+        val slow = s.fps < want * .82f || s.inferenceMs > 110f
         val fast = s.fps > want * .95f && s.frameMs < 1000f / want * .7f && s.inferenceMs < 40f
         bad = if (slow) bad + dt else max(0f, bad - dt * 2)
         good = if (fast && s.thermal < 2) good + dt else 0f
@@ -89,7 +89,6 @@ class PerfGovernor(private val caps: DeviceCaps) {
         val fps = target(s.thermal, s.batteryPercent, s.charging)
         val ai = when {
             s.thermal >= 3 -> min(15, tier.inferenceFps)
-            s.inferenceMs > 45f -> min(20, tier.inferenceFps)
             s.batteryPercent < 15 && !s.charging -> 20
             else -> tier.inferenceFps
         }

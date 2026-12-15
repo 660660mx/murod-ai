@@ -10,6 +10,7 @@ import uz.m1.core.Calibration
 import uz.m1.core.DistanceMode
 import uz.m1.core.Gesture
 import uz.m1.core.GestureProfile
+import uz.m1.core.Layout
 import uz.m1.core.PoseTemplate
 import uz.m1.core.SpaceMode
 import uz.m1.core.Tier
@@ -70,6 +71,26 @@ class Prefs(context: Context) {
     var confirmTouch by Flag("confirm", false)
     var gestures2d by Flag("gestures2d", true)
     var gravity by Flag("gravity", true)
+    var onboarded by Flag("onboarded2", false)
+    var airTap by Flag("airTap", true)
+    var dwell by Flag("dwell", false)
+    var magnet by Flag("magnet", true)
+    var airKeyboard by Flag("airKeyboard", true)
+    var sound by Flag("sound", true)
+    var faceOn by Flag("faceOn", true)
+    var faceCommands by Flag("faceCommands", true)
+    var parallax by Flag("parallax", true)
+    var headLook by Flag("headLook", true)
+    var pauseAway by Flag("pauseAway", true)
+    var eyeCare by Flag("eyeCare", true)
+    var breaks by Flag("breaks", true)
+    var darkPages by Flag("darkPages", false)
+
+    /** Muhit: 0 xona, 1 tog', 2 shahar, 3 koinot, -1 yo'q. */
+    var env: Int get() = p.getInt("env", 0); set(v) = p.edit().putInt("env", v).apply()
+    var keyboardPage: Int get() = p.getInt("kb", 0).coerceIn(0, 3); set(v) = p.edit().putInt("kb", v).apply()
+    var layout: Layout get() = pick("layout", Layout.FOCUS); set(v) = p.edit().putString("layout", v.name).apply()
+    var note: String get() = p.getString("note", "")!!; set(v) = p.edit().putString("note", v).apply()
 
     var mode: SpaceMode get() = pick("mode", SpaceMode.SCREEN); set(v) = p.edit().putString("mode", v.name).apply()
     var distance: DistanceMode get() = pick("distance", DistanceMode.AUTO); set(v) = p.edit().putString("distance", v.name).apply()
@@ -78,7 +99,7 @@ class Prefs(context: Context) {
     var offsetLeft: Float get() = p.getFloat("offsetLeft", 0f); set(v) = p.edit().putFloat("offsetLeft", v).apply()
     var offsetRight: Float get() = p.getFloat("offsetRight", 0f); set(v) = p.edit().putFloat("offsetRight", v).apply()
     /** Qo'lda haqiqiy tasvir ulushi; old va orqa kamera uchun alohida. */
-    var realFront: Float get() = p.getFloat("realFront", .35f); set(v) = p.edit().putFloat("realFront", v).apply()
+    var realFront: Float get() = p.getFloat("realFront2", 0f); set(v) = p.edit().putFloat("realFront2", v).apply()
     var realRear: Float get() = p.getFloat("realRear", .85f); set(v) = p.edit().putFloat("realRear", v).apply()
 
     var zone: Zone
@@ -87,9 +108,11 @@ class Prefs(context: Context) {
 
     var calibration: Calibration
         get() = Calibration(p.getFloat("handScale", 1f), p.getBoolean("swap", false), p.getFloat("tilt", 0f),
-            p.getString("reach", null).zone() ?: Calibration().reach, GestureProfile.decode(p.getString("profile", null)), p.getFloat("neutral", .4f))
+            p.getString("reach", null).zone() ?: Calibration().reach, GestureProfile.decode(p.getString("profile", null)), p.getFloat("neutral", .4f),
+            p.getString("bones", "")!!.split(";").mapNotNull { it.toFloatOrNull() }, p.getFloat("tap", 1f), p.getBoolean("calibrated", false))
         set(v) = p.edit().putFloat("handScale", v.handScale).putBoolean("swap", v.swapSides).putFloat("tilt", v.tilt)
-            .putString("reach", v.reach.text()).putString("profile", v.profile.encode()).putFloat("neutral", v.neutral).apply()
+            .putString("reach", v.reach.text()).putString("profile", v.profile.encode()).putFloat("neutral", v.neutral)
+            .putString("bones", v.bones.joinToString(";")).putFloat("tap", v.tap).putBoolean("calibrated", v.done).apply()
 
     private fun Zone.text() = "$left;$top;$right;$bottom"
     private fun String?.zone() = this?.split(";")?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.size == 4 }?.let { Zone(it[0], it[1], it[2], it[3]) }
@@ -107,6 +130,15 @@ class Prefs(context: Context) {
         Gesture.SWIPE_RIGHT.name -> Command.BACK
         Gesture.SWIPE_UP.name -> Command.SCROLL_DOWN
         Gesture.SWIPE_DOWN.name -> Command.SCROLL_UP
+        Gesture.OPEN_PALM.name -> Command.MENU
+        Gesture.DOUBLE_PINCH.name -> Command.LAYOUT
+        "f:TURN_LEFT" -> Command.PREV_TAB
+        "f:TURN_RIGHT" -> Command.NEXT_TAB
+        "f:TILT_LEFT" -> Command.VOLUME_DOWN
+        "f:TILT_RIGHT" -> Command.VOLUME_UP
+        "f:BROWS" -> Command.MENU
+        "f:MOUTH" -> Command.MUTE
+        "f:EYES" -> Command.PLAY_PAUSE
         else -> Command.NONE
     }
     fun setCommand(key: String, c: Command) = p.edit().putString("cmd:$key", c.name).apply()

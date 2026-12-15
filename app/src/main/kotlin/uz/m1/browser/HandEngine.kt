@@ -4,12 +4,14 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.hardware.camera2.CaptureRequest
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.util.Size
 import androidx.activity.ComponentActivity
+import androidx.camera.camera2.interop.Camera2Interop
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraState
@@ -31,9 +33,17 @@ import com.google.mediapipe.framework.image.MPImage
 import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.core.Delegate
 import com.google.mediapipe.tasks.vision.core.RunningMode
+import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarker
+import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarkerResult
 import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarker
 import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarkerResult
+import uz.m1.core.Face
 import uz.m1.core.FrameStats
+import uz.m1.core.HandMath
+import uz.m1.core.HeadPose
+import uz.m1.core.LightEstimate
+import uz.m1.core.LightEstimator
+import uz.m1.core.SkinEstimate
 import uz.m1.core.HandTracker
 import uz.m1.core.RawHand
 import uz.m1.core.Side
@@ -62,7 +72,13 @@ data class HandFrame(
     val capturedAt: Long,
     val image: Bitmap,
     val meta: FrameMeta,
+    val light: LightEstimate,
+    val skins: Map<Int, SkinEstimate>,
+    /** Kaft markazidagi yorqinlik 0..1 yoki qo'l yo'q bo'lsa null. */
+    val palmLuma: Float?,
 )
+
+class FaceFrame(val head: HeadPose?, val shape: Map<String, Float>, val at: Long)
 
 enum class CameraUse { FRONT, REAR, BOTH, EXTERNAL }
 
@@ -76,6 +92,7 @@ class HandEngine(
     private val onFrame: (HandFrame) -> Unit,
     private val onError: (String) -> Unit,
     private val onStatus: (String?) -> Unit,
+    private val onFace: (FaceFrame) -> Unit = {},
 ) {
     private val main = Handler(Looper.getMainLooper())
     private val context: Context = activity.applicationContext
@@ -94,6 +111,17 @@ class HandEngine(
     /** Unumdorlik boshqaruvidan: sekundiga necha kadr tahlil qilinadi va kadr balandligi. */
     @Volatile var inferenceFps = 30
     var analysisHeight = 480
+    /** Yuz kuzatuvi yoqilganmi; faqat old kamerada ishlaydi. */
+    @Volatile var faceOn = true
+    private var analysisCase: ImageAnalysis? = null
+    private var previewCases = emptyList<Preview>()
+
+    /** Telefon yonboshlaganda kadr ham buriladi. */
+    fun rotated(rotation: Int) {
+        analysisCase?.targetRotation = rotation
+        previewCases.forEach { it.targetRotation = rotation }
+        synchronized(tracker) { tracker.reset() }
+    }
 
     private var preview: PreviewView? = null
     private var background: PreviewView? = null
@@ -172,6 +200,28 @@ class HandEngine(
         f / minOf(maxOf(w, h), minOf(w, h) * 4f / 3f)
     }.getOrDefault(0.95f).takeIf { it in 0.4f..2.5f } ?: 0.95f
 
+    /**
+     * Kamera qorong'ida o'zicha 15 kadrga tushib ketmasin: eng kami 30 kadr so'raladi, qo'llasa 60.
+     * Video barqarorlashtirish kadrni ushlab turadi, shuning uchun o'chiriladi.
+     */
+    private fun fast(b: ImageAnalysis.Builder, front: Boolean) {
+        runCatching {
+            val m = context.getSystemService(CameraManager::class.java)
+            val want = if (front) CameraCharacteristics.LENS_FACING_FRONT else CameraCharacteristics.LENS_FACING_BACK
+            val c = m.cameraIdList.map { m.getCameraCharacteristics(it) }.first { it.get(CameraCharacteristics.LENS_FACING) == want }
+            val ranges = c.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES).orEmpty()
+            val best = (if (highFps) ranges.filter { it.lower >= 30 && it.upper >= 60 }.minByOrNull { it.lower } else null)
+                ?: ranges.filter { it.upper == 30 }.maxByOrNull { it.lower } ?: ranges.maxByOrNull { it.lower }
+            val x = Camera2Interop.Extender(b)
+            if (best != null) x.setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, best)
+            x.setCaptureRequestOption(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF)
+            x.setCaptureRequestOption(CaptureRequest.NOISE_REDUCTION_MODE, CaptureRequest.NOISE_REDUCTION_MODE_FAST)
+            x.setCaptureRequestOption(CaptureRequest.EDGE_MODE, CaptureRequest.EDGE_MODE_FAST)
+        }.onFailure { Log.w(TAG, "kadr chastotasi", it) }
+    }
+    /** Kuchli telefonlarda 60 kadrli kamera. */
+    var highFps = false
+
     private fun ratio() = ResolutionSelector.Builder().setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
 
     private fun previewCase(view: PreviewView?): Preview? {
@@ -187,7 +237,9 @@ class HandEngine(
             return
         }
         // Ko'rinish va tahlil bir xil 4:3 nisbatda, shunda nuqtalar rasmga aniq tushadi.
-        val analysis = ImageAnalysis.Builder()
+        val builder = ImageAnalysis.Builder()
+        fast(builder, s.front)
+        val analysis = builder
             .setResolutionSelector(
                 ratio().setResolutionStrategy(
                     ResolutionStrategy(Size(analysisHeight * 4 / 3, analysisHeight), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER),
@@ -198,10 +250,12 @@ class HandEngine(
             .setOutputImageRotationEnabled(true)
             .build()
         analysis.setAnalyzer(s.worker) { s.detect(it) }
+        analysisCase = analysis
         p.unbindAll()
         val shown = previewCase(preview)
+        previewCases = listOfNotNull(shown)
         if (use == CameraUse.BOTH) {
-            val rear = previewCase(background) ?: error("fon")
+            val rear = previewCase(background) ?: error("fon"); previewCases = listOf(rear)
             fun group(vararg u: androidx.camera.core.UseCase) = UseCaseGroup.Builder().also { b -> u.forEach { b.addUseCase(it) } }.build()
             val both = p.bindToLifecycle(listOf(
                 ConcurrentCamera.SingleCameraConfig(CameraSelector.DEFAULT_FRONT_CAMERA, group(analysis), activity),
@@ -268,6 +322,16 @@ class HandEngine(
         val worker: ExecutorService = Executors.newSingleThreadExecutor()
         @Volatile private var closed = false
         @Volatile private var landmarker: HandLandmarker? = null
+        /** Bitta qo'l uchun tez nusxa: ikkinchi qo'lni har kadrda qidirmaydi. */
+        @Volatile private var solo: HandLandmarker? = null
+        private val faceWorker: ExecutorService = Executors.newSingleThreadExecutor()
+        @Volatile private var face: FaceLandmarker? = null
+        private var faceAt = 0L; private var faceStamp = 0L
+        @Volatile private var faceBusy = false
+        @Volatile private var count = 0
+        @Volatile private var fullAt = 0L
+        private val estimator = LightEstimator()
+        private var lightAt = 0L
         private var lastStamp = 0L
         private var lastRun = 0L
         private val pending = HashMap<Long, Pending>()
@@ -281,7 +345,42 @@ class HandEngine(
             }
             if (landmarker == null) main.post {
                 if (session === this) fail("Qo‘l aniqlash modeli bu telefonda ishga tushmadi.")
-            }
+            } else if (hands > 1) solo = tryCreate(1, if (gpu) Delegate.GPU else Delegate.CPU)
+            if (front) runCatching { faceWorker.execute { if (!closed) face = createFace(Delegate.GPU) ?: createFace(Delegate.CPU) } }
+        }
+
+        private fun createFace(d: Delegate): FaceLandmarker? = try {
+            FaceLandmarker.createFromOptions(context, FaceLandmarker.FaceLandmarkerOptions.builder()
+                .setBaseOptions(BaseOptions.builder().setModelAssetPath("face_landmarker.task").setDelegate(d).build())
+                .setRunningMode(RunningMode.LIVE_STREAM).setNumFaces(1)
+                .setMinFaceDetectionConfidence(.5f).setMinFacePresenceConfidence(.5f).setMinTrackingConfidence(.5f)
+                .setOutputFaceBlendshapes(true)
+                .setResultListener { r: FaceLandmarkerResult, image: MPImage -> faceResult(r, image) }
+                .setErrorListener { e: RuntimeException -> faceBusy = false; Log.e(TAG, "yuz", e) }.build())
+        } catch (e: RuntimeException) { Log.w(TAG, "yuz $d", e); null }
+
+        private fun faceResult(r: FaceLandmarkerResult, image: MPImage) {
+            faceBusy = false
+            if (closed) return
+            val p = r.faceLandmarks().firstOrNull()?.map { Vec3(it.x(), it.y(), it.z()) }
+            val aspect = image.width.toFloat() / image.height
+            val f = if (image.width > image.height) focal * aspect else focal
+            val head = p?.let { Face.pose(it, aspect, f) }
+            val shape = r.faceBlendshapes().orElse(null)?.firstOrNull()?.associate { it.categoryName() to it.score() }.orEmpty()
+            val out = FaceFrame(head, shape, SystemClock.uptimeMillis())
+            main.post { if (session === this) onFace(out) }
+        }
+
+        /** Yuz sekinroq o'zgaradi: sekundiga ~12 marta va faqat qo'l modeliga xalaqit bermasdan. */
+        private fun lookAtFace(image: Bitmap, now: Long) {
+            val m = face ?: return
+            if (!faceOn || faceBusy || now - faceAt < 80) return
+            faceAt = now; faceBusy = true
+            runCatching { faceWorker.execute {
+                if (closed) return@execute
+                faceStamp = maxOf(now, faceStamp + 1)
+                try { m.detectAsync(BitmapImageBuilder(image).build(), faceStamp) } catch (e: RuntimeException) { faceBusy = false }
+            } }
         }
 
         private fun tryCreate(hands: Int, delegate: Delegate): HandLandmarker? = try {
@@ -328,8 +427,12 @@ class HandEngine(
         }
 
         private fun run(image: Bitmap, captured: Long, meta: FrameMeta) {
-            val l = landmarker ?: return
+            val full = landmarker ?: return
             lastRun = SystemClock.uptimeMillis()
+            if (meta.camera == null && front) lookAtFace(image, lastRun)
+            // Bitta qo'l ko'rinib turganda tez nusxa ishlaydi, har 300 ms da ikkinchi qo'l qidiriladi.
+            val quick = solo
+            val l = if (quick != null && count == 1 && lastRun - fullAt < 300) quick else { fullAt = lastRun; full }
             val stamp = maxOf(lastRun, lastStamp + 1)
             lastStamp = stamp
             synchronized(pending) {
@@ -361,22 +464,34 @@ class HandEngine(
             val out = synchronized(tracker) {
                 if (closed) return
                 val hands = tracker.update(raw, r.timestampMs(), aspect)
+                count = hands.size
                 stats.add(now, now - p.captured)
                 HandFrame(
                     hands, aspect, front, stats.fps(now), stats.latencyMs(), (now - p.sent).toInt(),
                     tracker.lostCount, tracker.recoveredCount, tracker.duplicatesRemoved, gpu, now, p.captured, p.image, p.meta,
+                    estimator.light, emptyMap(), null,
                 )
             }
-            main.post { if (session === this) onFrame(out) }
+            // Yorug'lik va teri rangi ham shu yerda: asosiy oqim faqat chizadi.
+            val b = p.image
+            val px = { u: Float, v: Float -> b.getPixel((u * (b.width - 1)).toInt(), (v * (b.height - 1)).toInt()) }
+            if (now - lightAt > 250) { lightAt = now; estimator.update(front, px) }
+            val skins = out.hands.associate { it.id to estimator.skin(it, px) }
+            val luma = out.hands.firstOrNull()?.let { HandMath.palmCenter(it.points, 1f) }?.takeIf { it.x in 0f..1f && it.y in 0f..1f }
+                ?.let { px(it.x, it.y) }?.let { k -> (.3f * (k shr 16 and 255) + .59f * (k shr 8 and 255) + .11f * (k and 255)) / 255 }
+            val full = out.copy(light = estimator.light, skins = skins, palmLuma = luma)
+            main.post { if (session === this) onFrame(full) }
         }
 
         fun close() {
             closed = true
             worker.execute {
-                runCatching { landmarker?.close() }
-                landmarker = null
+                runCatching { landmarker?.close() }; runCatching { solo?.close() }
+                landmarker = null; solo = null
             }
             worker.shutdown()
+            faceWorker.execute { runCatching { face?.close() }; face = null }
+            faceWorker.shutdown()
         }
     }
 

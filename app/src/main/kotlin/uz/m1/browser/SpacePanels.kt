@@ -57,7 +57,8 @@ internal class SheetBuilder(val s: SpaceScreen, val box: LinearLayout) {
 }
 
 internal fun SpaceScreen.openSheet(title: String, back: (() -> Unit)? = null, tall: Boolean = true, build: SheetBuilder.() -> Unit) {
-    onTick = null
+    onTick = null; palmMenu.visibility = View.GONE; keyboard.close()
+    calibrationDot?.let(chrome::removeView); calibrationDot = null
     sheet.removeAllViews()
     sheet.addView(LinearLayout(act).apply {
         gravity = Gravity.CENTER_VERTICAL
@@ -76,6 +77,7 @@ internal fun SpaceScreen.openSheet(title: String, back: (() -> Unit)? = null, ta
 
 internal fun SpaceScreen.closeSheet() {
     onTick = null; calibrating = null; ui.buttons.clear(); needTilt(false)
+    calibrationDot?.let(chrome::removeView); calibrationDot = null
     if (studio != null) endStudioScene()
     sheet.visibility = View.GONE
     sheet.removeAllViews()
@@ -85,7 +87,7 @@ internal fun SpaceScreen.closeSheet() {
 
 internal fun SpaceScreen.modeSheet(): Unit = openSheet("Fazo rejimi") {
     fun pick(m: SpaceMode, t: String, d: String) = choice(t, d, mode == m) { closeSheet(); setMode(m) }
-    pick(SpaceMode.SCREEN, "Ekran", "Oynalar telefon ekrani ichida, hamma telefonda ishlaydi")
+    pick(SpaceMode.SCREEN, "Ekran", "Oynalar virtual xona ichida, hamma telefonda ishlaydi")
     pick(SpaceMode.WORLD, "Xona", "Oynalar xonangizda joyida turadi, orqa kamera kerak")
     pick(SpaceMode.FREE, "Erkin", "Bo‘sh joyni surib, oynalar atrofida aylaning; ikki barmoq bilan yaqinlashing")
     if (dualSupported) switch("Xona rejimida ikki kamera: fon orqadan, qo‘l olddan", dual) { dual = it; if (mode == SpaceMode.WORLD) setMode(SpaceMode.WORLD) }
@@ -93,16 +95,82 @@ internal fun SpaceScreen.modeSheet(): Unit = openSheet("Fazo rejimi") {
 }
 
 internal fun SpaceScreen.moreSheet(): Unit = openSheet("Yana") {
+    row("O‘rgatish", "Qo‘l bilan ishlashni 2 daqiqada mashq qilish") { tutorSheet() }
+    row("Kalibrovka", if (prefs.calibration.done) "Bajarilgan, qayta o‘tkazish mumkin" else "30 soniya, hech narsa kerak emas") { calibrationSheet() }
     row("Joriy sahifa", "Yangi oyna, xatcho‘p, tarix, yuklamalar") { closeSheet(); host.pageMenu() }
     row("Sahifadagi media", "Video, rasm va 3D modelni alohida oynaga chiqarish") { val w = focused(); val web = w?.tab?.web; if (w == null || web == null) host.say("Avval sayt oching") else Media.scan(web) { f -> if (f.isEmpty()) host.say("Bu sahifada video, katta rasm yoki 3D model topilmadi") else findsSheet(w.tab, f) } }
+    row("3D buyumlar", "Ushlash, otish, qismlarga ajratish") { objectsSheet() }
+    row("Muhit", "Xona, tog‘ ayvoni, tungi shahar, koinot") { envSheet() }
+    heading("Asboblar")
+    row("Havo klaviaturasi") { closeSheet(); keyboard.open() }
+    row("Ovozli yozish va qidiruv") { closeSheet(); listen() }
+    row("Sahifani o‘qib berish", "Yana bosilsa to‘xtaydi") { closeSheet(); readPage() }
+    row("Havoda chizish", "Chiziqlar fazoda qoladi") { inkSheet() }
+    row("Eslatma oynasi") { closeSheet(); host.openMedia(PageFind(PageFind.Kind.NOTE, "note", "Eslatma"), act.currentTab) }
+    row("Sahna surati", "Galereyaga saqlanadi") { closeSheet(); photo() }
     row("Ish maydonlari", "Oynalar joylashuvini saqlash va tiklash") { workspaceSheet() }
-    row("Masofa", "Qo‘l qanchalik uzoqda turishi") { distanceSheet() }
-    row("Qo‘l ko‘rinishi", "Haqiqiy tasvir va 3D model aralashmasi") { handSheet() }
+    heading("Sozlash")
+    row("Bosish va qulaylik", "Masofadan bosish, magnit, klaviatura, tanaffus") { comfortSheet() }
     row("Imo-ishoralar", "Buyruqlar, sezgirlik, o‘z shakllaringiz") { gestureSheet() }
-    row("Kalibrovka", "Qo‘lingiz va telefoningizga moslash") { calibrationSheet() }
-    row("Sinov studiyasi", "Realizm va aniqlikni o‘lchash") { studioSheet() }
+    row("Yuz va bosh", "Bosh burish, mimika, derazadan qarash") { faceSheet() }
+    row("Masofa", "Qo‘l qanchalik uzoqda turishi") { distanceSheet() }
+    row("Qo‘l ko‘rinishi", "3D model va haqiqiy tasvir") { handSheet() }
     row("Grafika", "Sifat: ${prefs.tier?.title ?: "avtomatik (${plan.tier.title})"}") { graphicsSheet() }
+    row("Sinov studiyasi", "Realizm va aniqlikni o‘lchash") { studioSheet() }
     row("Oxirgi oyna harakatini bekor qilish") { if (!ui.undo()) host.say("Bekor qiladigan harakat yo‘q") }
+}
+
+internal fun SpaceScreen.layoutSheet(): Unit = openSheet("Oynalarni joylash", tall = false) {
+    for (l in Layout.entries) choice(l.title, l.hint, prefs.layout == l) { closeSheet(); arrange(layout = l) }
+    row("Hamma tablarni fazoga chiqarish", "30 tagacha oyna; uzoqdagilari surat bo‘lib turadi") { closeSheet(); host.command(Command.SHOW_ALL); arrange(layout = if (prefs.layout == Layout.FOCUS) Layout.WALL else prefs.layout) }
+    text("Keng joylashuvda atrofga qarash: boshingizni burang, bo‘sh joyni ushlab torting yoki ekranni barmoq bilan suring. Ikki barmoq uzoqlashtiradi.")
+}
+
+internal fun SpaceScreen.gamesSheet(): Unit = openSheet("O‘yinlar") {
+    for ((i, g) in uz.m1.core.games.Games.all.withIndex()) row(g.first, uz.m1.core.games.Games.hints[i]) { if (gameView != null) closeGame(); openGame(g.second) }
+}
+
+internal fun SpaceScreen.envSheet() {
+    openSheet("Muhit", { moreSheet() }, false) {
+        for ((i, t) in listOf("Yorug‘ xona", "Tog‘ ayvoni", "Tungi shahar", "Koinot").withIndex()) choice(t, null, prefs.env == i) { prefs.env = i; envSheet() }
+        choice("Muhitsiz", "Eng kam quvvat sarfi", prefs.env < 0) { prefs.env = -1; envSheet() }
+        text("Xona yorug‘ligi kameradagi haqiqiy xonangizga moslashadi.")
+    }
+}
+
+internal fun SpaceScreen.comfortSheet(): Unit = openSheet("Bosish va qulaylik", { moreSheet() }) {
+    switch("Havoda bosish: ko‘rsatkich barmoqni bukib yozish", prefs.airTap) { prefs.airTap = it; applySettings() }
+    switch("Ushlab turib bosish: barmoq bir joyda 1 soniya tursa", prefs.dwell) { prefs.dwell = it; applySettings() }
+    switch("Magnit: yaqin havola va tugmaga tortilish", prefs.magnet) { prefs.magnet = it }
+    switch("Yozish maydonida havo klaviaturasi ochilsin", prefs.airKeyboard) { prefs.airKeyboard = it }
+    switch("Tovushlar", prefs.sound) { prefs.sound = it; applySettings() }
+    switch("Qorong‘i sahifalar", prefs.darkPages) { prefs.darkPages = it; host.say("Yangi ochilgan sahifalarda ishlaydi") }
+    switch("25 daqiqada tanaffusni eslatish", prefs.breaks) { prefs.breaks = it }
+    switch("Ekran ko‘zga yaqin bo‘lsa ogohlantirish", prefs.eyeCare) { prefs.eyeCare = it }
+}
+
+internal fun SpaceScreen.faceSheet(): Unit = openSheet("Yuz va bosh", { moreSheet() }) {
+    switch("Yuz kuzatuvi (faqat old kamera)", prefs.faceOn) { prefs.faceOn = it; if (!it) faceSeen = false; applySettings() }
+    switch("Derazadan qarash: bosh siljisa olam ham siljiydi", prefs.parallax) { prefs.parallax = it }
+    switch("Bosh burib atrofga qarash", prefs.headLook) { prefs.headLook = it }
+    switch("Ekrandan ketsam video to‘xtasin", prefs.pauseAway) { prefs.pauseAway = it }
+    switch("Yuz buyruqlari", prefs.faceCommands) { prefs.faceCommands = it }
+    val now = text("")
+    onTick = { now.text = if (!faceSeen) "Yuzingiz ko‘rinmayapti." else "Burilish ${Math.toDegrees(face.yaw.toDouble()).toInt()}°, egilish ${Math.toDegrees(face.roll.toDouble()).toInt()}°, masofa ${((face.head?.distance ?: 0f) * 100).toInt()} sm" }
+    heading("Buyruqlar")
+    for (f in listOf(FaceSign.TURN_LEFT, FaceSign.TURN_RIGHT, FaceSign.TILT_LEFT, FaceSign.TILT_RIGHT, FaceSign.BROWS, FaceSign.MOUTH, FaceSign.EYES, FaceSign.SMILE)) row(f.title, prefs.command("f:${f.name}").title) { openSheet(f.title, { faceSheet() }) { for (c in Command.entries) choice(c.title, null, prefs.command("f:${f.name}") == c) { prefs.setCommand("f:${f.name}", c); faceSheet() } } }
+    row("Hozirgi holatimni “to‘g‘ri qarash” deb ol") { face.head?.let { face.calibrate(it); host.say("Saqlandi") } ?: host.say("Yuzingiz ko‘rinmayapti") }
+    text("Yuz tasviri telefondan chiqmaydi va saqlanmaydi. Ilova kimligingizni aniqlamaydi, faqat bosh burilishi va mimikani o‘qiydi.")
+}
+
+internal fun SpaceScreen.inkSheet() {
+    ink.active = true
+    openSheet("Havoda chizish", tall = false) {
+        text("Chimchilab turib chizing. Bu panelni yopsangiz ham chizish davom etadi; “orqaga” to‘xtatadi.")
+        for ((n, c) in listOf("Sariq" to Palette.amber, "Ko‘k" to Palette.blue, "Qizil" to Palette.red, "Oq" to Palette.text)) choice(n, null, ink.color == c) { ink.color = c; inkSheet() }
+        buttons("Oxirgisini o‘chirish" to { ink.undo() }, "Tozalash" to { ink.clear() })
+        row("Chizishni tugatish") { ink.active = false; closeSheet() }
+    }
 }
 
 internal fun SpaceScreen.windowSheet(v: WindowView): Unit = openSheet("Oyna") {
@@ -123,7 +191,7 @@ internal fun SpaceScreen.findsSheet(tab: Tab, list: List<PageFind>): Unit = open
     for (f in list.take(24)) {
         val t = when (f.kind) {
             PageFind.Kind.IMAGE -> "Rasmni alohida oynaga"; PageFind.Kind.VIDEO, PageFind.Kind.LIVE_VIDEO -> "Videoni alohida oynaga"
-            PageFind.Kind.MODEL -> "3D modelni ochish"; PageFind.Kind.LINK -> "Havolani yangi oynada ochish"
+            PageFind.Kind.MODEL -> "3D modelni ochish"; PageFind.Kind.LINK -> "Havolani yangi oynada ochish"; PageFind.Kind.NOTE -> "Eslatma"
         }
         row(t, f.label.ifBlank { f.url.take(90) }) { closeSheet(); host.openMedia(f, tab) }
     }
@@ -198,7 +266,7 @@ internal fun SpaceScreen.distanceSheet() {
 
 internal fun SpaceScreen.handSheet(): Unit = openSheet("Qo‘l ko‘rinishi", { moreSheet() }) {
     val pct = { v: Float -> "${(v * 100).toInt()}%" }
-    text("0% — faqat 3D model, 100% — faqat kameradagi haqiqiy qo‘l tasviri. Old kamera kaftingizni ko‘radi, orqa tomonini emas, shuning uchun u yerda kamroq ulush tabiiyroq.")
+    text("3D model teri rangi va barmoq uzunligini sizdan oladi. Old kamera faqat kaftingizni ko‘radi, shuning uchun u yerda haqiqiy tasvirni 0% da qoldirish eng tabiiy ko‘rinadi.")
     slider("Old kamerada haqiqiy tasvir", 0f, 1f, prefs.realFront, pct) { prefs.realFront = it }
     slider("Orqa kamerada haqiqiy tasvir", 0f, 1f, prefs.realRear, pct) { prefs.realRear = it }
     switch("Ikki qo‘lni kuzatish", prefs.twoHands) { prefs.twoHands = it; if (cameraOn) cameraStart() }
@@ -265,28 +333,73 @@ private fun SpaceScreen.recordSheet(): Unit = openSheet("Yangi shakl", { gesture
     }
 }
 
-// ---------- Kalibrovka ----------
+// ---------- Kalibrovka va o'rgatish ----------
 
-internal fun SpaceScreen.calibrationSheet() {
-    if (!cameraOn) { cameraStart() }
-    val flow = CalibrationFlow(prefs.calibration.copy(profile = gestures.profile))
+internal fun SpaceScreen.calibrationSheet(after: () -> Unit = { closeSheet() }) {
+    if (!cameraOn) cameraStart()
+    val flow = CalibrationFlow(prefs.calibration.copy(profile = gestures.profile), withFace = prefs.faceOn && prefs.frontCamera && mode != SpaceMode.WORLD)
     openSheet("Kalibrovka", { closeSheet(); moreSheet() }, false) {
-        val title = text("", 18f, Palette.text); val hint = text("", 15f); val p = progress(); val warn = text("", 14f, Palette.amber)
+        val title = text("", 19f, Palette.text); val hint = text("", 16f, Palette.text); val p = progress(); val warn = text("", 15f, Palette.amber)
         buttons("O‘tkazib yuborish" to { if (flow.step != CalibrationFlow.Step.DONE) flow.skip() }, "Asl holatga" to { prefs.calibration = Calibration(); gestures.profile = GestureProfile(); applySettings(); host.say("Kalibrovka tozalandi"); closeSheet() })
         needTilt(true)
         calibrating = flow
+        val dot = View(act).apply { background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(Palette.amber); setStroke(act.dp(5), 0x66FFB454) }; visibility = View.GONE }
+        val size = act.dp(40); chrome.addView(dot, android.widget.FrameLayout.LayoutParams(size, size)); calibrationDot = dot
+        var was = flow.step
         onTick = {
-            title.text = if (flow.step == CalibrationFlow.Step.DONE) flow.step.title else "${flow.step.ordinal + 1}/5. ${flow.step.title}"
+            title.text = if (flow.step == CalibrationFlow.Step.DONE) flow.step.title else "${flow.number}/${flow.total}. ${flow.step.title}"
             hint.text = flow.step.hint; p.progress = (flow.progress * 100).toInt(); warn.text = flow.warning.orEmpty()
+            if (flow.step != was) { was = flow.step; sounds.play(uz.m1.core.games.Sound.WIN, 0f, .3f) }
+            val t = flow.target
+            dot.visibility = if (t == null) View.GONE else View.VISIBLE
+            if (t != null) { dot.translationX = t.first * width - size / 2; dot.translationY = t.second * height - size / 2; val k = 1 + .15f * kotlin.math.sin(android.os.SystemClock.uptimeMillis() / 160f); dot.scaleX = k; dot.scaleY = k }
             if (flow.step == CalibrationFlow.Step.DONE) {
                 val r = flow.result
                 prefs.calibration = r; prefs.customDistance = r.neutral; gestures.profile = r.profile
+                flow.headBase?.let(face::calibrate)
                 applySettings(); space.reset()
-                host.say("Kalibrovka saqlandi"); closeSheet()
+                host.say("Tayyor: telefon qo‘lingizga moslashdi"); closeSheet(); after()
             }
         }
     }
 }
+
+/** Mashqlar: har biri haqiqatan bajarilganda o'tadi. */
+private class Lesson(val title: String, val text: String, val start: () -> Unit = {}, val done: () -> Boolean)
+
+internal fun SpaceScreen.tutorSheet() {
+    if (!cameraOn) cameraStart()
+    var mark = 0L; var base = 0f; var thing: Thing? = null; var taps = 0
+    fun clean() { thing?.let(objects::remove); thing = null; ui.buttons.clear() }
+    fun box() { clean(); thing = objects.add(Objects.Preset.BOX, view3) }
+    val list = listOfNotNull(
+        Lesson("Qo‘lingizni ko‘rsating", "Kaftingizni kameradan 30–50 sm uzoqda tuting. Ekranda o‘z qo‘lingizni ko‘rasiz.") { if (placed.isEmpty()) mark = 0L else if (mark == 0L) mark = now(); mark != 0L && now() - mark > 1500 },
+        Lesson("Havoda bosish", "Ko‘rsatkich barmoqni yozing, qolganini buking. Tugmaga ishora qiling va barmoqni tez bukib yozing. Ekranga tegmaysiz! 3 marta bosing.", { clean(); taps = 0; ui.buttons += SpaceButton(50, camera * Pose(Vec3(0f, .05f, -.50f)), .036f, .036f) }) { if (tutorTap()) taps++; taps >= 3 },
+        Lesson("Ushlash va ko‘chirish", "Qutini bosh va ko‘rsatkich barmoq bilan chimchilab oling, siljiting va qo‘yib yuboring.", { box() }) { heldFar() > .06f && !heldNow() },
+        Lesson("Musht bilan burish", "Endi qutini musht bilan ushlab, qo‘lingizni buring.", { box() }) { heldTurned() > .7f },
+        Lesson("Ikki qo‘l", "Qutini ikkala qo‘l bilan ushlang va qo‘llaringizni uzoqlashtiring: u kattalashadi.", { box() }) { heldGrown() > 1.25f },
+        if (prefs.faceOn && prefs.frontCamera) Lesson("Boshingiz ham boshqaradi", "Telefonga qarab, boshingizni sekin o‘ngga, keyin chapga buring.", { clean(); base = 0f }) { if (face.yaw > .25f) base = maxOf(base, 1f); face.yaw < -.25f && base >= 1f } else null,
+        Lesson("Kaft menyusi", "Ochiq kaftingizni bir soniya qimirlatmay tuting: menyu chiqadi.", { clean(); mark = 0L }) { val h = placed.firstOrNull(); val ok = h != null && states[h.id]?.let { it.openPalm && it.steady } == true; if (!ok) mark = 0L else if (mark == 0L) mark = now(); mark != 0L && now() - mark > 900 },
+    )
+    fun step(i: Int) {
+        if (i >= list.size) { clean(); prefs.onboarded = true; sounds.play(uz.m1.core.games.Sound.WIN); openSheet("Zo‘r, tayyorsiz!", tall = false) {
+            text("Endi istalgan narsani qo‘lingiz bilan boshqarishingiz mumkin. O‘rgatishni “Yana” menyusidan istalgan payt takrorlaysiz.", 16f, Palette.text)
+            button("Brauzerni boshlash") { closeSheet() }; button("O‘yin o‘ynash") { gamesSheet() } }; return }
+        val l = list[i]; val was = physics.gravity
+        l.start(); if (thing != null) physics.gravity = 0f; resetHeld()
+        openSheet("${i + 1}/${list.size}. ${l.title}", tall = false) {
+            text(l.text, 16f, Palette.text); val state = text("", 15f, Palette.amber)
+            buttons("O‘tkazib yuborish" to { physics.gravity = was; step(i + 1) }, "Tugatish" to { physics.gravity = was; clean(); prefs.onboarded = true; closeSheet() })
+            var over = false
+            onTick = {
+                state.text = if (placed.isEmpty()) "Qo‘l ko‘rinmayapti: kaftni kameraga qarating, yorug‘likni tekshiring." else if (taps in 1..2 && ui.buttons.isNotEmpty()) "$taps / 3" else ""
+                if (!over && l.done()) { over = true; buzzOk(); physics.gravity = was; postDelayed({ if (sheet.visibility == View.VISIBLE) step(i + 1) }, 450) }
+            }
+        }
+    }
+    step(0)
+}
+private fun now() = android.os.SystemClock.uptimeMillis()
 
 // ---------- Realism Testing Studio ----------
 

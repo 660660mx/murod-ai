@@ -62,8 +62,12 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
     val currentTab get() = current
     override val activity get() = this
     private var space: SpaceScreen? = null
+    /** 2D rejimda ilova ustidagi virtual qo'l. */
+    private var overlay: SpaceScreen? = null
+    private val dialogs = ArrayList<AlertDialog>()
 
     private lateinit var root: FrameLayout
+    private lateinit var safe: FrameLayout
     private lateinit var column: LinearLayout
     private lateinit var topBar: LinearLayout
     private lateinit var bottomBar: LinearLayout
@@ -76,7 +80,6 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
     private lateinit var forward: ImageButton
     private lateinit var hand: ImageButton
     private lateinit var tabCount: TextView
-    private lateinit var camera: CameraPanel
 
     private var videoView: View? = null
     private var videoCallback: WebChromeClient.CustomViewCallback? = null
@@ -114,6 +117,7 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
         if (tabs.isEmpty()) tabs += Tab(false)
         select(tabs[index.coerceIn(tabs.indices)])
         if (savedInstanceState == null) openFrom(intent)
+        if (!prefs.onboarded && intent?.action != Intent.ACTION_VIEW) root.post { welcome() }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = goBack()
@@ -125,6 +129,15 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
         openFrom(intent)
     }
 
+    /** Birinchi ochilish: tushuntirish, kalibrovka va mashqlar. */
+    private fun welcome() {
+        AlertDialog.Builder(this).setTitle("3D M1 ga xush kelibsiz")
+            .setMessage("Bu brauzerni qo‘lingiz bilan, ekranga tegmasdan boshqarasiz. Boshlash uchun ikki qadam:\n\n1. Kalibrovka, 30 soniya: telefon qo‘lingizga moslashadi.\n2. Mashq, 2 daqiqa: bosish, ushlash, ikki qo‘l, bosh harakati.\n\nTelefonni stolga tik qo‘ying, kamera qo‘l va yuzingizni ko‘rib tursin, xona yorug‘ bo‘lsin.")
+            .setPositiveButton("Boshlash") { _, _ -> withCamera { enterSpace { s -> if (!s.cameraOn) s.cameraStart(); s.calibrationSheet { s.tutorSheet() } } } }
+            .setNegativeButton("Keyinroq") { _, _ -> prefs.onboarded = true }
+            .setCancelable(false).open()
+    }
+
     private fun openFrom(intent: Intent?) {
         val uri = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.data ?: return
         if (uri.scheme == "http" || uri.scheme == "https") newTab(false, uri.toString())
@@ -132,8 +145,7 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
 
     override fun onStop() {
         super.onStop()
-        camera.clear()
-        space?.stop()
+        space?.stop(); overlay?.stop(); pullNote()
         current.web?.onPause()
         saveTabs()
         CookieManager.getInstance().flush()
@@ -142,12 +154,11 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
     override fun onStart() {
         super.onStart()
         if (!current.home) current.web?.onResume()
-        space?.start()
+        space?.start(); overlay?.start()
     }
 
     override fun onDestroy() {
-        if (camera.running) camera.stop()
-        space?.destroy()
+        space?.destroy(); overlay?.destroy()
         tabs.forEach { it.web?.destroy() }
         store.close()
         super.onDestroy()
@@ -210,7 +221,7 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
 
         back = iconButton(R.drawable.ic_back, "Orqaga") { goBack() }
         forward = iconButton(R.drawable.ic_forward, "Oldinga") { goForward() }
-        hand = iconButton(R.drawable.ic_hand, "Qo‘l kuzatuvi") { toggleHand() }
+        hand = iconButton(R.drawable.ic_hand, "Qo‘l bilan boshqarish") { toggleHand() }
         tabCount = label("1", 14f).apply {
             gravity = Gravity.CENTER
             typeface = android.graphics.Typeface.DEFAULT_BOLD
@@ -218,7 +229,7 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
         bottomBar = LinearLayout(this).apply {
             val buttons = listOf(
                 back, forward, iconButton(R.drawable.ic_home, "Bosh sahifa") { goHome() }, hand,
-                iconButton(R.drawable.ic_space, "3D rejim") { enterSpace() },
+                iconButton(R.drawable.ic_space, "3D rejim") { enterSpace { s -> if (!prefs.calibration.done && prefs.cameraExplained) s.calibrationSheet { s.tutorSheet() } } },
             )
             for (b in buttons) addView(b, LinearLayout.LayoutParams(0, dp(52), 1f))
             addView(FrameLayout(context).apply {
@@ -234,17 +245,8 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
         column.addView(content, LinearLayout.LayoutParams(MATCH, 0, 1f))
         column.addView(bottomBar, LinearLayout.LayoutParams(MATCH, WRAP))
 
-        camera = CameraPanel(this, prefs, {
-            updateHandButton()
-            if (space == null) requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        }, ::onFlatGesture)
-        camera.onError = { message -> AlertDialog.Builder(this).setTitle("Kamera to‘xtadi").setMessage(message)
-            .setPositiveButton("Tushunarli", null).show() }
-
-        // Kamera oynasi ham tizim panellari ostiga kirib ketmasligi uchun umumiy chegarada turadi.
-        val safe = FrameLayout(this)
+        safe = FrameLayout(this)
         safe.addView(column, FrameLayout.LayoutParams(MATCH, MATCH))
-        safe.addView(camera)
         root.addView(safe, FrameLayout.LayoutParams(MATCH, MATCH))
         setContentView(root)
         ViewCompat.setOnApplyWindowInsetsListener(safe) { v, insets ->
@@ -299,7 +301,7 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
     }
 
     private fun updateHandButton() {
-        hand.imageTintList = ColorStateList.valueOf(if (camera.running) Palette.amber else Palette.text)
+        hand.imageTintList = ColorStateList.valueOf(if (overlay != null) Palette.amber else Palette.text)
     }
 
     private fun mount(t: Tab): View? = when {
@@ -341,11 +343,11 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
             val recent = store.history(8)
             if (marks.isNotEmpty()) {
                 heading("Xatcho‘plar")
-                marks.forEach { p -> addView(row(p.title, p.url, { focus(t); load(p.url) })) }
+                marks.forEach { p -> addView(row(p.title, p.url, { focus(t); loadHere(p.url) })) }
             }
             if (recent.isNotEmpty()) {
                 heading("Yaqinda ochilgan")
-                recent.forEach { p -> addView(row(p.title, p.url, { focus(t); load(p.url) })) }
+                recent.forEach { p -> addView(row(p.title, p.url, { focus(t); loadHere(p.url) })) }
             }
         })
     }
@@ -386,6 +388,7 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
     private fun revive(tab: Tab) {
         val web = createWebView(this, tab, prefs, this)
         tab.web = web
+        if (tab.media != null) { showMedia(tab); return }
         val restored = tab.state?.let { web.restoreState(it) }
         tab.state = null
         if (restored == null) tab.url?.let { web.loadUrl(it) }
@@ -408,7 +411,7 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
         val tab = Tab(private)
         tabs += tab
         select(tab)
-        if (url != null) load(url)
+        if (url != null) loadHere(url)
         saveTabs()
     }
 
@@ -442,10 +445,10 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
     private fun go(text: String) {
         val url = AddressInput.toUrl(text) ?: return
         hideKeyboard()
-        load(url)
+        loadHere(url)
     }
 
-    private fun load(url: String) {
+    private fun loadHere(url: String) {
         val t = current
         t.clearError()
         t.media = null
@@ -503,8 +506,7 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
         when {
             videoView != null -> hideVideo()
             immersive -> setFullPage(false)
-            camera.expanded -> camera.expanded = false
-            space?.back() == true -> Unit
+            space?.back() == true || overlay?.back() == true -> Unit
             address.isFocused -> hideKeyboard()
             current.home -> if (space != null) leave() else moveTaskToBack(true)
             current.web?.canGoBack() == true -> {
@@ -534,26 +536,33 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
 
     private fun toggleHand() {
         hideKeyboard()
-        if (camera.running) camera.stop() else explainCamera { startHand() }
+        if (overlay != null) { closeOverlay(); return }
+        withCamera {
+            if (space != null || overlay != null) return@withCamera
+            val o = SpaceScreen(this, prefs, flat = true)
+            overlay = o
+            safe.addView(o, FrameLayout.LayoutParams(MATCH, MATCH))
+            o.whenSized { if (overlay === o) { o.start(); o.cameraStart(); if (!prefs.calibration.done) toast("Aniqroq ishlashi uchun 3D rejimda kalibrovka qiling") } }
+            updateHandButton()
+        }
+    }
+    private fun closeOverlay() {
+        val o = overlay ?: return
+        overlay = null; o.destroy(); safe.removeView(o); updateHandButton()
     }
 
     private fun explainCamera(go: () -> Unit) {
         if (prefs.cameraExplained) { go(); return }
         AlertDialog.Builder(this)
-            .setTitle("Qo‘l kuzatuvi")
+            .setTitle("Qo‘l va yuz kuzatuvi")
             .setMessage(
-                "Ilova qo‘lingizni kamera orqali aniqlaydi. Tasvir faqat telefonning o‘zida ishlanadi: " +
-                    "saqlanmaydi va hech qayerga yuborilmaydi. Kamera ishlayotganda uning oynasi ekranda turadi, " +
-                    "qizil tugma kamerani darhol o‘chiradi.",
+                "Ilova kamera orqali qo‘lingizni, bosh burilishingiz va mimikangizni o‘qiydi. Tasvir faqat telefonning o‘zida ishlanadi: " +
+                    "saqlanmaydi, hech qayerga yuborilmaydi, kimligingiz aniqlanmaydi. Yuz kuzatuvini sozlamalardan o‘chirish mumkin. " +
+                    "Kamera yoniqligi ekranda doim yozib turiladi va bir bosishda o‘chadi.",
             )
             .setPositiveButton("Kamerani yoqish") { _, _ -> prefs.cameraExplained = true; go() }
             .setNegativeButton("Hozir emas", null)
-            .show()
-    }
-
-    private fun startHand() = withPermissions(Manifest.permission.CAMERA) { ok ->
-        if (ok) { requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LOCKED; camera.start() } else permissionDenied("Qo‘l kuzatuvi uchun kamera ruxsati kerak.")
-        updateHandButton()
+            .open()
     }
 
     private fun permissionDenied(message: String) {
@@ -563,7 +572,7 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
                     android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null),
                 ))
             }
-            .setNegativeButton("Yopish", null).show()
+            .setNegativeButton("Yopish", null).open()
     }
 
     private fun withPermissions(vararg names: String, done: (Boolean) -> Unit) {
@@ -610,7 +619,7 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
         items += "Yuklamalar" to { showDownloads() }
         items += "Sozlamalar" to { showSettings() }
         AlertDialog.Builder(this)
-            .setItems(items.map { it.first }.toTypedArray()) { _, i -> items[i].second() }.show()
+            .setItems(items.map { it.first }.toTypedArray()) { _, i -> items[i].second() }.open()
     }
 
     private class Item(
@@ -655,7 +664,7 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
         val b = AlertDialog.Builder(this).setTitle(title).setView(box).setPositiveButton("Yopish", null)
         if (extra != null) b.setNeutralButton(extra.first) { _, _ -> extra.second() }
         dialog = b.create()
-        dialog.show()
+        present(dialog)
     }
 
     private fun showTabs() {
@@ -673,7 +682,7 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
     }
 
     private fun showBookmarks() = showList("Xatcho‘plar", "Xatcho‘p yo‘q. Sahifani menyudan qo‘shing.") {
-        store.bookmarks().map { p -> Item(p.title, p.url, { load(p.url) }, "O‘chirish", { store.removeBookmark(p.url) }) }
+        store.bookmarks().map { p -> Item(p.title, p.url, { loadHere(p.url) }, "O‘chirish", { store.removeBookmark(p.url) }) }
     }
 
     private fun showHistory() = showList(
@@ -682,7 +691,7 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
             confirm("Butun tarix o‘chirilsinmi?", "O‘chirish") { store.clearHistory(); render() }
         },
     ) {
-        store.history().map { p -> Item(p.title, p.url, { load(p.url) }, "O‘chirish", { store.forget(p.url) }) }
+        store.history().map { p -> Item(p.title, p.url, { loadHere(p.url) }, "O‘chirish", { store.forget(p.url) }) }
     }
 
     private fun showDownloads() {
@@ -739,7 +748,7 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
                     } }
                 } else {
                     prefs.gpu = on
-                    if (camera.running) camera.start()
+                    space?.let { if (it.cameraOn) it.cameraStart() }; overlay?.cameraStart()
                 }
             }
             .setNeutralButton("Sayt ma’lumotlarini o‘chirish") { _, _ ->
@@ -750,50 +759,53 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
                     toast("O‘chirildi")
                 }
             }
-            .setPositiveButton("Yopish", null).show()
+            .setPositiveButton("Yopish", null).open()
     }
 
     private fun confirm(message: String, yes: String, action: () -> Unit) {
         AlertDialog.Builder(this).setMessage(message)
-            .setPositiveButton(yes) { _, _ -> action() }.setNegativeButton("Bekor qilish", null).show()
+            .setPositiveButton(yes) { _, _ -> action() }.setNegativeButton("Bekor qilish", null).open()
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
 
     // ---------- 3D rejim ----------
 
-    private fun enterSpace() {
+    private fun enterSpace(then: (SpaceScreen) -> Unit = {}) {
         hideKeyboard()
-        val hands = camera.running
-        if (hands) camera.stop()
+        if (space != null) return
+        val hands = overlay != null
+        closeOverlay()
         content.removeAllViews()
         val s = SpaceScreen(this, prefs)
         space = s
         content.addView(s, FrameLayout.LayoutParams(MATCH, MATCH))
         bottomBar.visibility = View.GONE
-        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LOCKED
         // Ekran o'lchami ma'lum bo'lgach oynalar joylanadi.
         s.whenSized {
             if (space !== s) return@whenSized
-            val recent = tabs.filter { it !== current && !it.home && it.private == current.private }.sortedByDescending { it.usedAt }.take(2)
             s.sync(current)
-            for (t in recent) { if (t.web == null && t.error == null) revive(t); t.web?.onResume(); s.sync(t) }
+            // Avvalgi tablar ham fazoda: yaqinlari jonli, qolganlari surat bo'lib turadi.
+            val few = prefs.layout == uz.m1.core.Layout.FOCUS
+            tabs.filter { it !== current && !it.home && it.private == current.private }.sortedByDescending { it.usedAt }.take(if (few) 2 else 29).forEach { t -> t.web?.onResume(); s.show(t) }
             s.start()
             s.arrange(undoable = false)
             if (prefs.mode != uz.m1.core.SpaceMode.SCREEN) s.setMode(prefs.mode)
             if (s.mode != uz.m1.core.SpaceMode.WORLD && (hands || prefs.cameraExplained && granted(Manifest.permission.CAMERA))) s.cameraStart()
+            then(s)
         }
         refresh()
     }
 
     override fun leave() {
+        if (space == null) { closeOverlay(); return }
         val s = space ?: return
+        pullNote(); fullScreen(false)
         s.layer.windows.forEach { it.body.removeAllViews() }
         s.destroy()
         space = null
         content.removeAllViews()
         bottomBar.visibility = View.VISIBLE
-        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         ViewCompat.requestApplyInsets(root)
         tabs.filter { it !== current }.forEach { it.web?.onPause() }
         select(current)
@@ -817,7 +829,9 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
             PageFind.Kind.MODEL -> fetchModel(find.url)
             PageFind.Kind.LINK -> newTab(opener.private, find.url)
             else -> {
-                val t = Tab(opener.private, find.url, find.label.ifBlank { if (find.kind == PageFind.Kind.IMAGE) "Rasm" else "Video" })
+                val note = find.kind == PageFind.Kind.NOTE
+                if (note) tabs.firstOrNull { it.media?.kind == PageFind.Kind.NOTE }?.let { select(it); return }
+                val t = Tab(opener.private, if (note) "about:blank" else find.url, find.label.ifBlank { if (find.kind == PageFind.Kind.IMAGE) "Rasm" else "Video" })
                 t.media = find; t.isolate = find.kind == PageFind.Kind.LIVE_VIDEO; t.opener = opener.url
                 t.web = createWebView(this, t, prefs, this)
                 tabs += t
@@ -834,8 +848,10 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
         val web = t.web ?: return
         web.settings.mediaPlaybackRequiresUserGesture = false
         // Asl sahifa manzili asos qilinadi: ko'p saytlar faylni faqat o'z sahifasidan so'raganga beradi.
-        if (t.isolate) web.loadUrl(m.url) else web.loadDataWithBaseURL(t.opener, Media.page(m), "text/html", "utf-8", t.opener)
+        if (m.kind == PageFind.Kind.NOTE) web.loadDataWithBaseURL(null, Media.note(prefs.note), "text/html", "utf-8", null) else if (t.isolate) web.loadUrl(m.url) else web.loadDataWithBaseURL(t.opener, Media.page(m), "text/html", "utf-8", t.opener)
     }
+
+    override fun onConfigurationChanged(c: android.content.res.Configuration) { super.onConfigurationChanged(c); hideKeyboard() }
 
     override fun pickModel() {
         runCatching { modelPicker.launch(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")) }.onFailure { toast("Fayl tanlash ilovasi topilmadi") }
@@ -867,6 +883,8 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
     private fun granted(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
     override fun withCamera(done: () -> Unit) = explainCamera { withPermissions(Manifest.permission.CAMERA) { ok -> if (ok) done() else permissionDenied("Qo‘l kuzatuvi uchun kamera ruxsati kerak.") } }
 
+    private fun audio() = getSystemService(android.media.AudioManager::class.java)
+
     /** Buyruqni bajaradi va uni bekor qiladigan amalni qaytaradi. */
     override fun command(c: Command): (() -> Unit)? {
         val t = current; val web = t.web
@@ -881,18 +899,53 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
             Command.HOME -> if (!t.home) { goHome(); return { focus(t); goForward() } }
             Command.NEW_TAB -> { newTab(t.private); val n = current; return { closeTab(n) } }
             Command.NEXT_TAB -> if (tabs.size > 1) { select(tabs[(tabs.indexOf(t) + 1) % tabs.size]); return { focus(t) } }
-            Command.SWITCH -> if (space == null) enterSpace() else root.post { leave() }
-            Command.NONE, Command.ARRANGE, Command.UNDO -> Unit
+            Command.PREV_TAB -> if (tabs.size > 1) { select(tabs[(tabs.indexOf(t) + tabs.size - 1) % tabs.size]); return { focus(t) } }
+            Command.SWITCH -> root.post { if (space == null) enterSpace() else leave() }
+            Command.VOLUME_UP, Command.VOLUME_DOWN -> audio().adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, if (c == Command.VOLUME_UP) android.media.AudioManager.ADJUST_RAISE else android.media.AudioManager.ADJUST_LOWER, android.media.AudioManager.FLAG_SHOW_UI)
+            Command.MUTE -> audio().adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_TOGGLE_MUTE, android.media.AudioManager.FLAG_SHOW_UI)
+            Command.PLAY_PAUSE -> web?.evaluateJavascript("(function(){var v=Array.from(document.querySelectorAll('video,audio'));var on=v.filter(function(e){return !e.paused});if(on.length)on.forEach(function(e){e.pause()});else if(v[0])v[0].play()})()", null)
+            // Faqat o'zimiz to'xtatgan video qaytganda davom etadi.
+            Command.PAUSE -> web?.evaluateJavascript("document.querySelectorAll('video').forEach(function(e){if(!e.paused){e.pause();e.m1=1}})", null)
+            Command.PLAY -> web?.evaluateJavascript("document.querySelectorAll('video').forEach(function(e){if(e.m1){e.m1=0;e.play()}})", null)
+            Command.GAMES -> { val s = space; if (s != null) s.gamesSheet() else root.post { enterSpace { it.gamesSheet() } } }
+            Command.SHOW_ALL -> space?.let { s -> tabs.filter { !it.home && it.private == t.private && s.windowFor(it) == null }.take(30 - s.layer.childCount).forEach(s::show) }
+            else -> Unit
         }
         return null
     }
 
-    private fun onFlatGesture(e: uz.m1.core.GestureEvent) {
-        val key = e.custom?.let { "c:$it" } ?: e.gesture?.name ?: return
-        if (camera.expanded || e.gesture in setOf(uz.m1.core.Gesture.PINCH, uz.m1.core.Gesture.LONG_PRESS, uz.m1.core.Gesture.TAP)) return
-        val c = prefs.command(key)
-        if (c != Command.NONE) { command(c); toast(c.title) }
+    /** Dialog ham qo'l bilan bosilishi uchun ro'yxatda turadi. */
+    private fun AlertDialog.Builder.open(): AlertDialog = create().also(::present)
+    private fun present(d: AlertDialog) { dialogs += d; d.setOnDismissListener { dialogs -= d }; d.show() }
+    override fun topWindow(): android.view.Window = dialogs.lastOrNull { it.isShowing }?.window ?: window
+    override fun load(url: String) = loadHere(url)
+    override fun park(tab: Tab) { tab.state = Bundle().also { tab.web?.saveState(it) }; (tab.web?.parent as? ViewGroup)?.removeView(tab.web); tab.web?.destroy(); tab.web = null }
+    override fun withMicrophone(done: () -> Unit) = withPermissions(Manifest.permission.RECORD_AUDIO) { ok -> if (ok) done() else permissionDenied("Ovozli yozish uchun mikrofon ruxsati kerak.") }
+    override fun fullScreen(on: Boolean) {
+        if (immersive || videoView != null) return
+        topBar.visibility = if (on) View.GONE else View.VISIBLE
+        progress.visibility = if (on) View.GONE else View.INVISIBLE
+        val bars = WindowCompat.getInsetsController(window, root)
+        if (on) bars.hide(WindowInsetsCompat.Type.systemBars()) else bars.show(WindowInsetsCompat.Type.systemBars())
+        if (!on) refresh()
     }
+
+    // ---------- Havo klaviaturasi ----------
+
+    fun hideIme() { getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow((currentFocus ?: root).windowToken, 0) }
+    fun typeText(t: String) {
+        val f = currentFocus
+        if (f is EditText) { val a = minOf(f.selectionStart, f.selectionEnd).coerceAtLeast(0); val b = maxOf(f.selectionStart, f.selectionEnd).coerceAtLeast(0); f.text.replace(a, b, t) }
+        else current.web?.let { Media.insert(it, t) }
+    }
+    private fun press(code: Int) { val v = currentFocus ?: current.web ?: return; for (a in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) v.dispatchKeyEvent(KeyEvent(a, code)) }
+    fun backspace() = press(KeyEvent.KEYCODE_DEL)
+    fun enter() { if (address.isFocused) go(address.text.toString()) else press(KeyEvent.KEYCODE_ENTER) }
+
+    // ---------- Eslatma ----------
+
+    /** Eslatma matni telefonda saqlanadi. */
+    private fun pullNote() { tabs.firstOrNull { it.media?.kind == PageFind.Kind.NOTE }?.web?.evaluateJavascript("document.getElementById('n')&&document.getElementById('n').innerText") { r -> runCatching { org.json.JSONArray("[$r]").optString(0) }.getOrNull()?.let { if (it != "null") prefs.note = it } } }
 
     // ---------- TabHost ----------
 
@@ -926,7 +979,7 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
                 startActivity(intent)
             } catch (e: ActivityNotFoundException) {
                 val fallback = intent.getStringExtra("browser_fallback_url")
-                if (fallback != null && URLUtil.isNetworkUrl(fallback) && tab === current) load(fallback)
+                if (fallback != null && URLUtil.isNetworkUrl(fallback) && tab === current) loadHere(fallback)
                 else toast("Mos ilova o‘rnatilmagan")
             } catch (e: SecurityException) {
                 toast("Bu ilovani ochib bo‘lmaydi")
@@ -991,7 +1044,7 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
                 withPermissions(*names.toTypedArray()) { ok ->
                     if (!ok) { request.deny(); return@withPermissions }
                     // Kamerani bir vaqtda faqat bittasi ishlata oladi.
-                    if (wantsCamera) { if (camera.running) camera.stop(); space?.cameraStop() }
+                    if (wantsCamera) { closeOverlay(); space?.cameraStop() }
                     request.grant(listOfNotNull(
                         PermissionRequest.RESOURCE_VIDEO_CAPTURE.takeIf { wantsCamera },
                         PermissionRequest.RESOURCE_AUDIO_CAPTURE.takeIf { wantsMic },
@@ -1000,7 +1053,7 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
             }
             .setNegativeButton("Rad etish") { _, _ -> siteRequest = null; request.deny() }
             .setOnCancelListener { siteRequest = null; request.deny() }
-            .show()
+            .open()
         siteRequest = request to dialog
     }
 
@@ -1020,7 +1073,7 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
             }
             .setNegativeButton("Rad etish") { _, _ -> callback.invoke(origin, false, false) }
             .setOnCancelListener { callback.invoke(origin, false, false) }
-            .show()
+            .open()
     }
 
     override fun showVideo(view: View, callback: WebChromeClient.CustomViewCallback) {

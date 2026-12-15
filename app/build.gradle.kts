@@ -15,7 +15,7 @@ android {
         minSdk = 28
         targetSdk = 36
         versionCode = (System.getenv("BUILD_NUMBER") ?: "1").toInt()
-        versionName = "1.0.0"
+        versionName = "2.0.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
@@ -53,30 +53,37 @@ dependencies {
     implementation("com.google.ar:core:1.58.0")
 }
 
-/** Google'ning qo'l modeli build paytida yuklanadi va nazorat yig'indisi bilan tekshiriladi. */
-val handModel = layout.projectDirectory.file("src/main/assets/hand_landmarker.task").asFile
-val downloadHandModel = tasks.register("downloadHandModel") {
-    val target = handModel
-    val expected = "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1"
-    val sources = listOf(
+/** Google MediaPipe modellari build paytida yuklanadi va nazorat yig'indisi bilan tekshiriladi. */
+class Model(val file: String, val sha: String, val urls: List<String>)
+val models = listOf(
+    Model("hand_landmarker.task", "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1", listOf(
         "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
         "https://huggingface.co/litert-community/MediaPipe-HandLandmarker-Full/resolve/main/hand_landmarker.task",
-    )
-    outputs.file(target)
+    )),
+    Model("face_landmarker.task", "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff", listOf(
+        "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+        "https://huggingface.co/litert-community/MediaPipe-FaceLandmarker/resolve/cfb66f449dc5cb9f8dada3d52174d4cdae1c9ef1/face_landmarker.task",
+    )),
+)
+val assetDir = layout.projectDirectory.dir("src/main/assets").asFile
+val downloadModels = tasks.register("downloadModels") {
+    val dir = assetDir
+    val wanted = models
+    outputs.files(wanted.map { File(dir, it.file) })
     doLast {
-        fun hash(b: ByteArray) =
-            MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
-        if (target.exists() && hash(target.readBytes()) == expected) return@doLast
-        target.parentFile.mkdirs()
-        for (url in sources) {
-            val bytes = runCatching { URI(url).toURL().openStream().use { it.readBytes() } }.getOrNull()
-            if (bytes != null && hash(bytes) == expected) {
-                target.writeBytes(bytes)
-                return@doLast
+        fun hash(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
+        dir.mkdirs()
+        for (m in wanted) {
+            val target = File(dir, m.file)
+            if (target.exists() && hash(target.readBytes()) == m.sha) continue
+            var done = false
+            for (url in m.urls) {
+                val bytes = runCatching { URI(url).toURL().openStream().use { it.readBytes() } }.getOrNull()
+                if (bytes != null && hash(bytes) == m.sha) { target.writeBytes(bytes); done = true; break }
+                logger.warn("Model mos kelmadi yoki yuklanmadi: $url")
             }
-            logger.warn("Model mos kelmadi yoki yuklanmadi: $url")
+            if (!done) throw GradleException("Model yuklanmadi: ${m.file}")
         }
-        throw GradleException("Qo'l modeli yuklanmadi (hand_landmarker.task)")
     }
 }
-tasks.named("preBuild") { dependsOn(downloadHandModel) }
+tasks.named("preBuild") { dependsOn(downloadModels) }
