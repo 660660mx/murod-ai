@@ -102,6 +102,16 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
         val uri = r.data?.data ?: return@registerForActivityResult
         readModel(uri)
     }
+    private var videoDone: ((Uri) -> Unit)? = null
+    private val videoPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val done = videoDone; videoDone = null
+        r.data?.data?.let { done?.invoke(it) }
+    }
+    /** Telefondagi videoni tanlash: faqat tanlangan fayl o'qiladi, ruxsat kerak emas. */
+    fun pickVideo(done: (Uri) -> Unit) {
+        videoDone = done
+        runCatching { videoPicker.launch(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("video/*")) }.onFailure { toast("Fayl tanlash ilovasi topilmadi") }
+    }
     private var siteRequest: Pair<PermissionRequest, AlertDialog>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -933,14 +943,19 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
     // ---------- Havo klaviaturasi ----------
 
     fun hideIme() { getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow((currentFocus ?: root).windowToken, 0) }
+    /** Mashina ekranidagi sayt yozayotgan bo'lsa, matn o'shanga boradi. */
+    var typeInto: WebView? = null
     fun typeText(t: String) {
         val f = currentFocus
+        typeInto?.let { Media.insert(it, t); return }
         if (f is EditText) { val a = minOf(f.selectionStart, f.selectionEnd).coerceAtLeast(0); val b = maxOf(f.selectionStart, f.selectionEnd).coerceAtLeast(0); f.text.replace(a, b, t) }
         else current.web?.let { Media.insert(it, t) }
     }
-    private fun press(code: Int) { val v = currentFocus ?: current.web ?: return; for (a in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) v.dispatchKeyEvent(KeyEvent(a, code)) }
+    private fun press(code: Int) { val v = typeInto ?: currentFocus ?: current.web ?: return; for (a in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) v.dispatchKeyEvent(KeyEvent(a, code)) }
     fun backspace() = press(KeyEvent.KEYCODE_DEL)
-    fun enter() { if (address.isFocused) go(address.text.toString()) else press(KeyEvent.KEYCODE_ENTER) }
+    /** Maxfiy tabda yozilgan so'zlar eslab qolinmaydi. */
+    fun privateNow() = current.private
+    fun enter() { if (typeInto == null && address.isFocused) go(address.text.toString()) else press(KeyEvent.KEYCODE_ENTER) }
 
     // ---------- Eslatma ----------
 

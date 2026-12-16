@@ -36,9 +36,11 @@ import java.nio.IntBuffer
 
 class QuadDraw(val pose: Pose, val w: Float, val h: Float, val edge: FloatArray)
 /** [color] berilsa, to'rning o'z rangi o'rniga ishlatiladi (o'yinlar). */
-class ObjectDraw(val mesh: Int, val matrix: FloatArray, val highlight: Float, val color: FloatArray? = null, val metal: Float = 0f, val rough: Float = .5f, val glow: Float = 0f)
+class ObjectDraw(val mesh: Int, val matrix: FloatArray, val highlight: Float, val color: FloatArray? = null, val metal: Float = 0f, val rough: Float = .5f, val glow: Float = 0f, val mirror: Boolean = false)
+/** Orqa ko'rinish: shu kameradan chizilgan rasm oynalar yuzasiga tushadi. */
+class RearDraw(val view: View3, val objects: List<ObjectDraw>)
 /** Virtual muhit; [place] — Shaders.ENV_FRAGMENT dagi raqam. */
-class EnvDraw(val place: Int, val table: Float, val hasTable: Boolean, val tint: Vec3, val scale: Float, val detail: Boolean, val time: Float)
+class EnvDraw(val place: Int, val table: Float, val hasTable: Boolean, val tint: Vec3, val scale: Float, val detail: Boolean, val time: Float, val yaw: Float = 0f)
 class ButtonDraw(val matrix: FloatArray, val press: Float, val color: FloatArray)
 class HandDraw(val mirrored: Boolean, val bones: FloatArray, val toImage: FloatArray, val skin: SkinEstimate)
 
@@ -49,6 +51,7 @@ class Scene(
     val glowPos: Vec3, val glowColor: Vec3, val floorY: Float?, val grid: Float, val real: Float,
     val tier: Tier, val scale: Float, val shadowPower: Float,
     val env: EnvDraw? = null, val fog: Float = 0f, val far: Float = 30f, val shadowHalf: Float = .40f, val shadowDepth: Float = .5f, val lightWorld: Vec3? = null,
+    val rear: RearDraw? = null,
 )
 
 /** ARCore kabi GL oqimida ishlaydigan kamera manbasi. */
@@ -64,6 +67,7 @@ interface GlCamera {
 
 /** O'z oqimidagi EGL: shaffof ustki qatlam va (AR rejimida) ostki kamera foni. */
 class GlStage(private val front: TextureView, private val back: TextureView, private val onInfo: (String, Int, Int) -> Unit, private val onFail: (String) -> Unit) : Thread("M1-GL") {
+    init { priority = MAX_PRIORITY }
     private val lock = Object()
     private var scene: Scene? = null
     private val jobs = ArrayDeque<() -> Unit>()
@@ -171,6 +175,7 @@ class GlStage(private val front: TextureView, private val back: TextureView, pri
             EGL14.eglDestroySurface(display, t.surface)
         }
         t.surface = EGL14.EGL_NO_SURFACE; t.texture = null; t.size = 0
+        if (t === bottom) shown = null
     }
 
     private fun swap(t: Target) { if (!EGL14.eglSwapBuffers(display, t.surface)) drop(t) }
@@ -329,7 +334,7 @@ class GlStage(private val front: TextureView, private val back: TextureView, pri
         camera?.let { c ->
             c.backgroundUv?.let { uv -> if (use(bottom, 1f)) { background(uv); swap(bottom) } }
         }
-        if (camera == null) s.env?.let { e -> if (use(bottom, e.scale)) { environment(s, e); swap(bottom) } }
+        if (camera == null) s.env?.let { e -> if (moved(s, e) && use(bottom, e.scale)) { environment(s.view, e); swap(bottom) } }
         if (use(top, s.scale)) {
             prepare(s.tier)
             render(s)
@@ -363,10 +368,52 @@ class GlStage(private val front: TextureView, private val back: TextureView, pri
     }
 
     private var envProgram: Program? = null
-    private fun environment(s: Scene, e: EnvDraw) {
+    /**
+     * Muhit og'ir hisoblanadi. Kamera joyida tursa, u qayta chizilmaydi: bo'shagan GPU qo'l modeliga ishlaydi,
+     * shuning uchun qo'l tezroq javob beradi.
+     */
+    private var shown: View3? = null; private var shownPlace = -1; private var shownAt = 0L; private var shownTint = 0f; private var shownYaw = 0f
+    private fun moved(s: Scene, e: EnvDraw): Boolean {
+        val now = System.nanoTime() / 1_000_000; val a = shown; val v = s.view
+        val still = a != null && bottom.texture === back.surfaceTexture && shownPlace == e.place && a.width == v.width && a.height == v.height && a.fovY == v.fovY &&
+            (a.camera.pos - v.camera.pos).length() < .0004f && (a.camera.rot * v.camera.rot.inverse()).let { q -> kotlin.math.abs(q.x) + kotlin.math.abs(q.y) + kotlin.math.abs(q.z) < .0006f } &&
+            kotlin.math.abs(a.shiftX - v.shiftX) + kotlin.math.abs(a.shiftY - v.shiftY) < 1.5f && kotlin.math.abs(shownTint - e.tint.x) < .02f && kotlin.math.abs(shownYaw - e.yaw) < .0025f
+        if (still && now - shownAt < (if (e.place == 0) 1000 else 140)) return false
+        shown = v; shownPlace = e.place; shownAt = now; shownTint = e.tint.x; shownYaw = e.yaw
+        return true
+    }
+
+    private val rearTexture = IntArray(1); private val rearFrame = IntArray(1); private val rearDepth = IntArray(1); private var rearTurn = 0
+    /** Uchta oyna uchun bitta keng rasm; ikki kadrda bir yangilanadi. */
+    private fun rearView(s: Scene, r: RearDraw, light: Vec3) {
+        val w = r.view.width.toInt(); val h = r.view.height.toInt()
+        if (rearFrame[0] == 0) {
+            glGenTextures(1, rearTexture, 0); glBindTexture(GL_TEXTURE_2D, rearTexture[0]); glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, null)
+            for ((p, v) in FILTERS) glTexParameteri(GL_TEXTURE_2D, p, v)
+            glGenRenderbuffers(1, rearDepth, 0); glBindRenderbuffer(GL_RENDERBUFFER, rearDepth[0]); glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, w, h)
+            glGenFramebuffers(1, rearFrame, 0); glBindFramebuffer(GL_FRAMEBUFFER, rearFrame[0])
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, rearTexture[0], 0); glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, rearDepth[0])
+            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) Log.w(TAG, "oyna xotirasi")
+        } else if (rearTurn++ % 2 == 1) return
+        glBindFramebuffer(GL_FRAMEBUFFER, rearFrame[0]); glViewport(0, 0, w, h); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
+        s.env?.let { environment(r.view, it) }
+        glEnable(GL_BLEND)
+        val p = set!!.thing
+        glUseProgram(p.id)
+        p.mat("uViewProj", Mat4.mul(r.view.projection(.05f, s.far), r.view.worldToCamera.matrix())); p.v3("uEye", r.view.camera.pos); p.v3("uLightDir", light)
+        p.v3("uLightColor", s.light.color); p.v3("uAmbient", s.light.ambient); p.v3("uGlowPos", s.glowPos); p.v3("uGlowColor", s.glowColor); p.f("uShadowPower", 0f); p.i("uTipCount", 0)
+        p.i("uShadowMap", 0); p.i("uTex", 2); p.f("uHasTex", 0f); p.f("uFlat", 0f); p.f("uHighlight", 0f); p.f("uFog", s.fog)
+        if (shadowSize > 0) { glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, shadowTexture[0]); p.mat("uShadowMat", shadowMatrix(s, light)); p.f("uShadowRange", RANGE) }
+        glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, frameTexture)
+        for (o in r.objects) { val m = meshes[o.mesh] ?: continue; p.mat("uModel", o.matrix); p.v4("uColor", o.color ?: m.color); p.f("uMetal", o.metal); p.f("uRough", o.rough); p.f("uGlow", o.glow); drawMesh(m) }
+        glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, (front.width * s.scale).toInt(), (front.height * s.scale).toInt())
+    }
+
+    private fun environment(v0: View3, e: EnvDraw) {
+        val v = if (e.yaw == 0f) v0 else v0.copy(camera = Pose(v0.camera.pos, Quat.axis(Vec3(0f, 1f, 0f), -e.yaw) * v0.camera.rot))
         val p = envProgram ?: Program(Shaders.ENV_VERTEX, Shaders.ENV_FRAGMENT).also { envProgram = it }
         glDisable(GL_DEPTH_TEST); glDisable(GL_BLEND); glUseProgram(p.id)
-        val v = s.view; val r = v.camera.rot; val f = v.focal
+        val r = v.camera.rot; val f = v.focal
         p.v3("uEye", v.camera.pos)
         p.v3("uX", r.rotate(Vec3(v.width / 2 / f, 0f, 0f))); p.v3("uY", r.rotate(Vec3(0f, v.height / 2 / f, 0f)))
         // Bosh siljishida nur markazi ham siljiydi.
@@ -400,6 +447,7 @@ class GlStage(private val front: TextureView, private val back: TextureView, pri
             glBindFramebuffer(GL_FRAMEBUFFER, 0)
             glViewport(0, 0, (front.width * s.scale).toInt(), (front.height * s.scale).toInt())
         }
+        s.rear?.let { glClearColor(0f, 0f, 0f, 0f); glDepthMask(true); rearView(s, it, light) }
         glClearColor(0f, 0f, 0f, 0f); glDepthMask(true); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
         glEnable(GL_BLEND)
         val vp = Mat4.mul(s.view.projection(if (s.far > 100f) .05f else .02f, s.far), s.view.worldToCamera.matrix())
@@ -437,12 +485,12 @@ class GlStage(private val front: TextureView, private val back: TextureView, pri
             begin(p); p.i("uTex", 2); glActiveTexture(GL_TEXTURE2)
             for (o in s.objects) {
                 val m = meshes[o.mesh] ?: continue
-                glBindTexture(GL_TEXTURE_2D, if (m.texture != 0) m.texture else frameTexture)
-                p.f("uHasTex", if (m.texture != 0) 1f else 0f); p.f("uGlow", o.glow); p.f("uFog", s.fog)
+                glBindTexture(GL_TEXTURE_2D, if (o.mirror) rearTexture[0] else if (m.texture != 0) m.texture else frameTexture)
+                p.f("uFlat", if (o.mirror) 1f else 0f); p.f("uHasTex", if (m.texture != 0) 1f else 0f); p.f("uGlow", o.glow); p.f("uFog", s.fog)
                 p.mat("uModel", o.matrix); p.v4("uColor", o.color ?: m.color); p.f("uMetal", if (o.color != null) o.metal else m.metal); p.f("uRough", if (o.color != null) o.rough else m.rough); p.f("uHighlight", o.highlight)
                 drawMesh(m)
             }
-            p.f("uHasTex", 0f); p.f("uMetal", 0f); p.f("uRough", .35f); p.f("uGlow", 0f); p.f("uFog", 0f)
+            p.f("uFlat", 0f); p.f("uHasTex", 0f); p.f("uMetal", 0f); p.f("uRough", .35f); p.f("uGlow", 0f); p.f("uFog", 0f)
             for (b in s.buttons) { p.mat("uModel", b.matrix); p.v4("uColor", b.color); p.f("uHighlight", b.press * .5f); drawMesh(knob) }
         }
         hand?.takeIf { s.hands.isNotEmpty() }?.let { m ->

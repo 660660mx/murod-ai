@@ -42,6 +42,7 @@ import uz.m1.core.FrameStats
 import uz.m1.core.HandMath
 import uz.m1.core.HeadPose
 import uz.m1.core.LightEstimate
+import uz.m1.core.ModelChoice
 import uz.m1.core.LightEstimator
 import uz.m1.core.SkinEstimate
 import uz.m1.core.HandTracker
@@ -94,10 +95,14 @@ class HandEngine(
     private val onStatus: (String?) -> Unit,
     private val onFace: (FaceFrame) -> Unit = {},
 ) {
-    private val main = Handler(Looper.getMainLooper())
+    /** Asinxron: ekran chizish navbatini kutib qolmaydi, natija bir kadr oldin yetib keladi. */
+    private val main = Handler.createAsync(Looper.getMainLooper())
     private val context: Context = activity.applicationContext
     private val tracker = HandTracker()
     private val stats = FrameStats()
+    private val choice = ModelChoice()
+    /** O'yin yoki klaviatura ikki qo'lni kutmoqda: ikkinchi qo'l har kadrda qidiriladi. */
+    var expectTwo get() = choice.expectTwo; set(v) { choice.expectTwo = v }
 
     private var provider: ProcessCameraProvider? = null
     private var session: Session? = null
@@ -141,7 +146,7 @@ class HandEngine(
         session = s
         synchronized(tracker) {
             tracker.reset()
-            stats.clear()
+            stats.clear(); choice.reset()
             applyPrefs()
         }
         s.worker.execute { s.open(if (prefs.twoHands) 2 else 1) }
@@ -221,6 +226,16 @@ class HandEngine(
     }
     /** Kuchli telefonlarda 60 kadrli kamera. */
     var highFps = false
+    /** Xotirasi kam telefonda uchinchi (yaqin qo'llar uchun) nusxa ochilmaydi. */
+    var lowMemory = false
+
+    /** Old kamera kengroq ko'ra olsa, eng keng holatga o'tkaziladi: ikkala qo'l kadrga bemalol sig'adi. */
+    @Volatile private var wide = 1f
+    private fun widen(c: Camera?) {
+        wide = 1f
+        val z = c?.cameraInfo?.zoomState?.value?.minZoomRatio ?: return
+        if (z < .95f) { c.cameraControl.setZoomRatio(z); wide = z }
+    }
 
     private fun ratio() = ResolutionSelector.Builder().setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
 
@@ -265,11 +280,12 @@ class HandEngine(
         } else {
             camera = if (shown == null) p.bindToLifecycle(activity, wanted, analysis) else p.bindToLifecycle(activity, wanted, shown, analysis)
         }
+        wide = 1f
         camera?.cameraInfo?.cameraState?.observe(activity) { state ->
             if (session !== s) return@observe
             val e = state.error
             when {
-                e == null -> if (state.type == CameraState.Type.OPEN) { onStatus(null); retries = 0 }
+                e == null -> if (state.type == CameraState.Type.OPEN) { onStatus(null); retries = 0; if (s.front && use != CameraUse.BOTH) widen(camera) }
                 e.code == CameraState.ERROR_CAMERA_DISABLED -> fail("Telefon sozlamalarida kamera o‘chirilgan.")
                 e.code == CameraState.ERROR_CAMERA_IN_USE || e.code == CameraState.ERROR_MAX_CAMERAS_IN_USE ->
                     onStatus("Kamera boshqa ilovada band. Bo‘shashi kutilmoqda.")
@@ -328,16 +344,22 @@ class HandEngine(
         @Volatile private var face: FaceLandmarker? = null
         private var faceAt = 0L; private var faceStamp = 0L
         @Volatile private var faceBusy = false
-        @Volatile private var count = 0
-        @Volatile private var fullAt = 0L
+        /** Qo'llar bir-biriga yaqin kelganda: kaft har kadrda qaytadan qidiriladi, kuzatuv hududlari qo'shilib ketmaydi. */
+        @Volatile private var close: HandLandmarker? = null
+        private var sentAt = 0L
+        @Volatile private var busy = false
+        private var waiting: Pending? = null
+        private var delivered = 0L
         private val estimator = LightEstimator()
         private var lightAt = 0L
         private var lastStamp = 0L
         private var lastRun = 0L
+        private var lastFrameAt = 0L
         private val pending = HashMap<Long, Pending>()
 
         fun open(hands: Int) {
             if (closed) return
+            runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY) }
             landmarker = if (gpu) tryCreate(hands, Delegate.GPU) else null
             if (landmarker == null) {
                 gpu = false
@@ -345,7 +367,11 @@ class HandEngine(
             }
             if (landmarker == null) main.post {
                 if (session === this) fail("Qo‘l aniqlash modeli bu telefonda ishga tushmadi.")
-            } else if (hands > 1) solo = tryCreate(1, if (gpu) Delegate.GPU else Delegate.CPU)
+            } else if (hands > 1) {
+                val d = if (gpu) Delegate.GPU else Delegate.CPU
+                solo = tryCreate(1, d)
+                if (!lowMemory) close = tryCreate(3, d, .75f)
+            }
             if (front) runCatching { faceWorker.execute { if (!closed) face = createFace(Delegate.GPU) ?: createFace(Delegate.CPU) } }
         }
 
@@ -364,7 +390,7 @@ class HandEngine(
             if (closed) return
             val p = r.faceLandmarks().firstOrNull()?.map { Vec3(it.x(), it.y(), it.z()) }
             val aspect = image.width.toFloat() / image.height
-            val f = if (image.width > image.height) focal * aspect else focal
+            val f = (if (image.width > image.height) focal * aspect else focal) * wide
             val head = p?.let { Face.pose(it, aspect, f) }
             val shape = r.faceBlendshapes().orElse(null)?.firstOrNull()?.associate { it.categoryName() to it.score() }.orEmpty()
             val out = FaceFrame(head, shape, SystemClock.uptimeMillis())
@@ -383,7 +409,7 @@ class HandEngine(
             } }
         }
 
-        private fun tryCreate(hands: Int, delegate: Delegate): HandLandmarker? = try {
+        private fun tryCreate(hands: Int, delegate: Delegate, overlap: Float = .5f): HandLandmarker? = try {
             HandLandmarker.createFromOptions(
                 context,
                 HandLandmarker.HandLandmarkerOptions.builder()
@@ -392,11 +418,12 @@ class HandEngine(
                     )
                     .setRunningMode(RunningMode.LIVE_STREAM)
                     .setNumHands(hands)
-                    .setMinHandDetectionConfidence(0.6f)
-                    .setMinHandPresenceConfidence(0.6f)
-                    .setMinTrackingConfidence(0.5f)
+                    .setMinHandDetectionConfidence(0.5f)
+                    .setMinHandPresenceConfidence(0.5f)
+                    // Oqim rejimida bu — ikki qo'l hududi qancha ustma-ust tushsa "bitta qo'l" deyilishi.
+                    .setMinTrackingConfidence(overlap)
                     .setResultListener { r: HandLandmarkerResult, _: MPImage -> deliver(r) }
-                    .setErrorListener { e: RuntimeException -> Log.e(TAG, "model", e) }
+                    .setErrorListener { e: RuntimeException -> busy = false; Log.e(TAG, "model", e) }
                     .build(),
             )
         } catch (e: RuntimeException) {
@@ -408,7 +435,8 @@ class HandEngine(
             val now = SystemClock.uptimeMillis()
             var captured = now
             val bitmap: Bitmap = frame.use {
-                if (closed || landmarker == null || now - lastRun < 1000 / inferenceFps - 6) return
+                if (closed || landmarker == null || now - lastFrameAt < 1000 / inferenceFps - 12) return
+                lastFrameAt = now
                 // Kamera vaqti telefonga qarab ikki xil soatda keladi.
                 val t = it.imageInfo.timestamp
                 for (clock in longArrayOf(SystemClock.elapsedRealtimeNanos(), System.nanoTime())) {
@@ -418,7 +446,7 @@ class HandEngine(
                 it.toBitmap()
             }
             // Yotiq kadrda balandlik — qisqa tomon.
-            val f = if (bitmap.width > bitmap.height) focal * bitmap.width / bitmap.height else focal
+            val f = if (bitmap.width > bitmap.height) focal * bitmap.width / bitmap.height * wide else focal * wide
             run(bitmap, captured, FrameMeta(null, f, null))
         }
 
@@ -426,27 +454,49 @@ class HandEngine(
             if (!closed) runCatching { worker.execute { if (!closed && SystemClock.uptimeMillis() - captured < 120) run(image, captured, meta) } }
         }
 
+        /**
+         * Navbat yo'q: model band bo'lsa faqat eng yangi kadr kutib turadi va natija kelishi bilan darhol yuboriladi.
+         * Shunda sekin telefonda ham qo'l eski kadrlarni "tugatib" ortda qolmaydi.
+         */
         private fun run(image: Bitmap, captured: Long, meta: FrameMeta) {
+            val now = SystemClock.uptimeMillis()
+            if (meta.camera == null && front) lookAtFace(image, now)
+            if (busy && now - sentAt < 250) { waiting = Pending(image, captured, meta, now); return }
+            send(image, captured, meta)
+        }
+
+        private fun send(image: Bitmap, captured: Long, meta: FrameMeta) {
             val full = landmarker ?: return
+            waiting = null
             lastRun = SystemClock.uptimeMillis()
-            if (meta.camera == null && front) lookAtFace(image, lastRun)
-            // Bitta qo'l ko'rinib turganda tez nusxa ishlaydi, har 300 ms da ikkinchi qo'l qidiriladi.
-            val quick = solo
-            val l = if (quick != null && count == 1 && lastRun - fullAt < 300) quick else { fullAt = lastRun; full }
+            val l = when (synchronized(tracker) { choice.next(lastRun) }) {
+                ModelChoice.Kind.SOLO -> solo ?: full
+                ModelChoice.Kind.CLOSE -> close ?: full
+                ModelChoice.Kind.PAIR -> full
+            }
             val stamp = maxOf(lastRun, lastStamp + 1)
             lastStamp = stamp
             synchronized(pending) {
                 pending.keys.removeAll { stamp - it > 1000 }
                 pending[stamp] = Pending(image, captured, meta, stamp)
             }
+            busy = true; sentAt = lastRun
             try {
                 l.detectAsync(BitmapImageBuilder(image).build(), stamp)
             } catch (e: RuntimeException) {
+                busy = false
                 Log.e(TAG, "kadr", e)
             }
         }
 
+        private fun nextFrame() {
+            busy = false
+            if (closed) return
+            runCatching { worker.execute { val w = waiting; if (!closed && !busy && w != null) { if (SystemClock.uptimeMillis() - w.captured < 160) send(w.image, w.captured, w.meta) else waiting = null } } }
+        }
+
         private fun deliver(r: HandLandmarkerResult) {
+            nextFrame()
             if (closed) return
             val p = synchronized(pending) { pending.remove(r.timestampMs()) } ?: return
             val aspect = p.image.width.toFloat() / p.image.height
@@ -462,9 +512,11 @@ class HandEngine(
             }
             val now = SystemClock.uptimeMillis()
             val out = synchronized(tracker) {
-                if (closed) return
+                // Nusxalar navbatma-navbat ishlaydi: kechikib kelgan eski natija yangisini buzmasin.
+                if (closed || r.timestampMs() <= delivered) return
+                delivered = r.timestampMs()
                 val hands = tracker.update(raw, r.timestampMs(), aspect)
-                count = hands.size
+                choice.seen(hands, aspect, r.timestampMs())
                 stats.add(now, now - p.captured)
                 HandFrame(
                     hands, aspect, front, stats.fps(now), stats.latencyMs(), (now - p.sent).toInt(),
@@ -486,8 +538,8 @@ class HandEngine(
         fun close() {
             closed = true
             worker.execute {
-                runCatching { landmarker?.close() }; runCatching { solo?.close() }
-                landmarker = null; solo = null
+                runCatching { landmarker?.close() }; runCatching { solo?.close() }; runCatching { close?.close() }
+                landmarker = null; solo = null; close = null
             }
             worker.shutdown()
             faceWorker.execute { runCatching { face?.close() }; face = null }

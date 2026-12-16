@@ -139,6 +139,8 @@ internal fun SpaceScreen.envSheet() {
 }
 
 internal fun SpaceScreen.comfortSheet(): Unit = openSheet("Bosish va qulaylik", { moreSheet() }) {
+    text("Bosish: ko‘k ramka nishonda yonganda barmoqlaringizni chimchilab qo‘yib yuboring. Surish: chimchilab turib siljiting.")
+    switch("Oson boshqaruv: qo‘l doim oyna oldida, masofadan bosadi", prefs.easy) { prefs.easy = it; applySettings() }
     switch("Havoda bosish: ko‘rsatkich barmoqni bukib yozish", prefs.airTap) { prefs.airTap = it; applySettings() }
     switch("Ushlab turib bosish: barmoq bir joyda 1 soniya tursa", prefs.dwell) { prefs.dwell = it; applySettings() }
     switch("Magnit: yaqin havola va tugmaga tortilish", prefs.magnet) { prefs.magnet = it }
@@ -266,6 +268,7 @@ internal fun SpaceScreen.distanceSheet() {
 
 internal fun SpaceScreen.handSheet(): Unit = openSheet("Qo‘l ko‘rinishi", { moreSheet() }) {
     val pct = { v: Float -> "${(v * 100).toInt()}%" }
+    slider("Qo‘l kattaligi", .5f, 1.2f, prefs.handSize, pct) { prefs.handSize = it; easyHands() }
     text("3D model teri rangi va barmoq uzunligini sizdan oladi. Old kamera faqat kaftingizni ko‘radi, shuning uchun u yerda haqiqiy tasvirni 0% da qoldirish eng tabiiy ko‘rinadi.")
     slider("Old kamerada haqiqiy tasvir", 0f, 1f, prefs.realFront, pct) { prefs.realFront = it }
     slider("Orqa kamerada haqiqiy tasvir", 0f, 1f, prefs.realRear, pct) { prefs.realRear = it }
@@ -300,7 +303,7 @@ internal fun SpaceScreen.gestureSheet() {
         }) { commandSheet(t.name, "c:${t.name}") }
         row("Yangi shakl yaratish", "Qo‘lingizni ko‘rsatib yozib olasiz") { if (!cameraOn) host.say("Avval qo‘l kuzatuvini yoqing") else recordSheet() }
         row("O‘rganilganlarni tozalash", "Sezgirlik boshlang‘ich holatga qaytadi") { gestures.profile = GestureProfile(); saveProfile(); gestureSheet() }
-        text("Chimchilash doim ushlash va bosish, uzoq ushlash — menyu, ko‘rsatkich barmoq — tegish. Ilova xato buyruqni bekor qilganingizni hisobga olib, sezgirlikni o‘zi moslaydi. Filtr to‘xtatgan tasodifiy harakatlar: ${gestures.filtered}.")
+        text("Chimchilash doim ushlash va bosish, uzoq ushlash — menyu. Ikki qo‘l ko‘ringanda kaft va musht buyruqlari ishlamaydi. Ilova xato buyruqni bekor qilganingizni hisobga olib, sezgirlikni o‘zi moslaydi. Filtr to‘xtatgan tasodifiy harakatlar: ${gestures.filtered}.")
     }
 }
 
@@ -374,10 +377,10 @@ internal fun SpaceScreen.tutorSheet() {
     fun box() { clean(); thing = objects.add(Objects.Preset.BOX, view3) }
     val list = listOfNotNull(
         Lesson("Qo‘lingizni ko‘rsating", "Kaftingizni kameradan 30–50 sm uzoqda tuting. Ekranda o‘z qo‘lingizni ko‘rasiz.") { if (placed.isEmpty()) mark = 0L else if (mark == 0L) mark = now(); mark != 0L && now() - mark > 1500 },
-        Lesson("Havoda bosish", "Ko‘rsatkich barmoqni yozing, qolganini buking. Tugmaga ishora qiling va barmoqni tez bukib yozing. Ekranga tegmaysiz! 3 marta bosing.", { clean(); taps = 0; ui.buttons += SpaceButton(50, camera * Pose(Vec3(0f, .05f, -.50f)), .036f, .036f) }) { if (tutorTap()) taps++; taps >= 3 },
+        Lesson("Bosish", "Halqani tugma ustiga olib boring, bosh va ko‘rsatkich barmoqni chimchilab qo‘yib yuboring. Ekranga tegmaysiz! 3 marta bosing. Ko‘rsatkich barmoqni tez bukib yozsangiz ham bosiladi.", { clean(); taps = 0; ui.buttons += SpaceButton(50, camera * Pose(Vec3(0f, .05f, -.50f)), .036f, .036f) }) { if (tutorTap()) taps++; taps >= 3 },
         Lesson("Ushlash va ko‘chirish", "Qutini bosh va ko‘rsatkich barmoq bilan chimchilab oling, siljiting va qo‘yib yuboring.", { box() }) { heldFar() > .06f && !heldNow() },
         Lesson("Musht bilan burish", "Endi qutini musht bilan ushlab, qo‘lingizni buring.", { box() }) { heldTurned() > .7f },
-        Lesson("Ikki qo‘l", "Qutini ikkala qo‘l bilan ushlang va qo‘llaringizni uzoqlashtiring: u kattalashadi.", { box() }) { heldGrown() > 1.25f },
+        Lesson("Ikki qo‘l", "Ikkala qo‘lingiz ham kadrda bo‘lsin. Qutini ikkalasi bilan ushlab, qo‘llaringizni uzoqlashtiring: u kattalashadi.", { box() }) { heldGrown() > 1.25f },
         if (prefs.faceOn && prefs.frontCamera) Lesson("Boshingiz ham boshqaradi", "Telefonga qarab, boshingizni sekin o‘ngga, keyin chapga buring.", { clean(); base = 0f }) { if (face.yaw > .25f) base = maxOf(base, 1f); face.yaw < -.25f && base >= 1f } else null,
         Lesson("Kaft menyusi", "Ochiq kaftingizni bir soniya qimirlatmay tuting: menyu chiqadi.", { clean(); mark = 0L }) { val h = placed.firstOrNull(); val ok = h != null && states[h.id]?.let { it.openPalm && it.steady } == true; if (!ok) mark = 0L else if (mark == 0L) mark = now(); mark != 0L && now() - mark > 900 },
     )
@@ -439,7 +442,7 @@ private fun SpaceScreen.runTest(t: StudioTest, all: Boolean) {
     openSheet(t.title, { studio = null; studioSheet() }, false) {
         val hint = text(t.hint, 16f, Palette.text); val p = progress(); val out = text("", 15f, Palette.amber)
         if (t == StudioTest.SHADOW) buttons("Tabiiy" to { studio?.judge(true) }, "Tabiiy emas" to { studio?.judge(false) })
-        studio = StudioRun(t, android.os.SystemClock.uptimeMillis())
+        studio = StudioRun(t, android.os.SystemClock.uptimeMillis()); easyHands()
         var shown = false
         onTick = {
             studio?.let { s ->
@@ -459,7 +462,7 @@ private fun SpaceScreen.runTest(t: StudioTest, all: Boolean) {
 }
 
 internal fun SpaceScreen.endStudioScene() {
-    studio = null; ui.buttons.clear()
+    studio = null; ui.buttons.clear(); easyHands()
     studioThing?.let(objects::remove); studioThing = null
     physics.gravity = if (prefs.gravity) -5.5f else 0f
 }

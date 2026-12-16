@@ -332,7 +332,7 @@ class Checkers : BoardGame("Shashka", "Donani chimchilab oling va katakka qo‘y
 }
 
 /** Kubik-rubik: bir qo'l bilan ushlab, ikkinchisi bilan qatlamni buring. */
-class Rubik : Game("Kubik-rubik", "Rangli katakni chimchilab suring: qatlam buriladi. Kubdan tashqarini ushlab suring: butun kub buriladi.") {
+class Rubik : Game("Kubik-rubik", "Rangli katakni chimchilab suring: qatlam buriladi. Ikkinchi qo‘lingiz bilan kubni mushtda ushlab buring.") {
     class Cubie(var p: Vec3, var q: Quat, val home: Vec3)
     val cubies = ArrayList<Cubie>()
     private val size = .030f
@@ -389,7 +389,8 @@ class Rubik : Game("Kubik-rubik", "Rangli katakni chimchilab suring: qatlam buri
         now = i.nowMs
         val busy = queue.isNotEmpty() || turn?.goal != null
         for (p in i.pointers) {
-            if (p.pressed && drag == null && !busy) { val h = hit(p.ray); if (h != null) drag = Drag(p.id, h.second, h.first, part(h.first, axisOf(h.second))) else if (spin == null) { spin = p.id to p.pos; spinRot = p.rot } }
+            // Musht kubni ushlab turadi va buradi, ikkinchi qo'l qatlamni aylantiradi.
+            if (p.pressed && drag == null && !busy && p.state?.fist != true) { val h = hit(p.ray); if (h != null) drag = Drag(p.id, h.second, h.first, part(h.first, axisOf(h.second))) else if (spin == null) { spin = p.id to p.pos; spinRot = p.rot } }
             else if (p.pressed && drag?.id != p.id && spin == null) { spin = p.id to p.pos; spinRot = p.rot }
             drag?.takeIf { it.id == p.id }?.let { d ->
                 if (!p.down) { turn?.let { t -> t.goal = Math.round(t.angle / HALF) * HALF }; drag = null; return@let }

@@ -20,7 +20,7 @@ data class GestureProfile(
     val falseRate: Float = 0f,
 ) {
     /** Kaft uzunligiga nisbatan barmoq uchlari masofasi: shundan kichigi — ushlash. */
-    val pinchOn get() = (pinchClosed + (pinchOpen - pinchClosed) * (0.16f * sensitivity)).coerceIn(0.18f, 0.5f)
+    val pinchOn get() = (pinchClosed + (pinchOpen - pinchClosed) * (0.20f * sensitivity)).coerceIn(0.18f, 0.5f)
     val pinchOff get() = (pinchOn + 0.16f).coerceAtMost(0.7f)
     val swipeOn get() = (swipeSpeed * 0.62f / sensitivity).coerceIn(3f, 12f)
     /** Xato ko'p bo'lsa, buyruqdan oldin uzoqroq kutiladi. */

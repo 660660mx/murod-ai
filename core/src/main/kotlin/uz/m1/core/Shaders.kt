@@ -238,9 +238,11 @@ void main(){
     fun objectFragment(samples: Int) = head(samples) + LIGHTING + """
 in vec3 vPos; in vec3 vNormal; in vec2 vUv;
 uniform vec4 uColor; uniform float uMetal; uniform float uRough; uniform float uHighlight; uniform float uGlow; uniform float uFog;
-uniform sampler2D uTex; uniform float uHasTex;
+uniform sampler2D uTex; uniform float uHasTex; uniform float uFlat;
 out vec4 outColor;
 void main(){
+  // Oyna va orqa kamera tasviri: tayyor rasm, yorug'lik qayta hisoblanmaydi.
+  if(uFlat>.5){ outColor=vec4(texture(uTex,vUv).rgb*uColor.rgb*.96,1.); return; }
   vec3 v=normalize(uEye-vPos), n=normalize(vNormal); if(dot(n,v)<0.) n=-n;
   vec4 c=uColor; if(uHasTex>.5){ vec4 t=texture(uTex,vUv); c*=vec4(pow(t.rgb,vec3(2.2)),t.a); }
   if(c.a<.02) discard;

@@ -93,6 +93,10 @@ data class SpaceHand(
     val toImage: FloatArray,
     val timeMs: Long,
     val bornMs: Long,
+    /** Ko'rsatkich turgan nuqta (barqaror); null — barmoqlar orasi olinadi. */
+    val aim: Vec3? = null,
+    /** Qo'l kadr chetida: shu joyda yo'qolsa, u kadrdan chiqib ketgan. */
+    val edge: Boolean = false,
 ) {
     val indexTip get() = points[8]
     val thumbTip get() = points[4]
@@ -117,8 +121,19 @@ class HandSpace(val depth: DepthMapper = DepthMapper()) {
     var reach = Zone(0.12f, 0.12f, 0.88f, 0.88f)
     /** Qo'l odatda shu chuqurlikda turadi, metr. */
     var hover = 0.40f
+    /** Qo'l shu chuqurliklar orasida yuradi: oson rejimda oyna ortiga o'tib ketmaydi. */
+    var nearest = .12f
+    var farthest = 2.5f
+    /** Ekrandagi qo'l kattaligi; 1 — qo'llar orasidagi masofa bilan bir xil nisbatda. */
+    var size = 1f
+    /** Ikkala qo'lning kafti deyarli bir xil: modelning har kadrdagi o'lcham xatosi shu bilan yo'qoladi. */
+    private var palm = 0f
 
-    fun reset() { memory.clear(); depth.forget() }
+    fun reset() { memory.clear(); depth.forget(); palm = 0f }
+
+    /** Haqiqiy bir metr siljish virtual fazoda necha metr: qo'l o'lchami ham shunga mos, shuning uchun qo'llar bir-biriga kirib ketmaydi. */
+    fun zoom(view: View3, aspect: Float, focal: Float) =
+        (view.width / view.focal * hover / ((reach.right - reach.left) * aspect / focal * depth.neutral)).coerceIn(.45f, 1.15f)
 
     /**
      * [exact] — kamera tasviri ekranda fon bo'lganda: qo'l tasvir bilan ustma-ust tushadi.
@@ -128,9 +143,13 @@ class HandSpace(val depth: DepthMapper = DepthMapper()) {
         hands: List<TrackedHand>, aspect: Float, focal: Float, front: Boolean, view: View3,
         exact: Boolean, timeMs: Long, sensorDepth: (TrackedHand) -> Float? = { null },
     ): List<SpaceHand> {
-        memory.keys.retainAll(hands.map { it.id }.toSet())
+        // Qo'l bir-ikki kadr ko'rinmay qolsa ham o'rganilgani saqlanadi.
+        memory.entries.removeAll { (id, m) -> timeMs - m.last > 900 && hands.none { it.id == id } }
         return hands.mapNotNull { h ->
-            var cam = DepthSolver.solve(h.points, h.world, aspect, focal, handScale) ?: return@mapNotNull null
+            val long = if (h.world.size == Lm.COUNT) ((h.world[5] - h.world[0]).length() + (h.world[9] - h.world[0]).length() + (h.world[17] - h.world[0]).length()) / 3 else 0f
+            if (long > .03f) palm = if (palm == 0f) long else lerp(palm, long, .02f)
+            val same = if (long > .03f) (palm / long).coerceIn(.86f, 1.16f) else 1f
+            var cam = DepthSolver.solve(h.points, h.world, aspect, focal, handScale * same) ?: return@mapNotNull null
             val m = memory.getOrPut(h.id) { Memory(born = timeMs).also { m -> bones?.let(m.anatomy::load) } }
             val dt = ((timeMs - m.last) / 1000f).coerceIn(0f, 0.2f)
             m.last = timeMs
@@ -144,27 +163,34 @@ class HandSpace(val depth: DepthMapper = DepthMapper()) {
             val c = palmCenter(cam)
             // 180° burilish: old kamerada tomosha tomoni almashadi, orqa kamerada o'sha tomondan qaraladi.
             val turn: (Vec3) -> Vec3 = if (front) { p -> Vec3(-p.x, -p.y, p.z) } else { p -> Vec3(p.x, -p.y, -p.z) }
-            val local: List<Vec3>
+            val local: List<Vec3>; var k = 1f
             if (exact && !front) {
                 local = cam.map(turn)
             } else {
-                val u = c.x / c.z * focal / aspect + 0.5f
-                val v = c.y / c.z * focal + 0.5f
+                // Yon siljish metrda olinadi: qo'l telefonga qarab yurganda ekranda chetga qochmaydi.
+                val away = lerp(c.z, depth.neutral, .7f)
+                val u = c.x / away * focal / aspect + 0.5f
+                val v = c.y / away * focal + 0.5f
                 val sx = (((if (front) 1 - u else u) - reach.left) / (reach.right - reach.left))
                 val sy = ((v - reach.top) / (reach.bottom - reach.top))
-                val vd = depth.toVirtual(d, front, h.side, hover)
+                val vd = depth.toVirtual(d, front, h.side, hover).coerceIn(nearest, farthest)
+                val kx = zoom(view, aspect, focal); k = kx * size
+                val ky = (view.height / view.focal * hover / ((reach.bottom - reach.top) / focal * depth.neutral)).coerceIn(.45f, 1.6f)
+                // Barmoq uchi kalibrovkadagi joyga tushishi uchun qo'l kaftdan emas, barmoqlar tomonidan kichrayadi.
+                val lead = turn((cam[Lm.MIDDLE_MCP] - cam[0]) * .8f)
                 val at = Vec3(
                     (sx * view.width - view.width / 2) / view.focal * vd,
                     (view.height / 2 - sy * view.height) / view.focal * vd, -vd,
-                )
+                ) + Vec3(lead.x * (kx - k), lead.y * (ky - k), 0f)
                 val lean = Quat.axis(Vec3(1f, 0f, 0f), if (front) tilt else 0f)
-                local = cam.map { lean.rotate(turn(it - c)) + at }
+                local = cam.map { lean.rotate(turn(it - c)) * k + at }
             }
             val world = local.map { view.camera.apply(it) }
             SpaceHand(
                 h.id, h.side, world, HandSkeleton.palmPose(world, h.side), h.curls, h.score, d,
                 if (sensor != null) DepthSource.ARCORE else DepthSource.ESTIMATED,
-                imageMatrix(world, cam, aspect, focal), timeMs, m.born,
+                imageMatrix(world, cam, aspect, focal, 1 / k), timeMs, m.born,
+                edge = h.points.any { it.x < .015f || it.x > .985f || it.y < .015f || it.y > .985f },
             )
         }
     }
@@ -172,15 +198,16 @@ class HandSpace(val depth: DepthMapper = DepthMapper()) {
     private fun palmCenter(p: List<Vec3>) = (p[0] + p[5] + p[9] + p[13] + p[17]) * 0.2f
 
     /** Dunyo -> kamera fazosi (qattiq ko'chish) va undan kadrga proyeksiya. */
-    private fun imageMatrix(world: List<Vec3>, cam: List<Vec3>, aspect: Float, focal: Float): FloatArray {
+    private fun imageMatrix(world: List<Vec3>, cam: List<Vec3>, aspect: Float, focal: Float, scale: Float): FloatArray {
         fun frame(p: List<Vec3>): Pose {
             val y = (p[9] - p[0]).normalized()
             val z = (p[17] - p[0]).cross(p[5] - p[0]).normalized()
             val x = y.cross(z).normalized()
             return Pose(palmCenter(p), Quat.basis(x, y, x.cross(y)))
         }
-        val m = frame(cam) * frame(world).inverse()
-        val a = Mat4.trs(m.pos, m.rot, Vec3(1f, 1f, 1f))
+        val to = frame(cam); val from = frame(world)
+        val rot = (to.rot * from.rot.inverse()).normalized()
+        val a = Mat4.trs(to.pos - rot.rotate(from.pos) * scale, rot, Vec3(scale, scale, scale))
         // u = fx X/Z + .5, v = fy Y/Z + .5, w = Z
         val p = FloatArray(16)
         p[0] = focal / aspect; p[8] = 0.5f; p[5] = focal; p[9] = 0.5f; p[11] = 1f; p[10] = 1f
@@ -200,16 +227,24 @@ class HandPredictor {
         var shown = hand.points
         var trust = 0f
         var interval = .033f
+        /** Boshqa qo'l to'sib qo'ygan: qisqa vaqt o'z joyida ushlab turiladi. */
+        var missing = false; var missAt = 0L
     }
     private val motions = HashMap<Int, Motion>()
     private var lastRender = 0L
     /** Ekranga chiqish vaqti ham hisobga olinadi. */
-    var displayMs = 14L
+    var displayMs = 26L
 
     fun clear() = motions.clear()
 
     fun push(hands: List<SpaceHand>) {
-        motions.keys.retainAll(hands.map { it.id }.toSet())
+        val ids = hands.map { it.id }.toSet(); val born = hands.filter { it.id !in motions }
+        motions.values.removeAll { m ->
+            if (m.hand.id in ids) { m.missing = false; m.missAt = 0; return@removeAll false }
+            // Kadr chetida yo'qolgan qo'l chiqib ketgan; o'rnida yangi raqamli qo'l paydo bo'lgan bo'lsa, bu o'sha qo'l.
+            if (m.hand.edge || born.any { (it.palm.pos - m.hand.palm.pos).length() < m.hand.palmSize }) return@removeAll true
+            m.missing = true; false
+        }
         for (h in hands) {
             val m = motions[h.id]
             if (m == null) { motions[h.id] = Motion(h); continue }
@@ -243,6 +278,7 @@ class HandPredictor {
             val m = it.next()
             val age = nowMs - m.hand.timeMs
             if (age > STALE_MS) { it.remove(); continue }
+            if (m.missing) { if (m.missAt == 0L) m.missAt = nowMs; if (nowMs - m.missAt > HOLD_MS) { it.remove(); continue } }
             val want = min(age + displayMs, MAX_AHEAD_MS) / 1000f
             // Bashorat uzoqlashgan sari tezlik so'nadi.
             val tau = .28f
@@ -260,6 +296,8 @@ class HandPredictor {
 
     companion object {
         const val STALE_MS = 320L
+        /** To'silgan qo'l shuncha vaqt kutiladi: ushlangan narsa bir kadrlik uzilishdan tushib ketmaydi. */
+        const val HOLD_MS = 180L
         const val MAX_AHEAD_MS = 130L
     }
 }

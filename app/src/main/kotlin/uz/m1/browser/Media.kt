@@ -44,22 +44,11 @@ object Media {
         }
     }
 
-    /** Yaqin atrofdagi bosiladigan narsaga tortilgan nuqta (0..1). Topilmasa o'sha nuqtaning o'zi. */
-    fun snap(web: WebView, u: Float, v: Float, done: (Float, Float) -> Unit) {
-        var sent = false
-        // Sahifa band bo'lsa kutib o'tirmaydi.
-        web.postDelayed({ if (!sent) { sent = true; done(u, v) } }, 90)
-        web.evaluateJavascript("""(function(){try{var W=innerWidth,H=innerHeight,x=$u*W,y=$v*H,q='a[href],button,input,textarea,select,summary,label,video,[role=button],[role=link],[role=tab],[role=menuitem],[onclick],[contenteditable=true]';
-            function hit(a,b){var e=document.elementFromPoint(a,b);return e&&e.closest?e.closest(q):null}
-            if(hit(x,y))return [x/W,y/H];
-            for(var r=8;r<=34;r+=8)for(var k=0;k<8;k++){var a=x+Math.cos(k*.785)*r,b=y+Math.sin(k*.785)*r;if(hit(a,b)){return [a/W,b/H]}}
-            return [x/W,y/H]}catch(e){return null}})()""") { r ->
-            if (!sent) { sent = true; val p = runCatching { JSONArray(r).let { it.getDouble(0).toFloat() to it.getDouble(1).toFloat() } }.getOrNull() ?: (u to v); done(p.first, p.second) }
-        }
-    }
-
     /** Hozir yozish maydoni tanlanganmi. */
     fun editing(web: WebView, done: (Boolean) -> Unit) = web.evaluateJavascript("(function(){var e=document.activeElement;while(e&&e.shadowRoot&&e.shadowRoot.activeElement)e=e.shadowRoot.activeElement;return !!e&&(e.isContentEditable||e.tagName=='TEXTAREA'||e.tagName=='IFRAME'||e.tagName=='INPUT'&&!/button|checkbox|radio|submit|range|color|file|image|reset/.test(e.type))})()") { done(it == "true") }
+
+    /** Tanlangan maydon parol uchunmi. */
+    fun secret(web: WebView, done: (Boolean) -> Unit) = web.evaluateJavascript("(function(){var e=document.activeElement;while(e&&e.shadowRoot&&e.shadowRoot.activeElement)e=e.shadowRoot.activeElement;return !!e&&(e.type=='password'||/one-time|cc-|password/.test(e.autocomplete||''))})()") { done(it == "true") }
 
     fun insert(web: WebView, text: String) = web.evaluateJavascript("document.execCommand('insertText',false,${JSONObject.quote(text)})", null)
 

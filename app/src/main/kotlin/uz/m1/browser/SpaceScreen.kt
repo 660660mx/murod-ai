@@ -78,6 +78,8 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
     private val rear = PreviewView(context).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE; visibility = GONE }
     private val arBack = TextureView(context).apply { visibility = GONE }
     internal val layer = SpatialLayer(context, ui)
+    /** Fazoda turadigan oddiy ko'rinishlar: mashina ekrani. Qo'l qatlami ostida. */
+    internal val panels = PanelLayer(context).apply { visibility = GONE }
     private val front = TextureView(context).apply { isOpaque = false; importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
     internal val chrome = FrameLayout(context)
     internal val dock = LinearLayout(context)
@@ -86,6 +88,11 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
     private val undoChip = context.label("", 14f)
     internal val sheet = LinearLayout(context)
     internal val keyboard = AirKeyboard(this)
+    internal val assist = Assist(this)
+    private val snaps = HashMap<Int, Snap>()
+    /** Chimchilash paytida ko'rsatkich nishonda turadi: bosish boshidagi siljish. */
+    private val pull = HashMap<Int, FloatArray>()
+    private val cursors = HashMap<Int, FloatArray>()
     internal val palmMenu = LinearLayout(context)
     internal val ink = InkLayer(context, this)
     internal val sounds = Sounds()
@@ -137,7 +144,7 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
 
     init {
         if (!flat) background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor("#1B2430"), Color.parseColor("#0E1116"), Color.parseColor("#141B24")))
-        for (v in if (flat) listOf(front) else listOf(rear, arBack, layer, ink, front)) addView(v, LayoutParams(MATCH, MATCH))
+        for (v in if (flat) listOf(front) else listOf(rear, arBack, layer, panels, ink, front)) addView(v, LayoutParams(MATCH, MATCH))
         if (!flat) arBack.visibility = VISIBLE // muhit shu qatlamda chiziladi
         addView(chrome, LayoutParams(MATCH, MATCH))
         buildChrome()
@@ -207,7 +214,7 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
         val changed = p.tier != plan.tier
         if (p.targetFps != plan.targetFps || meshCell == 0f) refreshRate(p.targetFps)
         plan = p
-        engine.inferenceFps = p.inferenceFps; engine.highFps = p.tier == Tier.ULTRA
+        engine.inferenceFps = p.inferenceFps; engine.highFps = p.tier >= Tier.ADVANCED; engine.lowMemory = p.tier == Tier.LITE
         ar?.imageIntervalMs = 1000L / p.inferenceFps
         if (engine.analysisHeight != p.tier.cameraHeight) engine.analysisHeight = p.tier.cameraHeight // keyingi ochilishda
         if (meshCell != p.tier.meshCell) {
@@ -233,11 +240,19 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
         engine.faceOn = prefs.faceOn; sounds.on = prefs.sound
         space.depth.mode = prefs.distance; space.depth.custom = prefs.customDistance
         space.depth.offsetLeft = prefs.offsetLeft; space.depth.offsetRight = prefs.offsetRight
-        ui.confirmTouch = prefs.confirmTouch
+        ui.confirmTouch = prefs.confirmTouch; easyHands()
         physics.gravity = if (prefs.gravity) -5.5f else 0f
         physics.bodies.forEach { physics.release(it, it.velocity) }
         monitor.visibility = if (prefs.monitor) VISIBLE else GONE
         engine.applyPrefs()
+    }
+
+    /** Oson rejimda qo'l oyna oldida yuradi va masofadan bosadi; aks holda oynaga tegib, ortiga ham o'tadi. */
+    internal fun easyHands() {
+        val near = prefs.easy && mode == SpaceMode.SCREEN && studio == null || gameView != null
+        space.nearest = if (near) .30f else .12f; space.farthest = if (near) (if (gameView != null) .52f else .47f) else 2.5f
+        space.depth.gain = if (near) .8f else 1.25f; space.size = prefs.handSize * (gameView?.game?.handScale ?: 1f)
+        ui.pokeOn = !(prefs.easy && mode == SpaceMode.SCREEN && studio == null)
     }
 
     // ---------- Kamera ----------
@@ -315,7 +330,7 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
         val old = camera
         engine.stop(); rear.visibility = GONE
         if (ar != null) { stage.setCamera(null); ar = null }
-        mode = m; prefs.mode = m
+        mode = m; prefs.mode = m; easyHands()
         yaw = 0f; pitch = 0f; zoom = 0f; fov = FOV; sensorRot = null
         sensors(m == SpaceMode.WORLD)
         arReady = false
@@ -585,12 +600,14 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
         val (st, events) = gestures.update(placed, now, camera, ui.busyHands + uiHands.keys)
         states = st
         val g = gameView
-        // Ekrandagi tugmalar (panel, dialog, menyu) birinchi navbatda; qolgan qo'llar fazoda ishlaydi.
-        val blocked = ui.busyHands + placed.filter { flat.not() && g == null && ui.near(it) }.map { it.id }
         // Kalibrovka paytidagi harakatlar hech narsani bosmaydi.
         val quiet = calibrating != null
-        val clicks = air.update(placed, st, view3, now, blocked).filterNot { c -> quiet || chromeClick(c) }
-        val free = if (quiet) emptyMap() else chromeTouch(st)
+        val blocked = if (g == null && !flat && ui.pokeOn) placed.filter { ui.near(it) }.map { it.id }.toSet() else emptySet()
+        val taps = air.update(placed, st, view3, now, blocked)
+        aim(g, now)
+        // Ekrandagi tugmalar (panel, dialog, menyu) birinchi navbatda; qolgan qo'llar fazoda ishlaydi.
+        val clicks = if (quiet) emptyList() else taps.filterNot(::chromeClick)
+        val free = if (quiet) emptyMap() else chromeTouch(st, now)
         if (g == null) for (e in events) onGesture(e)
         if (!flat) { val want = if (ar != null || env() != null || g != null) VISIBLE else GONE; if (arBack.visibility != want) arBack.visibility = want }
         if (flat) { rings(now); if (stage.ready) stage.draw(scene(now)); perf(ns, began, now); return }
@@ -599,7 +616,8 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
             buttonError = null
             out.forEach(::onSpace)
             clicks.forEach(::airClick)
-            airMarkers()
+            // Chimchilab bosilgan fazodagi tugma.
+            for (k in air.releases) if (k.tap && calibrating == null) ui.target(k.x, k.y, view3)?.let { t -> if (t.button != null) { buttonError = Vec3(t.u, t.v, 0f).length(); rings[k.hand]?.flash(); buzz() } }
             ink.frame(placed, free, view3)
             objects.inspect(view3, now)
             physics.floorY = floorY
@@ -619,19 +637,48 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
         perf(ns, began, now)
     }
 
-    /** Masofadan bosish: ekranda barmoq uchi qayerda ko'rinsa, o'sha narsa bosiladi. */
+    /** Ko'rsatkichlarni nishonga tortadi va har qo'lga barqaror mo'ljal nuqtasi beradi. */
+    private fun aim(g: GameView?, now: Long) {
+        val ids = air.cursors.map { it.hand }.toSet()
+        snaps.keys.retainAll(ids); pull.keys.retainAll(ids); cursors.clear()
+        for (p in air.presses) snaps[p.hand]?.let { pull[p.hand] = floatArrayOf(it.x - p.x, it.y - p.y) }
+        for (c in air.cursors) {
+            var x = c.x; var y = c.y
+            if (c.down) {
+                // Nishonda bosildi: surish boshlanmaguncha aynan o'sha nuqta ushlanadi.
+                pull[c.hand]?.let { x += it[0]; y += it[1] }
+                if (c.dragging) snaps.remove(c.hand)
+            } else {
+                pull.remove(c.hand)
+                val free = g != null && !overUi(x, y)
+                val hit = if (free) g!!.screen?.snap(c.hand, x, y) else assist.find(c.hand, x, y, overUi(x, y), view3)
+                if (hit == null) snaps.remove(c.hand) else { snaps[c.hand] = hit; x = hit.x; y = hit.y }
+            }
+            cursors[c.hand] = floatArrayOf(x, y, c.x, c.y)
+        }
+        // Qo'yib yuborilgan kadrda ham mo'ljal o'sha joyda qoladi.
+        placed = placed.map { h ->
+            val c = cursors[h.id] ?: return@map h
+            if (states[h.id]?.fist == true) return@map h
+            val z = view3.project(h.pinchPoint)?.z ?: return@map h
+            h.copy(aim = view3.unproject(c[0], c[1], z))
+        }
+    }
+
+    internal fun clickAt(c: AirPointer.Click) = snaps[c.hand]?.let { it.x to it.y } ?: (c.x to c.y)
+
+    /** Masofadan bosish: ko'rsatkich ostidagi narsa bosiladi. */
     private fun airClick(c: AirPointer.Click) {
-        val t = ui.target(c.x, c.y, view3) ?: return
-        buzz(); sounds.play(uz.m1.core.games.Sound.CLICK, (c.x / width - .5f) * 1.4f, .35f)
+        val s = snaps[c.hand] ?: assist.find(c.hand, c.x, c.y, false, view3)
+        val x = s?.x ?: c.x; val y = s?.y ?: c.y
+        val t = ui.target(x, y, view3) ?: return
+        rings[c.hand]?.flash(); buzz(); sounds.play(uz.m1.core.games.Sound.CLICK, (x / width - .5f) * 1.4f, .35f)
         t.button?.let { buttonError = Vec3(t.u, t.v, 0f).length(); return }
         t.body?.let { b -> objects.thing(b)?.let { o -> physics.release(b, view3.camera.rot.rotate(Vec3(0f, .5f, -.7f))); if (o.inspecting) objects.stopInspect(o) }; return }
         val v = layer.windows.firstOrNull { it.window === t.window } ?: return
         if (v.tab !== act.currentTab) host.focus(v.tab)
         if (v.sleeping) return
-        val web = v.tab.web; val top = act.dp(WindowView.TITLE_DP) / v.height.toFloat()
-        if (web == null || t.v < top || v.body.getChildAt(0) !== web || !prefs.magnet) { layer.tap(v.window.id, t.u, t.v); typingSoon(); return }
-        // Magnit: yaqin atrofdagi havola yoki tugmaga tortiladi, kichik nishonni ham adashmay bosadi.
-        Media.snap(web, t.u, (t.v - top) / (1 - top)) { u, y -> layer.tap(v.window.id, u, top + y * (1 - top)); typingSoon() }
+        layer.tap(v.window.id, t.u, t.v); typingSoon()
     }
 
     /** Yozish maydoni tanlangan bo'lsa, havo klaviaturasi ochiladi. */
@@ -640,16 +687,8 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
         main.postDelayed({ act.currentTab.web?.let { w -> Media.editing(w) { on -> if (on && placed.isNotEmpty()) { act.hideIme(); keyboard.open() } } } }, 280)
     }
 
-    private fun airMarkers() {
-        for (c in air.cursors) {
-            val t = ui.target(c.x, c.y, view3) ?: continue
-            val p = max(c.dip, c.progress)
-            if (t.window != null) { val w = t.window!!; ui.markers += Marker(w.pose.apply(Vec3((t.u - .5f) * w.w, (.5f - t.v) * w.h, .0015f)), w.pose.rot.rotate(Vec3(0f, 0f, 1f)), p, false) }
-        }
-    }
-
     private fun scene(now: Long): Scene {
-        gameView?.let { return it.scene(view3, plan, light, handDraws(), now / 1000f % 600f) }
+        gameView?.let { return it.scene(view3, plan, light, now / 1000f % 600f) }
         val lite = plan.tier == Tier.LITE
         val tips = FloatArray(min(Shaders.MAX_TIPS, placed.size * 5) * 4)
         placed.flatMap { h -> Lm.TIPS.map { Triple(h.points[it], RestHand.radius[it] * h.palmSize / RestHand.PALM_LENGTH, 0) } }.take(Shaders.MAX_TIPS).forEachIndexed { i, (p, r, _) ->
@@ -677,7 +716,8 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
         )
     }
 
-    internal fun handDraws() = placed.map { h -> HandDraw(h.side == Side.LEFT, HandSkeleton.matrices(h.points, h.side), h.toImage, skins[h.id] ?: LightEstimator.DEFAULT_SKIN) }
+    internal fun skinOf(id: Int) = skins[id]
+    internal fun handDraws(keep: (SpaceHand) -> Boolean = { true }) = placed.filter(keep).map { h -> HandDraw(h.side == Side.LEFT, HandSkeleton.matrices(h.points, h.side), h.toImage, skins[h.id] ?: LightEstimator.DEFAULT_SKIN) }
 
     /** Xona haqiqiy xonangiz yorug'ligiga qarab yorishadi yoki qorayadi. */
     internal fun tint() = (.72f + light.brightness * .55f).let { k -> Vec3(k, k, k) }
@@ -746,13 +786,17 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
 
     // ---------- Hodisalar ----------
 
+    private var pressedAt = 0L
     private fun onSpace(e: SpaceEvent) {
         when (e) {
             is SpaceEvent.Touch -> {
                 val a = when (e.phase) { SpaceEvent.Phase.DOWN -> MotionEvent.ACTION_DOWN; SpaceEvent.Phase.MOVE -> MotionEvent.ACTION_MOVE; SpaceEvent.Phase.UP -> MotionEvent.ACTION_UP; else -> MotionEvent.ACTION_CANCEL }
-                if (a == MotionEvent.ACTION_UP) typingSoon()
+                if (a == MotionEvent.ACTION_UP) { typingSoon(); assist.stale() }
                 if (a == MotionEvent.ACTION_DOWN) { layer.windows.firstOrNull { it.window.id == e.window }?.let { if (it.tab !== host.activity.currentTab) host.focus(it.tab) }; buzz() }
-                layer.touch(e.window, a, e.x, e.y)
+                val at = SystemClock.uptimeMillis()
+                if (a == MotionEvent.ACTION_DOWN) pressedAt = at
+                // Qisqa bosishda sayt tugmani "bosilgan" deb sezishi uchun barmoq biroz keyin ko'tariladi.
+                if (a == MotionEvent.ACTION_UP && at - pressedAt < 30) main.postDelayed({ layer.touch(e.window, a, e.x, e.y) }, 40) else layer.touch(e.window, a, e.x, e.y)
             }
             is SpaceEvent.LongPress -> layer.windows.firstOrNull { it.window.id == e.window }?.let { v ->
                 buzz()
@@ -792,7 +836,10 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
         if (flat && !prefs.gestures2d) return
         val key = e.custom?.let { "c:$it" } ?: e.gesture?.name ?: return
         val h = placed.firstOrNull { it.id == e.handId } ?: return
+        // Ikki qo'l bilan ishlanayotganda ochiq kaft va siltash — shunchaki tayyor turish.
+        if (placed.size > 1 && (e.gesture == Gesture.OPEN_PALM || e.gesture == Gesture.FIST)) return
         if (e.gesture == Gesture.PINCH || e.gesture == Gesture.TAP || e.gesture == Gesture.LONG_PRESS) return
+        if (e.gesture == Gesture.DOUBLE_PINCH && (snaps[h.id] != null || cursors[h.id]?.let { overUi(it[0], it[1]) } == true)) return
         if (e.gesture == Gesture.DOUBLE_PINCH && (flat || ui.target(view3.project(h.pinchPoint)?.x ?: -1f, view3.project(h.pinchPoint)?.y ?: -1f, view3) != null)) return
         if (e.gesture == Gesture.FIST && ui.windows.any { w -> val q = w.pose.inverse().apply(h.palm.pos); kotlin.math.abs(q.x) < w.w / 2 && kotlin.math.abs(q.y) < w.h / 2 }) return
         val c = prefs.command(key)
@@ -834,15 +881,17 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
 
     // ---------- Ekran tugmalari, dialoglar va butun ilovani qo'l bilan bosish ----------
 
-    private class UiTouch(var x: Float, var y: Float, val down: Long, val root: View)
+    private class UiTouch(var x: Float, var y: Float, val down: Long, val root: View) { var sent = false; var keys = false }
     private val uiHands = HashMap<Int, UiTouch>()
     private val here = IntArray(2); private val there = IntArray(2)
+
+    private fun onKeyboard(x: Float, y: Float) = keyboard.isShown && host.topWindow() === act.window && x >= keyboard.left && x <= keyboard.right && y >= keyboard.top + chrome.translationY - act.dp(10)
 
     /** Nuqta ekran tugmalari ustidami: panel, menyu, dialog, yuqori qator; 2D rejimda — butun ilova. */
     private fun overUi(x: Float, y: Float): Boolean {
         if (flat || host.topWindow() !== act.window) return true
         if (y < 0 || x < 0 || x > width || y > height) return true
-        return listOf(dock, sheet, undoChip, palmMenu, keyboard, status, gameView?.bar).any { v -> v != null && v.isShown && x >= v.left && x <= v.right && y >= v.top + chrome.translationY && y <= v.bottom + chrome.translationY }
+        return listOf(dock, sheet, undoChip, palmMenu, keyboard, status, gameView?.bar).any { v -> v != null && v.isShown && x >= v.left + v.translationX && x <= v.right + v.translationX && y >= v.top + v.translationY + chrome.translationY && y <= v.bottom + v.translationY + chrome.translationY }
     }
 
     private fun emit(a: Int, t: UiTouch) {
@@ -853,47 +902,67 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
     }
     private fun root() = host.topWindow().decorView
 
+    /** To'liq qisqa bosish: bir vaqtda boshqa qo'l surayotgan bo'lsa ham o'z tugmasiga tushadi. */
+    private fun tapUi(x: Float, y: Float) {
+        val t = UiTouch(x, y, SystemClock.uptimeMillis(), root())
+        emit(MotionEvent.ACTION_DOWN, t); main.postDelayed({ emit(MotionEvent.ACTION_UP, t); if (flat) typingSoon(); assist.stale() }, 35)
+    }
+
     /** Havoda bosish ekran tugmasi ustida bo'lsa, u bosiladi. */
     private fun chromeClick(c: AirPointer.Click): Boolean {
-        if (!overUi(c.x, c.y)) return false
-        val t = UiTouch(c.x, c.y, SystemClock.uptimeMillis(), root())
-        emit(MotionEvent.ACTION_DOWN, t); main.postDelayed({ emit(MotionEvent.ACTION_UP, t); if (flat) typingSoon() }, 40)
+        if (onKeyboard(c.x, c.y)) { keyboard.tap(c.x - keyboard.left, c.y - keyboard.top - chrome.translationY); rings[c.hand]?.flash(); return true }
+        val s = snaps[c.hand]?.takeIf { it.ui }
+        if (s == null && !overUi(c.x, c.y)) return false
+        tapUi(s?.x ?: c.x, s?.y ?: c.y)
         rings[c.hand]?.flash(); buzz()
         return true
     }
 
-    /** Panel ustidagi qo'l fazodagi oynalarga tegmaydi. Qolgan qo'llar holatini qaytaradi. */
-    private fun chromeTouch(st: Map<Int, HandState>): Map<Int, HandState> {
+    /**
+     * Panel ustidagi qo'l fazodagi oynalarga tegmaydi. Har qo'l o'zi bosadi: siljimagan chimchilash — to'liq bosish,
+     * siljigani — surish. Qolgan qo'llar holatini qaytaradi.
+     */
+    private fun chromeTouch(st: Map<Int, HandState>, now: Long): Map<Int, HandState> {
         val out = HashMap(st)
-        for ((id, t) in uiHands.toMap()) if (st[id]?.pinching != true) {
-            emit(if (id in st) MotionEvent.ACTION_UP else MotionEvent.ACTION_CANCEL, t); uiHands.remove(id); if (flat && id in st) typingSoon()
+        for ((id, t) in uiHands.toMap()) if (id !in st) { if (t.keys) keyboard.leave(id) else if (t.sent) emit(MotionEvent.ACTION_CANCEL, t); uiHands.remove(id) }
+        for (p in air.presses) {
+            val c = cursors[p.hand] ?: continue; val s = snaps[p.hand]
+            if (p.hand in ui.busyHands || gameView?.busy(p.hand) == true) continue
+            val keys = onKeyboard(p.x, p.y)
+            if (!keys && s?.ui != true && !overUi(p.x, p.y)) continue
+            uiHands[p.hand] = UiTouch(c[0], c[1], now, root()).also { it.keys = keys }
+            if (keys) keyboard.press(p.hand, now) else buzz()
         }
-        for (h in placed) {
-            val s = st[h.id] ?: continue
-            val p = view3.project(h.pinchPoint) ?: continue
-            val t = uiHands[h.id]
-            if (t == null && (h.id in ui.busyHands || !overUi(p.x, p.y) || gameView?.busy(h.id) == true)) continue
-            out[h.id] = s.copy(pinching = false, fist = false, pointing = false, openPalm = true)
-            if (t != null) { t.x = p.x; t.y = p.y; emit(MotionEvent.ACTION_MOVE, t) }
-            else if (s.pinching && h.id !in wasPinching && uiHands.isEmpty()) UiTouch(p.x, p.y, SystemClock.uptimeMillis(), root()).let { uiHands[h.id] = it; emit(MotionEvent.ACTION_DOWN, it); buzz() }
+        for (c in air.cursors) {
+            val t = uiHands[c.hand]; val at = cursors[c.hand] ?: continue
+            if (onKeyboard(c.x, c.y) && (t == null || t.keys)) keyboard.point(c.hand, c.x - keyboard.left, c.y - keyboard.top - chrome.translationY, now) else if (t?.keys != true) keyboard.leave(c.hand)
+            if (t != null) {
+                if (!t.keys && c.down && (c.dragging || t.sent || c.heldMs > 450) && (t.sent || uiHands.values.none { it !== t && it.sent })) {
+                    if (!t.sent) { t.sent = true; emit(MotionEvent.ACTION_DOWN, t) }
+                    if (c.dragging) { t.x = at[0]; t.y = at[1]; emit(MotionEvent.ACTION_MOVE, t) }
+                }
+            }
+            if (t != null || onKeyboard(c.x, c.y) || snaps[c.hand]?.ui == true || c.hand !in ui.busyHands && gameView?.busy(c.hand) != true && overUi(c.x, c.y)) st[c.hand]?.let { out[c.hand] = it.copy(pinching = false, fist = false, pointing = false, openPalm = true) }
         }
-        wasPinching = st.filterValues { it.pinching }.keys.toSet()
+        for (r in air.releases) uiHands.remove(r.hand)?.let { t ->
+            if (t.keys) keyboard.release(r.hand)
+            else if (t.sent) { emit(MotionEvent.ACTION_UP, t); assist.stale(); if (flat) typingSoon() }
+            else if (r.tap) { tapUi(t.x, t.y); rings[r.hand]?.flash() }
+        }
         return out
     }
-    private var wasPinching: Set<Int> = emptySet()
 
     /** Ko'rsatkich halqasi eng ustki oynada chiziladi, shuning uchun dialog ustida ham ko'rinadi. */
     private fun rings(now: Long) {
-        val want = HashMap<Int, Triple<Float, Float, Float>>()
-        for (h in placed) {
-            val c = air.cursors.firstOrNull { it.hand == h.id }; val s = states[h.id] ?: continue
-            val p = if (c != null) Vec3(c.x, c.y, 0f) else view3.project(h.pinchPoint) ?: continue
-            if (h.id in uiHands || overUi(p.x, p.y)) want[h.id] = Triple(p.x, p.y, if (c != null) max(c.dip, c.progress) else s.pinchStrength)
+        val show = air.cursors.filter { c -> (gameView?.game?.showRing != false || snaps[c.hand] != null || overUi(c.x, c.y)) && calibrating == null }
+        val ids = show.map { it.hand }.toSet()
+        for (id in rings.keys - ids) rings.remove(id)?.detach()
+        if (show.isEmpty()) return
+        val r = root(); getLocationOnScreen(here); r.getLocationOnScreen(there); val dx = (here[0] - there[0]).toFloat(); val dy = (here[1] - there[1]).toFloat()
+        for (c in show) {
+            val at = cursors[c.hand] ?: continue
+            rings.getOrPut(c.hand) { HandRing(act.dp(14).toFloat()) }.move(r, at[0] + dx, at[1] + dy, max(c.dip, c.progress), c.down, now, snaps[c.hand]?.quad?.let { q -> FloatArray(8) { q[it] + if (it % 2 == 0) dx else dy } })
         }
-        for (id in rings.keys - want.keys) rings.remove(id)?.detach()
-        if (want.isEmpty()) return
-        val r = root(); getLocationOnScreen(here); r.getLocationOnScreen(there)
-        for ((id, v) in want) rings.getOrPut(id) { HandRing(act.dp(17).toFloat()) }.move(r, v.first + here[0] - there[0], v.second + here[1] - there[1], v.third, id in uiHands, now)
     }
     private fun clearRings() { rings.values.forEach { it.detach() }; rings.clear() }
 
@@ -996,7 +1065,7 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
     internal fun openGame(make: () -> uz.m1.core.games.Game) {
         closeSheet(); palmMenu.visibility = GONE; keyboard.close()
         if (mode == SpaceMode.WORLD) setMode(SpaceMode.SCREEN)
-        val g = GameView(this, make()); gameView = g
+        val g = GameView(this, make()); gameView = g; easyHands(); engine.expectTwo = true; assist.forget()
         layer.visibility = INVISIBLE; ink.visibility = INVISIBLE; dock.visibility = GONE; undoChip.visibility = GONE
         chrome.addView(g, 0, LayoutParams(MATCH, MATCH)); g.turned(width > height)
         predictor.clear(); air.reset(); host.fullScreen(true)
@@ -1004,7 +1073,7 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
     }
     internal fun closeGame() {
         val g = gameView ?: return
-        gameView = null; g.finish(); chrome.removeView(g)
+        gameView = null; g.finish(); chrome.removeView(g); easyHands(); engine.expectTwo = false; assist.forget()
         layer.visibility = VISIBLE; ink.visibility = VISIBLE; dock.visibility = VISIBLE
         predictor.clear(); sounds.engine(null); host.fullScreen(width > height)
     }

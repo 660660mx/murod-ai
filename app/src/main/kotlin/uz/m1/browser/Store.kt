@@ -84,11 +84,18 @@ class Prefs(context: Context) {
     var pauseAway by Flag("pauseAway", true)
     var eyeCare by Flag("eyeCare", true)
     var breaks by Flag("breaks", true)
+    /** Oson boshqaruv: qo'l doim oyna oldida turadi, bosish masofadan. */
+    var easy by Flag("easy", true)
+    var autoDrive by Flag("autoDrive", true)
     var darkPages by Flag("darkPages", false)
 
     /** Muhit: 0 xona, 1 tog', 2 shahar, 3 koinot, -1 yo'q. */
     var env: Int get() = p.getInt("env", 0); set(v) = p.edit().putInt("env", v).apply()
     var keyboardPage: Int get() = p.getInt("kb", 0).coerceIn(0, 3); set(v) = p.edit().putInt("kb", v).apply()
+    /** Klaviatura eslab qolgan so'zlar, faqat telefonda. */
+    var learned: Map<String, Int>
+        get() = runCatching { JSONObject(p.getString("learned", "{}")!!).let { o -> o.keys().asSequence().associateWith { o.getInt(it) } } }.getOrDefault(emptyMap())
+        set(v) = p.edit().putString("learned", JSONObject(v).toString()).apply()
     var layout: Layout get() = pick("layout", Layout.FOCUS); set(v) = p.edit().putString("layout", v.name).apply()
     var note: String get() = p.getString("note", "")!!; set(v) = p.edit().putString("note", v).apply()
 
@@ -101,6 +108,9 @@ class Prefs(context: Context) {
     /** Qo'lda haqiqiy tasvir ulushi; old va orqa kamera uchun alohida. */
     var realFront: Float get() = p.getFloat("realFront2", 0f); set(v) = p.edit().putFloat("realFront2", v).apply()
     var realRear: Float get() = p.getFloat("realRear", .85f); set(v) = p.edit().putFloat("realRear", v).apply()
+
+    /** Virtual qo'l kattaligi; 1 — haqiqiy nisbat. */
+    var handSize: Float get() = p.getFloat("handSize", .8f); set(v) = p.edit().putFloat("handSize", v).apply()
 
     var zone: Zone
         get() = p.getString("zone", null).zone() ?: Zone()

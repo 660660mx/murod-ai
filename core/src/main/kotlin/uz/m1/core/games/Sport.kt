@@ -46,8 +46,8 @@ class Basketball : Game("Basketbol", "To‘pni chimchilab yoki musht bilan oling
         swing = if (points >= 10) sin(t * 1.1f) * .14f else 0f
         for (p in i.pointers) {
             if (holder == 0 && p.down && playing) {
-                val near = (p.pos - ball.p).length() < .10f || hitSphere(p.ray, ball.p, .062f) != null && ball.v.length() < .5f
-                if (near && (p.pressed || (p.pos - ball.p).length() < .07f)) { holder = p.id; holdRatio = (ball.p - i.view.camera.pos).length() / (p.pos - i.view.camera.pos).length().coerceAtLeast(.1f); trail.clear(); play(Sound.CLICK) }
+                val near = (p.pos - ball.p).length() < .15f || hitSphere(p.ray, ball.p, .115f) != null && ball.v.length() < .8f
+                if (near && (p.pressed || (p.pos - ball.p).length() < .10f || hitSphere(p.ray, ball.p, .07f) != null)) { holder = p.id; holdRatio = (ball.p - i.view.camera.pos).length() / (p.pos - i.view.camera.pos).length().coerceAtLeast(.1f); trail.clear(); play(Sound.CLICK) }
             }
             if (holder == p.id) {
                 val goal = i.view.camera.pos + (p.pos - i.view.camera.pos) * holdRatio.coerceIn(.8f, 1.8f)
@@ -56,11 +56,11 @@ class Basketball : Game("Basketbol", "To‘pni chimchilab yoki musht bilan oling
                 if (!p.down) {
                     val d = trail.sumOf { it.second.toDouble() }.toFloat().coerceAtLeast(.02f); var v = (trail.last().first - trail.first().first) * (1 / d)
                     holder = 0; idle = 0f; passed = false
-                    if (v.length() > .35f) {
+                    if (v.length() > .25f) {
                         // Yordam: otish yo'nalishi halqaga yaqin bo'lsa, traektoriya biroz to'g'rilanadi.
                         val aim = solve(ball.p, hoop + Vec3(0f, .02f, 0f), .82f); val power = (v.length() / 1.6f).coerceIn(.72f, 1.22f)
                         val flat = Vec3(v.x, max(v.y, .3f), -max(abs(v.z), v.y * .6f)); val dir = flat.normalized()
-                        v = lerp(dir * (aim.length() * power), aim, if (dir.dot(aim.normalized()) > .90f) .88f else .25f)
+                        v = lerp(dir * (aim.length() * power), aim, if (dir.dot(aim.normalized()) > .82f) .92f else .45f)
                         ball.v = v; ball.w = Vec3(-9f, 0f, 0f); tries++; play(Sound.WHOOSH)
                     }
                 }
@@ -104,7 +104,7 @@ class TableTennis : Game("Stol tennisi", "Qo‘lingiz — raketka. Ochiq kafting
     override val place = Place.ROOM
     override val ground = -.02f
     override val showHands = false
-    private val ball = Ball(ZERO, .0105f)
+    private val ball = Ball(ZERO, .0105f); private var bat = 0
     private var me = Pose(Vec3(.05f, .07f, .20f)); private var meV = ZERO; private var foe = Vec3(0f, .07f, -.78f)
     private var my = 0; private var his = 0; private var serve = 0f; private var last = 0; private var bounces = 0; private var rally = 0; private var level = 1; private var over = false; private var myServe = true; private var swing = 0f; private var foeSwing = 0f; private var err = 0f
     private val rnd = kotlin.random.Random(System.nanoTime())
@@ -125,7 +125,9 @@ class TableTennis : Game("Stol tennisi", "Qo‘lingiz — raketka. Ochiq kafting
     private fun shot(a: Vec3, x: Float, z: Float, time: Float) = Vec3((x - a.x) / time, (ball.r - a.y) / time + G * time / 2, (z - a.z) / time)
 
     override fun step(i: GameInput) {
-        val p = i.pointers.firstOrNull { it.hand != null } ?: i.pointers.firstOrNull { it.down }
+        // Ikki qo'l ko'rinsa, to'pga yaqini raketkani tutadi; tanlov har kadrda sakramaydi.
+        fun seen(q: Pointer): Float { val c = i.view.project(q.hand?.palm?.pos ?: q.pos) ?: return 1e9f; val b = i.view.project(ball.p) ?: return 1e9f; return abs(c.x - b.x) + if (q.id == bat) -i.view.width * .18f else 0f }
+        val p = i.hands.minByOrNull(::seen) ?: i.pointers.firstOrNull { it.down }; if (p != null) bat = p.id
         if (p != null) {
             // Qo'l ekranda qayerda bo'lsa, raketka stol oldidagi tekislikda o'sha yerda.
             val r = Ray(i.view.camera.pos, ((p.hand?.palm?.pos ?: p.pos) - i.view.camera.pos).normalized()); val t = (.19f - r.from.z) / r.dir.z
@@ -168,7 +170,7 @@ class TableTennis : Game("Stol tennisi", "Qo‘lingiz — raketka. Ochiq kafting
         if ((was.z - Z) * (b.z - Z) < 0 && b.y < NET && abs(b.x) < W / 2 + .02f) { point(last != 1); return }
         if (last == -1 && ball.v.z > 0 && was.z <= .19f && b.z > .185f) {
             val d = b - me.pos
-            if (sqrt(d.x * d.x + d.y * d.y) < .068f) {
+            if (sqrt(d.x * d.x + d.y * d.y) < .088f) {
                 last = 1; bounces = 0; rally++; swing = 1f; play(Sound.BALL)
                 val face = me.rot.rotate(Vec3(0f, 0f, -1f)); val x = (me.pos.x * .25f + face.x * .42f + meV.x * .10f + d.x * 1.2f).coerceIn(-.27f, .27f)
                 val fast = (-meV.z * .2f + meV.length() * .16f).coerceIn(0f, .22f)
@@ -209,13 +211,13 @@ class Bowling : Game("Bouling", "Sharni oling, orqaga torting va oldinga surib q
     override fun step(i: GameInput) {
         if (wait > 0) { wait -= i.dt; if (wait <= 0) settle() }
         for (p in i.pointers) {
-            if (holder == 0 && !rolling && wait <= 0 && !over() && p.down && (p.pressed && hitSphere(p.ray, ball.p, .07f) != null || (p.pos - ball.p).length() < .06f)) { holder = p.id; trail.clear(); play(Sound.CLICK) }
+            if (holder == 0 && !rolling && wait <= 0 && !over() && p.down && (p.pressed && hitSphere(p.ray, ball.p, .115f) != null || (p.pos - ball.p).length() < .085f)) { holder = p.id; trail.clear(); play(Sound.CLICK) }
             if (holder == p.id) {
                 val g = onPlane(p.ray, .045f) ?: p.pos; val at = Vec3(g.x.coerceIn(-.17f, .17f), .042f, g.z.coerceIn(-.12f, .34f))
                 ball.p = lerp(ball.p, at, min(1f, i.dt * 22)); trail.addLast(ball.p to i.dt); if (trail.size > 7) trail.removeFirst()
                 if (!p.down) {
                     holder = 0; val d = trail.sumOf { it.second.toDouble() }.toFloat().coerceAtLeast(.02f); val v = (trail.last().first - trail.first().first) * (1 / d)
-                    if (v.z < -.25f) { val s = (-v.z * 1.5f).coerceIn(1.0f, 2.6f); ball.v = Vec3((v.x / -v.z * s).coerceIn(-.5f, .5f), 0f, -s); ball.w = Vec3(-s / .04f, 0f, 0f); rolling = true; time = 0f; before = down.size; play(Sound.WHOOSH) }
+                    if (v.z < -.15f) { val s = (-v.z * 1.5f).coerceIn(1.0f, 2.6f); ball.v = Vec3((v.x / -v.z * s).coerceIn(-.5f, .5f), 0f, -s); ball.w = Vec3(-s / .04f, 0f, 0f); rolling = true; time = 0f; before = down.size; play(Sound.WHOOSH) }
                 }
             }
         }
@@ -291,7 +293,7 @@ class FiveStones : Game("Beshtosh", "Bitta toshni oling va yuqoriga otib yuborin
         if (wait > 0) { wait -= i.dt; if (wait <= 0) if (lives <= 0) { record = max(record, points); status = "Tugadi: $points ochko. Qaytadan boshlang"; phase = 9 } else scatter() }
         val air = stones.firstOrNull { it.air }
         for (p in i.pointers) {
-            if (phase == 0 && holder == 0 && p.down) nearest(p, .05f) { !it.picked }?.let { holder = p.id; it.held = true; trail.clear(); play(Sound.STONE) }
+            if (phase == 0 && holder == 0 && p.down) nearest(p, .075f) { !it.picked }?.let { holder = p.id; it.held = true; trail.clear(); play(Sound.STONE) }
             if (holder == p.id && phase == 0) {
                 val s = stones.first { it.held }; val goal = carry(p); s.b.p = lerp(s.b.p, goal, min(1f, i.dt * 24)); trail.addLast(s.b.p to i.dt); if (trail.size > 6) trail.removeFirst()
                 val d = trail.sumOf { it.second.toDouble() }.toFloat().coerceAtLeast(.02f); val v = (trail.last().first - trail.first().first) * (1 / d)
@@ -302,11 +304,11 @@ class FiveStones : Game("Beshtosh", "Bitta toshni oling va yuqoriga otib yuborin
             }
             if (phase == 1 && air != null) {
                 // Terish: qo'l tosh ustida yopilsa yoki masofadan bosilsa.
-                if (took < need && (p.down || p.clickRay != null)) { val near = if (p.clickRay != null) stones.filter { !it.air && !it.picked }.minByOrNull { (onPlane(p.clickRay, R)!! - it.b.p).length() }?.takeIf { (onPlane(p.clickRay, R)!! - it.b.p).length() < .045f } else nearest(p, .034f) { !it.air && !it.picked }
+                if (took < need && (p.down || p.clickRay != null)) { val near = if (p.clickRay != null) stones.filter { !it.air && !it.picked }.minByOrNull { (onPlane(p.clickRay, R)!! - it.b.p).length() }?.takeIf { (onPlane(p.clickRay, R)!! - it.b.p).length() < .060f } else nearest(p, .050f) { !it.air && !it.picked }
                     near?.let { it.picked = true; took++; play(Sound.STONE); if (took == need) status = "Endi otilgan toshni iling!" } }
                 // Ilish: tosh pastga tushayotganda qo'l yonida.
                 val h = p.hand?.palm?.pos ?: p.pos
-                if (took >= need && air.b.v.y < .25f && ((h - air.b.p).length() < .085f || screenNear(i.view, p.pos, air.b.p))) { air.air = false; air.caught = true; phase = 2; points += need * 10; play(Sound.WIN); round = if (round >= 4) { points += 30; 1 } else round + 1; status = "Zo‘r! +${need * 10}"; wait = 1.3f }
+                if (took >= need && air.b.v.y < .25f && ((h - air.b.p).length() < .11f || screenNear(i.view, p.pos, air.b.p))) { air.air = false; air.caught = true; phase = 2; points += need * 10; play(Sound.WIN); round = if (round >= 4) { points += 30; 1 } else round + 1; status = "Zo‘r! +${need * 10}"; wait = 1.3f }
             }
         }
         if (phase == 0 && holder != 0 && i.pointers.none { it.id == holder }) { stones.forEach { if (it.held) { it.held = false; it.b.p = Vec3(it.b.p.x, R, it.b.p.z) } }; holder = 0 }
@@ -323,11 +325,11 @@ class FiveStones : Game("Beshtosh", "Bitta toshni oling va yuqoriga otib yuborin
             draw(1, Pose(at, s.b.q), s.c, rough = .55f, glow = if (s.air) .25f else 0f, scale = s.s)
         }
     }
-    private fun screenNear(v: View3, a: Vec3, b: Vec3): Boolean { val p = v.project(a) ?: return false; val q = v.project(b) ?: return false; return (Vec3(p.x, p.y, 0f) - Vec3(q.x, q.y, 0f)).length() < v.width * .10f }
+    private fun screenNear(v: View3, a: Vec3, b: Vec3): Boolean { val p = v.project(a) ?: return false; val q = v.project(b) ?: return false; return (Vec3(p.x, p.y, 0f) - Vec3(q.x, q.y, 0f)).length() < v.width * .14f }
     private fun carry(p: Pointer): Vec3 { val d = p.ray.dir; val t = (-.01f - p.ray.from.z) / d.z; val q = p.ray.at(t); return Vec3(q.x.coerceIn(-.14f, .14f), q.y.coerceIn(R, .34f), -.01f) }
     private fun nearest(p: Pointer, r: Float, ok: (Stone) -> Boolean): Stone? = stones.filter(ok).mapNotNull { s -> val a = (p.pos - s.b.p).length(); val t = (s.b.p - p.ray.from).dot(p.ray.dir); val b = (p.ray.at(t) - s.b.p).length(); val m = min(a, b); if (m < r) s to m else null }.minByOrNull { it.second }?.first
     private companion object {
-        const val R = .0125f; const val G = 1.9f
+        const val R = .0125f; const val G = 1.45f
         fun pebble(): Shape { val s = Shape.sphere(R * 1.15f, 20); val v = s.vertices.copyOf(); for (i in 0 until v.size / 8) { val o = i * 8; val k = 1 + .07f * sin(v[o] * 420) * cos(v[o + 1] * 380 + v[o + 2] * 300); for (a in 0..2) v[o + a] *= k }; return Shape(v, s.indices, s.particles, s.particleRadius) }
     }
 }
@@ -397,6 +399,8 @@ class Piano : Game("Pianino", "Barmoq uchlari bilan klavishlarni bosing: o‘n b
             p.clickRay?.let { r -> onPlane(r, TOP)?.let { find(it.x, it.z)?.let { k -> k.down = 1f; hit(k) } } }
             val h = p.hand
             if (h == null) { if (p.down) onPlane(p.ray, TOP)?.let { find(it.x, it.z)?.let { k -> touched += k; if (p.pressed || k.by != p.id) { k.by = p.id; hit(k) } } }; continue }
+            // Chimchilash ham bosadi: ko'rsatkich ostidagi klavish chalinadi.
+            if (p.down) { onPlane(p.ray, TOP)?.let { find(it.x, it.z)?.let { k -> touched += k; if (p.pressed || k.by != p.id) { k.by = p.id; hit(k) } } }; continue }
             for (f in intArrayOf(4, 8, 12, 16, 20)) {
                 val q = h.points[f]; val id = p.id * 100 + f; val k = find(q.x, q.z); val gap = q.y - TOP - .006f - (if (k?.black == true) .009f else 0f); val was = armed[id]
                 if (k == null) { armed.remove(id); continue }

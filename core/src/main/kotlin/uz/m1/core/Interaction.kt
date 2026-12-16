@@ -51,12 +51,14 @@ class Interaction(val physics: Physics) {
     var cornerSize = 0.030f
     /** true bo'lsa sahifaga tegish uchun barmoq biroz kutishi kerak (tasodifiy bosishga qarshi). */
     var confirmTouch = false
+    /** Barmoq uchini oynaga tekkizib bosish; oson rejimda o'chiq, chunki u yerda masofadan bosiladi. */
+    var pokeOn = true
 
     private enum class Kind { WINDOW, RESIZE, CONTENT, BODY, SPACE, DEAD }
     private class Grip(
         val hand: Int, val kind: Kind, val window: SpaceWindow?, val body: Body?, val byFist: Boolean,
         val handStart: Vec3, val palmStart: Quat, val start: Pose, val ratio: Float, val size: Pair<Float, Float>,
-    ) { var sent = Vec3(0f, 0f, 0f); var longDone = false; var moved = false; var since = 0L; var title: Vec3? = null; var paired = false; var lookAt: Vec3? = null }
+    ) { var sent = Vec3(0f, 0f, 0f); var longDone = false; var moved = false; var down = false; var since = 0L; var title: Vec3? = null; var paired = false; var lookAt: Vec3? = null }
     private class Poke { var armed = false; var window: SpaceWindow? = null; var lastZ = 1f; var down = false; var since = 0L; var at = ZERO }
     private class Pair2(
         val a: Grip, val b: Grip, val la: Vec3, val lb: Vec3, val poses: Map<SpaceWindow, Pair<Pose, Float>>, val body: Body?, val bodyPose: Pose,
@@ -140,7 +142,7 @@ class Interaction(val physics: Physics) {
             Pusher(h.palm.pos, 0.026f * s, v)
     }
 
-    private fun tool(h: SpaceHand, fist: Boolean) = if (fist) h.palm.pos else h.pinchPoint
+    private fun tool(h: SpaceHand, fist: Boolean) = if (fist) h.palm.pos else h.aim ?: h.pinchPoint
 
     private class Hit(val window: SpaceWindow?, val body: Body?, val t: Float, val local: Vec3)
 
@@ -193,17 +195,19 @@ class Interaction(val physics: Physics) {
         grips[h.id] = g
         if (kind == Kind.CONTENT && other?.kind == Kind.CONTENT) {
             g.sent = hit!!.local; zoom = other to g
+            if (!other.down) { other.down = true; out += SpaceEvent.Touch(w!!.id, SpaceEvent.Phase.DOWN, other.sent.x, other.sent.y) }
             out += SpaceEvent.TwoTouch(w!!.id, SpaceEvent.Phase.DOWN, other.sent.x, other.sent.y, g.sent.x, g.sent.y)
             return
         }
         when (kind) {
-            Kind.CONTENT -> { g.sent = hit!!.local; out += SpaceEvent.Touch(w!!.id, SpaceEvent.Phase.DOWN, hit.local.x, hit.local.y) }
+            // Sahifaga hali hech narsa yuborilmaydi: siljisa — surish, qo'yib yuborilsa — aniq bitta bosish.
+            Kind.CONTENT -> g.sent = hit!!.local
             Kind.WINDOW, Kind.RESIZE -> { remember(); out += SpaceEvent.Grabbed(w!!.id, null) }
             Kind.BODY -> { physics.grab(hit!!.body!!, hit.body.pose); out += SpaceEvent.Grabbed(null, hit.body.id) }
             Kind.SPACE, Kind.DEAD -> Unit
         }
         if (other != null) {
-            if (other.kind == Kind.CONTENT) { out += SpaceEvent.Touch(w!!.id, SpaceEvent.Phase.CANCEL, other.sent.x, other.sent.y); remember() }
+            if (other.kind == Kind.CONTENT) { if (other.down) out += SpaceEvent.Touch(w!!.id, SpaceEvent.Phase.CANCEL, other.sent.x, other.sent.y); remember() }
             startPair(other, g, h, view, if (hit?.body != null) emptyList() else if (w == null) windows.filter { !it.locked } else listOf(w), hit?.body)
         }
     }
@@ -292,10 +296,10 @@ class Interaction(val physics: Physics) {
                 val hit = pick(p, view)?.takeIf { it.window === w }
                 val q = hit?.local ?: edge(p, w, view) ?: return
                 if (abs(q.x - g.sent.x) * w.w > 0.004f || abs(q.y - g.sent.y) * w.h > 0.004f || g.moved) {
-                    if (!g.longDone) { out += SpaceEvent.Touch(w.id, SpaceEvent.Phase.MOVE, q.x, q.y); g.sent = q; g.moved = true }
-                } else if (!g.longDone && now - g.since > 650) {
+                    if (!g.longDone) { if (!g.down) { g.down = true; out += SpaceEvent.Touch(w.id, SpaceEvent.Phase.DOWN, g.sent.x, g.sent.y) }; out += SpaceEvent.Touch(w.id, SpaceEvent.Phase.MOVE, q.x, q.y); g.sent = q; g.moved = true }
+                } else if (!g.longDone && now - g.since > 900) {
                     g.longDone = true
-                    out += SpaceEvent.Touch(w.id, SpaceEvent.Phase.CANCEL, q.x, q.y)
+                    if (g.down) out += SpaceEvent.Touch(w.id, SpaceEvent.Phase.CANCEL, q.x, q.y)
                     out += SpaceEvent.LongPress(w.id, g.sent.x, g.sent.y)
                 }
                 markers += Marker(onWindow(w, q), w.pose.rot.rotate(Vec3(0f, 0f, 1f)), 1f, true)
@@ -367,14 +371,14 @@ class Interaction(val physics: Physics) {
 
     private fun drop(g: Grip, velocity: Vec3, out: MutableList<SpaceEvent>, cancel: Boolean) {
         when (g.kind) {
-            Kind.CONTENT -> if (!g.longDone) out += SpaceEvent.Touch(g.window!!.id, if (cancel) SpaceEvent.Phase.CANCEL else SpaceEvent.Phase.UP, g.sent.x, g.sent.y)
+            Kind.CONTENT -> if (!g.longDone && (g.down || !cancel)) { if (!g.down) out += SpaceEvent.Touch(g.window!!.id, SpaceEvent.Phase.DOWN, g.sent.x, g.sent.y); out += SpaceEvent.Touch(g.window!!.id, if (cancel) SpaceEvent.Phase.CANCEL else SpaceEvent.Phase.UP, g.sent.x, g.sent.y) }
             Kind.RESIZE -> g.window!!.let { out += SpaceEvent.Resized(it.id, it.width, it.height); out += SpaceEvent.Released(it.id, null) }
             Kind.WINDOW -> {
                 val w = g.window!!
                 out += SpaceEvent.Released(w.id, null)
                 // Sarlavhadagi qisqa chimchilash ko'chirish emas, tugma bosish.
                 val q = g.title
-                if (q != null && !cancel && !g.paired && latestMs - g.since < 380 && (w.pose.pos - g.start.pos).length() < 0.008f) {
+                if (q != null && !cancel && !g.paired && latestMs - g.since < 650 && (w.pose.pos - g.start.pos).length() < 0.008f) {
                     w.pose = g.start; history.removeLastOrNull()
                     out += SpaceEvent.Touch(w.id, SpaceEvent.Phase.DOWN, q.x, q.y); out += SpaceEvent.Touch(w.id, SpaceEvent.Phase.UP, q.x, q.y)
                 }
@@ -390,7 +394,7 @@ class Interaction(val physics: Physics) {
     /** Ko'rsatkich barmoq uchi bilan oynaga tegish. */
     private fun poke(h: SpaceHand, st: HandState, view: View3, now: Long, out: MutableList<SpaceEvent>) {
         val k = pokes.getOrPut(h.id) { Poke() }
-        if (grips[h.id] != null) { k.armed = false; return }
+        if (grips[h.id] != null || !pokeOn) { k.armed = false; return }
         val tip = h.indexTip
         val ready = st.pointing || (h.curls[1] < 0.35f && !st.openPalm)
         val current = k.window?.takeIf { k.down }
@@ -427,7 +431,7 @@ class Interaction(val physics: Physics) {
 
     private fun hover(h: SpaceHand, st: HandState, view: View3) {
         if (st.fist || st.openPalm) return
-        val hit = pick(h.pinchPoint, view) ?: return
+        val hit = pick(h.aim ?: h.pinchPoint, view) ?: return
         val w = hit.window ?: return
         markers += Marker(onWindow(w, hit.local), w.pose.rot.rotate(Vec3(0f, 0f, 1f)), st.pinchStrength * .9f, false)
     }

@@ -20,9 +20,12 @@ class GameInput(val pointers: List<Pointer>, val view: View3, val dt: Float, val
 }
 
 /** Chiziladigan bitta narsa. */
-class Item(val mesh: Int, val matrix: FloatArray, val color: FloatArray, val metal: Float = 0f, val rough: Float = .5f, val glow: Float = 0f)
-/** Raqibning qo'li. */
-class GhostHand(val points: List<Vec3>, val side: Side, val color: Vec3)
+class Item(val mesh: Int, val matrix: FloatArray, val color: FloatArray, val metal: Float = 0f, val rough: Float = .5f, val glow: Float = 0f,
+    /** Yuzasida orqa kamera tasviri ko'rinadi. */
+    val mirror: Boolean = false,
+)
+/** O'yin o'zi chizadigan qo'l: raqibniki yoki ([owner] berilsa) foydalanuvchining rulni ushlagan qo'li. */
+class GhostHand(val points: List<Vec3>, val side: Side, val color: Vec3, val owner: Int? = null)
 
 enum class Sound { CLICK, WOOD, STONE, BALL, PIN, WIN, LOSE, TURN, WHOOSH, HORN, TICK, CRASH, BELT, GEAR }
 /** Atrof ko'rinishi. */
@@ -45,6 +48,17 @@ abstract class Game(val title: String, val hint: String) {
     /** Stol yoki yer balandligi; null — yo'q. */
     open val ground: Float? = 0f
     open val showHands = true
+    /** Ko'rsatkich halqasi chizilsinmi. */
+    open val showRing = true
+    /** Virtual qo'lning shu o'yindagi kattaligi. */
+    open val handScale = 1f
+    /** O'yin shu qo'lni ushlab turibdi: u boshqa tugmalarga tegmaydi. */
+    open fun owns(id: Int) = false
+    /** Orqani ko'rsatuvchi kamera va u ko'radigan narsalar. */
+    open val rearView: View3? = null
+    open val rear: List<Item> = emptyList()
+    /** Mashina yo'nalishi: burilganda osmon va tog'lar ham suriladi. */
+    open val heading = 0f
     /** Dvigatel tovushi balandligi 0..1 yoki null. */
     open val engine: Float? = null
     /** O'yin menyusidagi qo'shimcha tugmalar. */
@@ -200,9 +214,13 @@ abstract class BoardGame(title: String, hint: String) : Game(title, hint) {
         // Nurga eng yaqin dona; yura olmaydigani faqat boshqasi bo'lmasa tanlanadi.
         var best = -1; var miss = 9f
         for (s in 0..63) if (mine(s)) { val idle = if (targets(s).isEmpty()) .006f else 0f
-            for (k in 0..2) { val c = spot(s) + Vec3(0f, height(s) * (k * .35f + .1f), 0f); val d = (r.at((c - r.from).dot(r.dir)) - c).length(); if (d < cell * .42f && d + idle < miss) { miss = d + idle; best = s } } }
-        return if (best >= 0) best else square(r)
+            for (k in 0..2) { val c = spot(s) + Vec3(0f, height(s) * (k * .35f + .1f), 0f); val d = (r.at((c - r.from).dot(r.dir)) - c).length(); if (d < cell * .95f && d + idle < miss) { miss = d + idle; best = s } } }
+        // Aniq tegilgan dona yoki katak afzal; aks holda eng yaqin dona tortib olinadi.
+        val exact = square(r)
+        return if (best >= 0 && (miss < cell * .5f || exact < 0 || targets(best).isNotEmpty() && selected < 0)) best else exact
     }
+    /** Yurish mumkin bo'lgan eng yaqin katak: aniq markazga tushirish shart emas. */
+    private fun landing(at: Vec3, from: Int): Int = targets(from).minByOrNull { (spot(it) - at).length() }?.takeIf { (spot(it) - at).length() < cell * .95f } ?: -1
     protected abstract fun mine(s: Int): Boolean
     protected abstract fun height(s: Int): Float
     protected abstract fun targets(from: Int): List<Int>
@@ -227,14 +245,14 @@ abstract class BoardGame(title: String, hint: String) : Game(title, hint) {
         val human = !over && (!vsComputer || whiteTurn)
         if (human) for (p in i.pointers) {
             val at = p.clickRay
-            if (at != null && carried < 0) click(pick(at).let { s -> if (selected >= 0 && s !in targets(selected)) square(at).takeIf { it in targets(selected) } ?: s else s })
-            if (p.pressed && carried < 0) { val s = pick(p.ray); downSquare = s; if (s >= 0 && mine(s) && targets(s).isNotEmpty()) { carried = s; carrier = p.id; selected = s; play(Sound.CLICK) } else click(s) }
+            if (at != null && carried < 0) click(choose(at))
+            if (p.pressed && carried < 0) { val s = pick(p.ray); downSquare = s; if (s >= 0 && mine(s) && targets(s).isNotEmpty()) { carried = s; carrier = p.id; selected = s; play(Sound.CLICK) } else click(choose(p.ray)) }
             if (carried >= 0 && p.id == carrier) {
                 // Dona barmoqlar ostida, taxtadan biroz balandda yuradi.
                 val g = onPlane(p.ray, .004f) ?: carryAt
                 carryAt = Vec3(g.x.coerceIn(-.16f, .16f), .016f, g.z.coerceIn(-.16f, .16f))
                 if (p.released || !p.down) {
-                    val s = square(Ray(Vec3(carryAt.x, 1f, carryAt.z), Vec3(0f, -1f, 0f))); val from = carried; carried = -1
+                    val from = carried; carried = -1; val here = square(Ray(Vec3(carryAt.x, 1f, carryAt.z), Vec3(0f, -1f, 0f))); val s = if (here == from) from else landing(Vec3(carryAt.x, 0f, carryAt.z), from).takeIf { it >= 0 } ?: here
                     if (s in targets(from)) { selected = -1; place(from, s) } else if (s != from) play(Sound.WOOD)
                 }
             }
@@ -246,6 +264,8 @@ abstract class BoardGame(title: String, hint: String) : Game(title, hint) {
             background { val m = work(); { if (mark == token) { thinking = false; if (m != null) { animate(m.first, m.second, now); move(m.first, m.second); play(Sound.WOOD) } } } }
         }
         drawBoard()
+        // Qo'l ostidagi dona oldindan yonadi: nima olinishi bosishdan avval ko'rinadi.
+        if (human && carried < 0) for (p in i.hands) pick(p.ray).let { s -> if (s >= 0 && mine(s) && targets(s).isNotEmpty()) draw(MARK, Pose(spot(s) + Vec3(0f, .0010f, 0f)), HOVER, rough = .6f, glow = .8f, scale = Vec3(1.45f, 1f, 1.45f)) }
         val hints = if (human && selected >= 0) targets(selected) else emptyList()
         for (s in hints) draw(MARK, Pose(spot(s) + Vec3(0f, .0012f, 0f)), if (occupied(s)) HIT else GO, rough = .6f, glow = .6f, scale = Vec3(if (occupied(s)) 1.35f else .62f, 1f, if (occupied(s)) 1.35f else .62f))
         for (s in 0..63) if (occupied(s)) {
@@ -253,6 +273,12 @@ abstract class BoardGame(title: String, hint: String) : Game(title, hint) {
             slide[s]?.let { (from, t) -> val k = smoothstep(0f, 1f, (now - t) / 380f); if (k >= 1f) slide.remove(s) else at = lerp(from, at, k) + Vec3(0f, .020f * (4 * k * (1 - k)), 0f) }
             drawPiece(s, Pose(if (s == carried) carryAt else at), s == carried)
         }
+    }
+
+    private fun choose(r: Ray): Int {
+        val s = pick(r); if (selected < 0 || s in targets(selected)) return s
+        val p = onPlane(r, .004f) ?: return s; val t = landing(Vec3(p.x, 0f, p.z), selected)
+        return if (t >= 0 && !(s >= 0 && mine(s) && s != selected && (spot(s) - Vec3(p.x, 0f, p.z)).length() < cell * .45f)) t else s
     }
 
     private fun click(s: Int) {
@@ -274,7 +300,7 @@ abstract class BoardGame(title: String, hint: String) : Game(title, hint) {
     protected companion object {
         const val FRAME = 1; const val TILE = 2; const val MARK = 3
         val FRAME_C = rgb(.10f, .045f, .02f); val DARK = rgb(.17f, .075f, .03f); val LIGHT = rgb(.66f, .48f, .28f); val LAST = rgb(.42f, .40f, .10f)
-        val GO = rgb(.10f, .55f, .30f); val HIT = rgb(.75f, .14f, .06f)
+        val GO = rgb(.10f, .55f, .30f); val HOVER = rgb(.12f, .38f, .85f); val HIT = rgb(.75f, .14f, .06f)
         fun board(cell: Float) = mapOf(FRAME to Shape.box(cell * 9f, .011f, cell * 9f, .003f), TILE to Shape.box(cell * .985f, .003f, cell * .985f, .0004f), MARK to Shape.cylinder(cell * .33f, .0012f, 24))
     }
 }

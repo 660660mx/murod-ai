@@ -8,31 +8,36 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
-import android.view.Gravity
-import android.view.KeyEvent
 import android.view.View
-import android.widget.LinearLayout
-import android.widget.TextView
 import uz.m1.core.*
 
-/** Ko'rsatkich halqasi. Har qanday oynaning ustki qatlamida chiziladi va teginishni to'smaydi. */
+/** Ko'rsatkich halqasi va yonib turgan nishon. Har qanday oynaning ustki qatlamida chiziladi va teginishni to'smaydi. */
 class HandRing(private val r: Float) : Drawable() {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private var host: View? = null
     private var x = 0f; private var y = 0f; private var press = 0f; private var down = false; private var flashAt = 0L; private var now = 0L
+    private var quad: FloatArray? = null; private val path = Path()
 
-    fun move(root: View, x: Float, y: Float, press: Float, down: Boolean, now: Long) {
+    fun move(root: View, x: Float, y: Float, press: Float, down: Boolean, now: Long, quad: FloatArray? = null) {
         if (host !== root) { detach(); host = root; root.overlay.add(this) }
-        this.x = x; this.y = y; this.press = press; this.down = down; this.now = now
-        val m = (r * 2.2f).toInt(); setBounds(x.toInt() - m, y.toInt() - m, x.toInt() + m, y.toInt() + m); invalidateSelf()
+        this.x = x; this.y = y; this.press = press; this.down = down; this.now = now; this.quad = quad
+        var l = x - r * 2.2f; var t = y - r * 2.2f; var rr = x + r * 2.2f; var b = y + r * 2.2f
+        quad?.let { q -> for (i in 0..3) { l = minOf(l, q[i * 2] - r); rr = maxOf(rr, q[i * 2] + r); t = minOf(t, q[i * 2 + 1] - r); b = maxOf(b, q[i * 2 + 1] + r) } }
+        setBounds(l.toInt(), t.toInt(), rr.toInt(), b.toInt()); root.invalidate()
     }
     fun flash() { flashAt = android.os.SystemClock.uptimeMillis() }
     fun detach() { host?.overlay?.remove(this); host = null }
 
     override fun draw(c: Canvas) {
-        val f = (1 - (now - flashAt) / 260f).coerceIn(0f, 1f)
+        val f = (1 - (now - flashAt) / 260f).coerceIn(0f, 1f); val hot = down || press > .9f || f > 0
+        quad?.let { q ->
+            path.rewind(); path.moveTo(q[0], q[1]); for (i in 1..3) path.lineTo(q[i * 2], q[i * 2 + 1]); path.close()
+            p.strokeJoin = Paint.Join.ROUND
+            p.style = Paint.Style.FILL; p.color = if (hot) 0x66FFB454 else 0x336FB7FF; c.drawPath(path, p)
+            p.style = Paint.Style.STROKE; p.strokeWidth = r * (if (hot) .34f else .2f); p.color = if (hot) Palette.amber else Palette.blue; c.drawPath(path, p)
+        }
         p.style = Paint.Style.STROKE; p.strokeWidth = r * .30f; p.color = 0x66000000; c.drawCircle(x, y, r * (1.05f - .45f * press), p)
-        p.strokeWidth = r * .18f; p.color = if (down || press > .9f) Palette.amber else Palette.blue; c.drawCircle(x, y, r * (1.05f - .45f * press), p)
+        p.strokeWidth = r * .18f; p.color = if (hot) Palette.amber else Palette.blue; c.drawCircle(x, y, r * (1.05f - .45f * press), p)
         p.style = Paint.Style.FILL; p.alpha = if (down) 255 else 190; c.drawCircle(x, y, r * .20f, p)
         if (f > 0) { p.style = Paint.Style.STROKE; p.strokeWidth = r * .14f; p.color = Palette.amber; p.alpha = (f * 255).toInt(); c.drawCircle(x, y, r * (1f + (1 - f) * 1.1f), p) }
     }
@@ -41,43 +46,128 @@ class HandRing(private val r: Float) : Drawable() {
     @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
-/** Havoda yozish uchun yirik klaviatura: o'zbek lotin, kirill, rus va ingliz. */
-@SuppressLint("ViewConstructor")
-class AirKeyboard(private val s: SpaceScreen) : LinearLayout(s.act) {
+/**
+ * Havoda yozish klaviaturasi: o'zbek lotin, kirill, rus va ingliz.
+ * Ikkala qo'l mustaqil yozadi; qo'l ostidagi tugma kattalashib yonadi va chimchilagan zahoti bosiladi.
+ * Chegaraga tushgan bosishni lug'at to'g'ri harfga buradi, tepadagi takliflar so'zni bir bosishda tugatadi.
+ */
+@SuppressLint("ViewConstructor", "ClickableViewAccessibility")
+class AirKeyboard(private val s: SpaceScreen) : View(s.act) {
     private val act = s.act
     private var page = s.prefs.keyboardPage; private var shift = false; private var digits = false
     val speechTag get() = listOf("uz-UZ", "uz-UZ", "ru-RU", "en-US")[page]
+    private var keys = emptyList<Key>(); private var words = emptyList<String>()
+    private var typing = Typing(Typing.words(page), s.prefs.learned)
+    private var word = ""
+    private class Hover(var key: Key?, var pressAt: Long, var down: Boolean, var repeatAt: Long)
+    private val hover = HashMap<Int, Hover>()
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL) }
+    private val pad = act.dp(4).toFloat()
 
-    init { orientation = VERTICAL; background = rounded(0xF71A2029.toInt(), act.dp(18)); setPadding(act.dp(4), act.dp(6), act.dp(4), act.dp(8)); visibility = GONE; isClickable = true }
+    init { background = rounded(0xF2141A22.toInt(), act.dp(18)); visibility = GONE; isClickable = true }
 
-    fun open() { visibility = VISIBLE; s.palmMenu.visibility = GONE; build() }
-    fun close() { visibility = GONE }
+    fun open() {
+        visibility = VISIBLE; s.palmMenu.visibility = GONE; word = ""; s.engine.expectTwo = true; build()
+        // Parol maydonida taklif chiqmaydi va hech narsa eslab qolinmaydi.
+        secret = false; (act.typeInto ?: act.currentTab.web)?.let { w -> if (act.typeInto != null || act.currentFocus !is android.widget.EditText) Media.secret(w) { secret = it; build() } }
+    }
+    private var secret = false
+    fun close() { if (visibility != VISIBLE) return; visibility = GONE; hover.clear(); act.typeInto = null; s.engine.expectTwo = s.gameView != null }
 
-    private fun key(t: String, w: Float, color: Int = Palette.raised, f: () -> Unit) = TextView(act).apply {
-        text = t; textSize = if (t.length > 2) 13f else 19f; gravity = Gravity.CENTER; setTextColor(Palette.text); background = act.ripple(rounded(color, act.dp(8)), 8)
-        setOnClickListener { s.sounds.play(uz.m1.core.games.Sound.CLICK, 0f, .25f); f() }
-    } to w
+    private fun rowHeight() = act.dp(if (s.width > s.height) 46 else 62).toFloat()
+    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), (rowHeight() * (if (digits) 3.85f else 4.85f) + pad * 2).toInt())
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { if (w > 0) build() }
 
     private fun build() {
-        removeAllViews()
+        val rh = rowHeight(); val out = ArrayList<Key>(); val width = width - pad * 2
+        requestLayout(); if (width <= 0) return
+        fun line(top: Float, list: List<Triple<String, Float, Key.Kind>>, height: Float = rh) {
+            val sum = list.sumOf { it.second.toDouble() }.toFloat(); var x = pad
+            for ((t, w, k) in list) { val e = x + width * w / sum; out += Key(t, t, x, top, e, top + height, k); x = e }
+        }
+        words = if (digits || secret) emptyList() else typing.suggest(word)
+        var y = pad
+        // Takliflar qatori doim joyida turadi: tugmalar sakramaydi.
+        line(y, List(3) { Triple(words.getOrElse(it) { "" }, 1f, Key.Kind.WORD) } + Triple("✕", .42f, Key.Kind.CLOSE), rh * .85f); y += rh * .85f
         val rows = if (digits) SYMBOLS else PAGES[page]
-        for ((n, r) in rows.withIndex()) line(
-            (if (n == rows.lastIndex && !digits) listOf(key("⇧", 1.4f, if (shift) 0xFF8A5A1C.toInt() else Palette.surface) { shift = !shift; build() }) else emptyList()) +
-                r.split(" ").map { k -> val v = if (shift) k.uppercase() else k; key(v, 1f) { act.typeText(v); if (shift) { shift = false; build() } } } +
-                (if (n == rows.lastIndex) listOf(key("⌫", 1.4f, Palette.surface) { act.backspace() }) else emptyList()),
-        )
-        line(listOf(
-            key(if (digits) "ABC" else "123", 1.3f, Palette.surface) { digits = !digits; build() },
-            key(listOf("Lot", "Кир", "Рус", "Eng")[page], 1.3f, Palette.surface) { page = (page + 1) % 4; s.prefs.keyboardPage = page; digits = false; build() },
-            key("Ovoz", 1.3f, Palette.surface) { s.listen() }, key("bo‘sh joy", 3.6f) { act.typeText(" ") }, key(".", .9f) { act.typeText(".") },
-            key("Kiritish", 1.7f, 0xFF8A5A1C.toInt()) { act.enter() }, key("✕", 1f, Palette.surface) { close() },
-        ))
+        for ((n, r) in rows.withIndex()) {
+            val l = r.split(" ").map { Triple(if (shift) it.uppercase() else it, 1f, Key.Kind.LETTER) }; val last = n == rows.lastIndex
+            line(y, (if (last && !digits) listOf(Triple("⇧", 1.25f, Key.Kind.SHIFT)) else emptyList()) + l + (if (last) listOf(Triple("⌫", 1.35f, Key.Kind.DELETE)) else emptyList())); y += rh
+        }
+        line(y, listOf(Triple(if (digits) "ABC" else "123", 1.3f, Key.Kind.DIGITS), Triple(listOf("Lot", "Кир", "Рус", "Eng")[page], 1.2f, Key.Kind.LANGUAGE), Triple("Ovoz", 1.2f, Key.Kind.VOICE),
+            Triple("bo‘sh joy", 3.4f, Key.Kind.SPACE), Triple(".", .9f, Key.Kind.LETTER), Triple("Kiritish", 1.7f, Key.Kind.ENTER)))
+        keys = out; invalidate()
     }
-    private fun line(k: List<Pair<View, Float>>) = addView(LinearLayout(act).apply { for ((v, w) in k) addView(v, LayoutParams(0, act.dp(if (s.width > s.height) 40 else 52), w).apply { setMargins(act.dp(2), act.dp(2), act.dp(2), act.dp(2)) }) }, LayoutParams(MATCH, WRAP))
+
+    // ---------- Bosish ----------
+
+    private fun at(x: Float, y: Float, now: Key?): Key? = typing.pick(x, y, keys.filter { it.label.isNotEmpty() }, if (digits || secret) "" else word, now)
+
+    /** Qo'l ko'rsatkichi klaviatura ustida; koordinata shu ko'rinishga nisbatan. Yongan tugma markazini qaytaradi. */
+    fun point(hand: Int, x: Float, y: Float, now: Long): Key? {
+        val h = hover.getOrPut(hand) { Hover(null, 0, false, 0) }
+        if (h.down) {
+            // O'chirish tugmasi ushlab turilsa, takrorlanadi.
+            if (h.key?.kind == Key.Kind.DELETE && now - h.pressAt > 420 && now - h.repeatAt > 70) { h.repeatAt = now; act.backspace(); word = word.dropLast(1) }
+            return h.key
+        }
+        val k = at(x, y, h.key); if (k !== h.key) { h.key = k; invalidate() }
+        return k
+    }
+    fun press(hand: Int, now: Long) { val h = hover[hand] ?: return; if (h.down) return; h.down = true; h.pressAt = now; h.repeatAt = now; h.key?.let(::hit); invalidate() }
+    fun release(hand: Int) { hover[hand]?.let { it.down = false; invalidate() } }
+    fun leave(hand: Int) { if (hover.remove(hand) != null) invalidate() }
+    fun tap(x: Float, y: Float) { at(x, y, null)?.let(::hit) }
+
+    private fun hit(k: Key) {
+        s.sounds.play(uz.m1.core.games.Sound.CLICK, (k.cx / width - .5f), .25f); performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+        when (k.kind) {
+            Key.Kind.LETTER -> { act.typeText(k.value); if (k.value.all { it.isLetter() || it in "ʻ‘’" }) word += k.value else finish(); if (shift) shift = false }
+            Key.Kind.SPACE -> { act.typeText(" "); finish() }
+            Key.Kind.DELETE -> { act.backspace(); word = word.dropLast(1) }
+            Key.Kind.ENTER -> { finish(); act.enter() }
+            Key.Kind.SHIFT -> shift = !shift
+            Key.Kind.DIGITS -> digits = !digits
+            Key.Kind.LANGUAGE -> { page = (page + 1) % 4; s.prefs.keyboardPage = page; digits = false; word = ""; typing = Typing(Typing.words(page), s.prefs.learned) }
+            Key.Kind.VOICE -> { s.listen(); return }
+            Key.Kind.CLOSE -> { close(); return }
+            Key.Kind.WORD -> { val same = k.value.commonPrefixWith(word); repeat(word.length - same.length) { act.backspace() }; act.typeText(k.value.drop(same.length) + " "); word = k.value; finish() }
+        }
+        build()
+    }
+    private fun finish() { if (word.length > 2 && !secret && !act.privateNow()) s.prefs.learned = typing.learn(word); word = "" }
+
+    /** Oddiy barmoq bilan ham ishlaydi. */
+    override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
+        val i = e.actionIndex; val id = -1 - e.getPointerId(i); val t = e.eventTime
+        when (e.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_POINTER_DOWN -> { point(id, e.getX(i), e.getY(i), t); press(id, t) }
+            android.view.MotionEvent.ACTION_MOVE -> for (k in 0 until e.pointerCount) point(-1 - e.getPointerId(k), e.getX(k), e.getY(k), t)
+            android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_POINTER_UP -> { release(id); leave(id) }
+            android.view.MotionEvent.ACTION_CANCEL -> hover.keys.filter { it < 0 }.forEach(::leave)
+        }
+        return true
+    }
+
+    override fun onDraw(c: Canvas) {
+        val hot = hover.values.mapNotNull { h -> h.key?.let { it.label to h.down } }.toMap(); val g = act.dp(2).toFloat()
+        // Yongan tugma qo'shnilari ustida, shuning uchun oxirida chiziladi.
+        for (pass in 0..1) for (k in keys) {
+            if (k.label.isEmpty()) continue
+            val on = hot[k.label]; if ((on != null) != (pass == 1)) continue
+            val grow = if (on != null && k.w < act.dp(90)) k.w * .13f else 0f
+            p.color = when { on == true -> Palette.amber; on == false -> 0xFF3F6E9E.toInt(); k.kind == Key.Kind.ENTER || k.kind == Key.Kind.SHIFT && shift -> 0xFF8A5A1C.toInt(); k.kind == Key.Kind.LETTER || k.kind == Key.Kind.SPACE -> Palette.raised; else -> Palette.surface }
+            c.drawRoundRect(k.left + g - grow, k.top + g - grow, k.right - g + grow, k.bottom - g + grow, act.dp(9).toFloat(), act.dp(9).toFloat(), p)
+            p.color = if (on == true) 0xFF1A1206.toInt() else Palette.text
+            var size = k.h * (if (k.label.length > 2) .27f else .40f) * (1 + (if (on != null) .15f else 0f)); p.textSize = size
+            while (p.measureText(k.label) > k.w * .92f && size > 8) { size *= .92f; p.textSize = size }
+            c.drawText(k.label, k.cx, k.cy - (p.descent() + p.ascent()) / 2, p)
+        }
+    }
 
     private companion object {
         val PAGES = listOf(
-            listOf("q w e r t y u i o p", "a s d f g h j k l ‘", "oʻ gʻ z x c v b n m"),
+            listOf("q w e r t y u i o p", "a s d f g h j k l ’", "oʻ gʻ z x c v b n m"),
             listOf("й ў у к е н г ш қ з х", "ф ғ в а п р о л д ж э", "я ч с м и т ь б ю ҳ ъ"),
             listOf("й ц у к е н г ш щ з х", "ф ы в а п р о л д ж э", "я ч с м и т ь б ю ъ ё"),
             listOf("q w e r t y u i o p", "a s d f g h j k l", "z x c v b n m"),
@@ -105,7 +195,8 @@ class InkLayer(context: Context, private val s: SpaceScreen) : View(context) {
         if (active) for (h in hands) {
             if (st[h.id]?.pinching != true || s.ui.busyHands.any { it == h.id && s.ui.heldBody(it) != null }) { live.remove(h.id); continue }
             val k = live.getOrPut(h.id) { Stroke(color).also { strokes += it; if (strokes.size > 400) strokes.removeAt(0) } }
-            if (k.p.isEmpty() || (k.p.last() - h.pinchPoint).length() > .0025f) k.p += h.pinchPoint
+            val at = h.aim ?: h.pinchPoint
+            if (k.p.isEmpty() || (k.p.last() - at).length() > .0025f) k.p += at
         }
         if (strokes.isNotEmpty()) invalidate()
     }

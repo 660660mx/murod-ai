@@ -5,21 +5,34 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Masofadan boshqarish: ko'rsatkich barmoq ekranda nimaga qarab turgan bo'lsa, o'sha nishon.
- * Bosish — barmoqni havoda qisqa bukib yozish (havoda bosish) yoki nishonda ushlab turish.
- * Barmoq bukilganda nishon siljib ketmasligi uchun bosish bukilish boshlanishidagi joyga tushadi.
+ * Har qo'lning barqaror ko'rsatkichi. U barmoq uchidan emas, kaftga nisbatan o'rganilgan nuqtadan olinadi:
+ * barmoq bukilganda yoki chimchilaganda joyidan qo'zg'almaydi.
+ *
+ * Bosish uch xil: chimchilash (bosib qo'yib yuborish), barmoqni havoda bukib yozish, nishonda ushlab turish.
+ * Chimchilab siljitilsa — surish; kichik qaltirash surish hisoblanmaydi.
  */
 class AirPointer {
-    /** [x], [y] — ekran pikseli; [progress] — ushlab turish bo'yicha 0..1; [dip] — barmoq hozir bukilmoqda. */
-    data class Cursor(val hand: Int, val x: Float, val y: Float, val progress: Float, val dip: Float, val at: Vec3)
+    /** [x], [y] — ekran pikseli; [progress] — ushlab turish 0..1; [dip] — bosish 0..1; [down] — chimchilangan. */
+    data class Cursor(
+        val hand: Int, val x: Float, val y: Float, val progress: Float, val dip: Float, val at: Vec3,
+        val down: Boolean = false, val dragging: Boolean = false, val heldMs: Long = 0,
+    )
     data class Click(val hand: Int, val x: Float, val y: Float, val byDwell: Boolean, val at: Vec3)
+    /** Chimchilash boshlandi. */
+    data class Press(val hand: Int, val x: Float, val y: Float)
+    /** Chimchilash tugadi; [tap] — siljitilmagan, ya'ni bosish. */
+    data class Release(val hand: Int, val x: Float, val y: Float, val tap: Boolean, val ms: Long)
 
     private class Sample(val ms: Long, val x: Float, val y: Float, val curl: Float, val at: Vec3)
     private class S(val born: Long) {
         val past = ArrayDeque<Sample>()
-        var fx = OneEuro(1.3f, .012f); var fy = OneEuro(1.3f, .012f)
+        val fx = OneEuro(1.5f, .014f); val fy = OneEuro(1.5f, .014f)
+        var local: Vec3? = null; var lastMs = 0L; var strength = 0f
+        var closingAt = 0L; var hold: Sample? = null; var openMs = 0L
+        var down = false; var downAt = 0L; var drag = false; var gx = 0f; var gy = 0f
+        var ox = 0f; var oy = 0f
         var base = .1f; var dipAt = 0L; var lock: Sample? = null; var deepest = 0f; var last = -10_000L
-        var dwellX = 0f; var dwellY = 0f; var dwellAt = 0L; var dwellDone = false; var lastMs = 0L
+        var dwellX = 0f; var dwellY = 0f; var dwellAt = 0L; var dwellDone = false
     }
     private val states = HashMap<Int, S>()
     var tapOn = true
@@ -28,33 +41,76 @@ class AirPointer {
     /** 0,5 — katta harakat kerak, 2 — juda yengil. */
     var sensitivity = 1f
     val cursors = ArrayList<Cursor>()
+    val presses = ArrayList<Press>()
+    val releases = ArrayList<Release>()
 
-    fun reset() = states.clear()
+    fun reset() { states.clear(); cursors.clear(); presses.clear(); releases.clear() }
 
-    /** [skip] — band qo'llar. [radius] — ushlab turishda ruxsat etilgan siljish, piksel. */
+    /** [skip] — band qo'llar bosmaydi, lekin ko'rsatkichi saqlanadi. [radius] — ushlab turishda ruxsat etilgan siljish, piksel. */
     fun update(hands: List<SpaceHand>, states3: Map<Int, HandState>, view: View3, now: Long, skip: Set<Int>, radius: Float = view.width * .035f): List<Click> {
         states.keys.retainAll(hands.map { it.id }.toSet())
-        cursors.clear()
+        cursors.clear(); presses.clear(); releases.clear()
         val out = ArrayList<Click>()
+        val slop = view.focal * .0125f
         for (h in hands) {
             val s = states.getOrPut(h.id) { S(now) }
-            val st = states3[h.id]
-            if (st == null || h.id in skip || st.pinching || st.fist) { s.past.clear(); s.dipAt = 0; s.dwellAt = 0; s.fx.reset(); s.fy.reset(); continue }
-            val curl = h.curls[1]
-            val others = h.curls.drop(2).average().toFloat()
-            // Ko'rsatayotgan qo'l: ko'rsatkich ochiq, qolganlari undan ko'proq bukilgan. Bukilish paytida shakl saqlanadi.
-            val pointing = others > .30f && (s.dipAt != 0L || curl < .42f) && others > s.base + .12f
-            if (!pointing) { s.past.clear(); s.dipAt = 0; s.dwellAt = 0; s.fx.reset(); s.fy.reset(); continue }
-            val q = view.project(h.indexTip) ?: continue
-            val dt = ((now - s.lastMs) / 1000f).coerceIn(.001f, .1f); s.lastMs = now
+            val st = states3[h.id] ?: continue
+            val dt = if (s.lastMs == 0L) .016f else ((now - s.lastMs) / 1000f).coerceIn(.001f, .1f); s.lastMs = now
+            val curl = h.curls[1]; val others = h.curls.drop(2).average().toFloat()
+            val rise = (st.pinchStrength - s.strength) / dt; s.strength = lerp(s.strength, st.pinchStrength, .5f)
+
+            // Yopilish boshlandimi: chimchilash yoki barmoq bukilishi.
+            val closing = st.pinching || s.dipAt != 0L || st.pinchStrength > .80f || st.pinchStrength > .40f && rise > 2.2f || s.closingAt != 0L && st.pinchStrength > .45f
+            val tip = h.palm.inverse().apply(h.indexTip)
+            val meet = MEET.getValue(h.side) * (h.palmSize / RestHand.PALM_LENGTH)
+            val want = lerp(meet, tip, smoothstep(.10f, .34f, others - curl))
+            val old = s.local
+            s.local = if (old == null) want else if (closing) old else lerp(old, want, 1 - kotlin.math.exp(-dt / .085f))
+            val aim = h.palm.apply(s.local!!)
+            val q = view.project(aim) ?: continue
             val x = s.fx.filter(q.x, dt); val y = s.fy.filter(q.y, dt)
-            val cur = Sample(now, x, y, curl, h.indexTip)
+            val cur = Sample(now, x, y, curl, aim)
+            if (s.closingAt == 0L) { if (closing) { s.closingAt = now; s.hold = s.past.lastOrNull { now - it.ms >= 60 } ?: cur } }
+            else if (!closing && !s.down) { s.closingAt = 0; s.ox = (s.hold?.x ?: x) - x; s.oy = (s.hold?.y ?: y) - y; s.hold = null }
             s.past.addLast(cur); while (now - s.past.first().ms > 400) s.past.removeFirst()
+
+            // Chimchilash.
+            var px: Float; var py: Float
+            if (st.pinching && !s.down) {
+                val at = s.hold ?: cur
+                s.down = true; s.downAt = now; s.drag = false; s.hold = at; s.gx = x; s.gy = y; s.dipAt = 0; s.lock = null
+                if (h.id !in skip) presses += Press(h.id, at.x, at.y)
+            }
+            if (s.down) {
+                val at = s.hold!!; val dx = x - s.gx; val dy = y - s.gy; val d = kotlin.math.hypot(dx, dy)
+                // Tez bosishda qo'l biroz qimirlaydi: boshida ko'proq, keyin kamroq siljish kechiriladi.
+                val free = slop * lerp(2.7f, 1.2f, ((now - s.downAt) / 380f).coerceAtMost(1f))
+                if (!s.drag && d > free) { s.drag = true; s.gx += dx / d * free; s.gy += dy / d * free }
+                px = at.x + if (s.drag) x - s.gx else 0f; py = at.y + if (s.drag) y - s.gy else 0f
+                if (!st.pinching) {
+                    s.down = false; releases += Release(h.id, px, py, !s.drag, now - s.downAt)
+                    s.ox = px - x; s.oy = py - y; s.hold = null; s.closingAt = 0; s.last = now
+                }
+                cursors += Cursor(h.id, px, py, 0f, 1f, aim, st.pinching, s.drag, now - s.downAt)
+                s.dwellAt = 0
+                continue
+            }
+            // Qo'yib yuborilganda ko'rsatkich sakramay, o'z joyiga qaytadi.
+            val fade = kotlin.math.exp(-dt / .10f); s.ox *= fade; s.oy *= fade
+            px = x + s.ox; py = y + s.oy
+            s.hold?.let { k ->
+                // Yarim yopilgan qo'l uzoqqa siljisa, ushlab turilmaydi.
+                if (kotlin.math.hypot(x - k.x, y - k.y) > slop * 3 || now - s.closingAt > 600) { s.ox = k.x - x; s.oy = k.y - y; s.hold = null } else { px = k.x; py = k.y }
+            }
+
+            // Ko'rsatayotgan qo'l: ko'rsatkich ochiq, qolganlari undan ko'proq bukilgan. Bukilish paytida shakl saqlanadi.
+            val pointing = h.id !in skip && !st.fist && others > .30f && (s.dipAt != 0L || curl < .42f) && others > s.base + .12f
+            if (!pointing) { s.dipAt = 0; s.lock = null; s.dwellAt = 0; if (!st.fist) cursors += Cursor(h.id, px, py, 0f, st.pinchStrength * .8f, aim); continue }
             val low = s.past.minOf { it.curl }
             s.base = if (s.dipAt == 0L) lerp(s.base, min(curl, low + .05f), min(1f, dt * 5)) else s.base
             val need = .15f / sensitivity
             var dip = ((curl - s.base) / need).coerceIn(0f, 1f)
-            if (tapOn && now - s.born > 350) {
+            if (tapOn && now - s.born > 300) {
                 if (s.dipAt == 0L) {
                     if (dip > .35f && s.past.size > 3) {
                         s.dipAt = now; s.deepest = curl
@@ -67,25 +123,65 @@ class AirPointer {
                     val back = curl < s.base + (s.deepest - s.base) * .55f
                     if (s.deepest - s.base > need && back && long in 40..520) {
                         val l = s.lock!!
-                        if (now - s.last > 220) { out += Click(h.id, l.x, l.y, false, l.at); s.last = now }
-                        s.dipAt = 0; s.dwellAt = 0; s.lock = null
+                        if (now - s.last > 170) { out += Click(h.id, l.x, l.y, false, l.at); s.last = now }
+                        s.dipAt = 0; s.dwellAt = 0; s.ox = l.x - x; s.oy = l.y - y; s.lock = null
                     } else if (long > 520 || (dip < .15f && long > 60)) { s.dipAt = 0; s.lock = null; if (long > 520) s.base = curl }
                 }
             } else dip = 0f
             // Ushlab turib bosish.
             var progress = 0f
             if (dwellMs > 0 && s.dipAt == 0L) {
-                if (s.dwellAt == 0L || abs(x - s.dwellX) > radius || abs(y - s.dwellY) > radius) { s.dwellX = x; s.dwellY = y; s.dwellAt = now; s.dwellDone = false }
+                if (s.dwellAt == 0L || abs(px - s.dwellX) > radius || abs(py - s.dwellY) > radius) { s.dwellX = px; s.dwellY = py; s.dwellAt = now; s.dwellDone = false }
                 else if (!s.dwellDone) {
                     progress = ((now - s.dwellAt - 250) / dwellMs.toFloat()).coerceIn(0f, 1f)
-                    if (progress >= 1f) { s.dwellDone = true; out += Click(h.id, s.dwellX, s.dwellY, true, h.indexTip) }
+                    if (progress >= 1f) { s.dwellDone = true; out += Click(h.id, s.dwellX, s.dwellY, true, aim) }
                 }
             }
-            val shown = s.lock ?: cur
-            cursors += Cursor(h.id, shown.x, shown.y, progress, dip, h.indexTip)
+            s.lock?.let { px = it.x; py = it.y }
+            cursors += Cursor(h.id, px, py, progress, dip, aim)
         }
         return out
     }
+
+    private companion object {
+        /** Bosh va ko'rsatkich barmoq uchrashadigan joy, kaftga nisbatan. */
+        val MEET = Side.entries.associateWith { side -> HandPoser.points(side, pinch = 1f).let { p -> HandSkeleton.palmPose(p, side).inverse().apply((p[4] + p[8]) * .5f) } }
+    }
+}
+
+/**
+ * Qaysi AI nusxasi ishlaydi. Bitta qo'lda tez nusxa yetadi; ikki qo'l bir marta ko'rinsa, tez nusxaga qaytilmaydi
+ * (u bitta qo'lni ko'radi va ikkinchisi yo'qolib, ikkalasi "yopishib" qolardi). Qo'llar yaqin kelganda
+ * har kadrda kaft qidiradigan nusxa ishlaydi: kuzatuv hududlari bitta qo'lga qo'shilib ketmaydi.
+ */
+class ModelChoice {
+    enum class Kind { SOLO, PAIR, CLOSE }
+    private var pairAt = -100_000L; private var closeAt = -100_000L; private var probeAt = -100_000L; private var count = 0; private var gap = 9f
+    /** O'yin yoki klaviatura ikki qo'lni kutmoqda. */
+    var expectTwo = false
+
+    /** [hands] — so'nggi natija; masofa kaft uzunligida. */
+    fun seen(hands: List<TrackedHand>, aspect: Float, now: Long) {
+        if (hands.size >= 2) {
+            val (a, b) = hands.take(2)
+            gap = (HandMath.palmCenter(a.points, aspect) - HandMath.palmCenter(b.points, aspect)).let { Vec3(it.x, it.y, 0f).length() } / maxOf(HandMath.palmSize(a.points, aspect), HandMath.palmSize(b.points, aspect))
+            pairAt = now; if (gap < NEAR) closeAt = now
+        }
+        count = hands.size
+    }
+
+    fun next(now: Long): Kind {
+        val pair = now - pairAt < 2500; val close = now - closeAt < 900
+        return when {
+            count == 0 -> Kind.PAIR
+            close -> Kind.CLOSE
+            pair || expectTwo || count >= 2 -> Kind.PAIR
+            now - probeAt >= 150 -> { probeAt = now; Kind.PAIR }
+            else -> Kind.SOLO
+        }
+    }
+    fun reset() { pairAt = -100_000; closeAt = -100_000; probeAt = -100_000; count = 0 }
+    companion object { const val NEAR = 2.3f }
 }
 
 /** Keng fazoda ko'p oynani joylashtirish. */

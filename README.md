@@ -23,7 +23,7 @@ Birinchi ochilishda ilova o'zi o'rgatadi. Keyin: **Yana → O'rgatish**.
 
 2D rejimda ham pastdagi **qo'l** tugmasi butun ilovani qo'l bilan boshqarish imkonini beradi.
 
-2.0 dagi o'zgarishlar: `docs/YANGILIK-2.0.md`.
+2.1 dagi o'zgarishlar: `docs/YANGILIK-2.1.md`, 2.0 niki: `docs/YANGILIK-2.0.md`.
 
 ## Tuzilishi
 

@@ -81,16 +81,37 @@ class GamesTest {
         val k = Piano(); fun hand(y: Float): Pointer { val p = HandPoser.points(); val at = Vec3(-2.5f * .0182f, y, .04f); val w = p.map { it - p[8] + at }.mapIndexed { i, v -> if (i == 8) v else v + Vec3(0f, .1f, 0f) }; val h = SpaceHand(1, Side.RIGHT, w, Pose.IDENTITY, List(5) { 0f }, 1f, .4f, DepthSource.ESTIMATED, Mat4.identity(), 0, 0); return Pointer(1, at, Ray(k.camera.pos, at), false, false, false, ZERO, Quat.IDENTITY, h, null) }
         for (j in 0..20) k.go(hand(.04f - j * .0014f)); assertEquals(listOf(67), k.notes.toList())
     }
-    @Test fun `mashina tartib bilan yuradi va rulga bosim`() {
-        val g = Driving(); fun at(v: Vec3) = g.camera.pos + v - Vec3(-.075f, .055f, 0f)
-        val belt = Vec3(.020f, -.190f, -.285f); val start = Vec3(.047f, -.108f, -.420f); val hand = Vec3(.060f, -.155f, -.335f); fun gearAt(k: Int) = Vec3(.125f, -.125f, -.355f + k * .017f)
-        fun click(v: Vec3) = g.go(ptr(g, v, false, click = true))
-        click(belt); assertTrue(g.belt); click(start); assertTrue(g.on); g.pedalGas = 1f; g.go(n = 60); assertEquals("uzatmasiz yurmaydi", 0f, g.speed, .01f)
-        click(gearAt(0)); assertEquals('D', g.gear); g.go(n = 30); assertEquals("qo'l tormozi ushlaydi", 0f, g.speed, .01f); click(hand); assertFalse(g.hand); g.go(n = 150); assertTrue("${g.speed}", g.speed in 4f..14f)
-        // Rulni o'ngga (soat strelkasi bo'yicha) burish.
-        val c = Vec3(-.075f, -.115f, -.345f); val q = Quat.axis(Vec3(1f, 0f, 0f), rad(-24f)); fun rim(a: Float) = c + q.rotate(Vec3(kotlin.math.cos(a) * .075f, kotlin.math.sin(a) * .075f, 0f))
-        g.go(ptr(g, rim(2.6f), true, true)); for (k in 0..10) g.go(ptr(g, rim(2.6f - k * .06f), true)); assertTrue("${g.steer}", g.steer > .4f)
-        g.pedalGas = 0f; g.pedalBrake = 1f; g.go(n = 240); assertEquals(0f, g.speed, .01f); assertTrue(at(belt).isFinite)
+    /** Rul atrofidagi qo'l; [x], [y] — rul radiusida. */
+    private fun driver(g: Driving, id: Int, x: Float, y: Float, curl: Float = .6f, side: Side = if (x < 0) Side.LEFT else Side.RIGHT): Pointer {
+        val c = Vec3(-.108f, -.126f, -.350f); val z = g.camera.rot.inverse().rotate(c - g.camera.pos).z
+        val at = c + g.camera.rot.rotate(Vec3(x, y, 0f)) * .080f
+        val p = HandPoser.points(side, List(5) { curl }); val k = HandSkeleton.palmPose(p, side).pos; val w = p.map { it - k + at }
+        val h = SpaceHand(id, side, w, Pose(at), List(5) { curl }, .95f, .4f, DepthSource.ESTIMATED, Mat4.identity(), 0, 0)
+        return Pointer(id, at, Ray(g.camera.pos, (at - g.camera.pos).normalized()), false, false, false, ZERO, Quat.IDENTITY, h, HandState(false, 0f, false, curl < .2f, false, null, true)).also { assertTrue(z < 0) }
+    }
+    @Test fun `mashina ikki qolda oson yuradi, buriladi va toxtaydi`() {
+        val g = Driving()
+        g.go(driver(g, 1, -1f, 0f, .05f), driver(g, 2, 1f, 0f, .05f), n = 60); assertEquals("ochiq kaftda turadi", 0f, g.speed, .01f)
+        // Qo'llar aniq gardishda bo'lishi shart emas.
+        g.go(driver(g, 1, -1.6f, .3f), driver(g, 2, 1.4f, .3f), n = 400)
+        assertEquals('D', g.gear); assertTrue("${g.speed}", g.speed > 8f); assertEquals(0f, g.steer, .05f); assertEquals(0, g.fines); assertEquals(2, g.ghosts.size)
+        fun turned(a: Float, n: Int) = g.go(driver(g, 1, -1.5f * kotlin.math.cos(a), 1.5f * kotlin.math.sin(a)), driver(g, 2, 1.5f * kotlin.math.cos(a), -1.5f * kotlin.math.sin(a)), n = n)
+        turned(.3f, 20); assertTrue("o'ngga ${g.steer}", g.steer in .22f.. .38f); turned(-.3f, 20); assertTrue("chapga ${g.steer}", g.steer in -.38f..-.22f); turned(0f, 60)
+        // Bitta qo'l ekranga cho'zilsa ham rul ikkinchisida qoladi.
+        g.go(driver(g, 1, -1.5f, 0f), n = 60); assertTrue(g.speed > 5f)
+        g.go(driver(g, 1, -1.5f, 0f, .05f), driver(g, 2, 1.5f, 0f, .05f), n = 260); assertEquals(0f, g.speed, .05f)
+    }
+    @Test fun `avtopilot qoidani buzmay haydaydi, oynalarda orqa korinadi`() {
+        val g = Driving(); g.shift('D'); g.pilot(); assertTrue(g.autopilot); var seen = 0
+        repeat(60 * 120) { g.go(); if (it % 60 == 0) { if (g.rear.any { i -> i.mesh == 8 }) seen++; assertTrue(g.items.size < 620) } }
+        assertEquals("jarimasiz", 0, g.fines); assertTrue("${g.distance}", g.distance > 700); assertTrue("orqada mashina $seen", seen > 40)
+        g.shift('P'); assertEquals('D', g.gear) // yurib ketayotganda P ga o'tmaydi
+    }
+    @Test fun `oynada chap tomon chapda`() {
+        val g = Driving(); val v = g.rearView!!
+        val left = v.project(Vec3(-4f, 0f, 12f))!!.x / v.width; val m = g.meshes.getValue(16).vertices; val us = (0 until m.size / 8).map { m[it * 8 + 6] }
+        assertTrue("$left", left > us.min() && left < us.max()); assertTrue("tashqi chet kattaroq u", m.let { a -> (0 until a.size / 8).maxByOrNull { a[it * 8 + 6] }!!.let { a[it * 8] } } < 0)
+        assertTrue(v.project(Vec3(4f, 0f, 12f))!!.x / v.width < .44f)
     }
     @Test fun `hamma oyin tasodifiy harakatda buzilmaydi`() {
         for ((name, make) in Games.all) { val g = make(); val r = Random(9); var down = false; var pos = ZERO; var most = 0
@@ -99,7 +120,7 @@ class GamesTest {
                 val ray = Ray(g.camera.pos, (pos - g.camera.pos).normalized()); now += 16
                 g.update(GameInput(listOf(Pointer(1, pos, ray, down, down && !was, !down && was, Vec3(0f, .3f, -.3f), Quat.IDENTITY, h, null, if (r.nextInt(20) == 0) ray else null)), view(g), .016f, now)); most = maxOf(most, g.items.size)
                 if (n % 300 == 299) g.options().forEach { it.second() } ; assertTrue(name, g.items.all { i -> i.mesh in g.meshes && i.matrix.all { it.isFinite() } }); g.sounds.clear(); g.notes.clear() }
-            assertTrue("$name: $most", most in 1..420); g.reset() }
+            assertTrue("$name: $most", most in 1..620); g.reset() }
     }
     private fun rad(d: Float) = Math.toRadians(d.toDouble()).toFloat()
 }
