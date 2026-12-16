@@ -15,7 +15,10 @@ class Pointer(
     val clickRay: Ray? = null,
 )
 
-class GameInput(val pointers: List<Pointer>, val view: View3, val dt: Float, val nowMs: Long, val headYaw: Float = 0f, val headRoll: Float = 0f, val headX: Float = 0f) {
+/** Geympad yoki klaviatura: o'qlar -1..1. */
+class Pad(val x: Float, val y: Float, val a: Boolean, val b: Boolean)
+
+class GameInput(val pointers: List<Pointer>, val view: View3, val dt: Float, val nowMs: Long, val headYaw: Float = 0f, val headRoll: Float = 0f, val headX: Float = 0f, val pad: Pad? = null) {
     val hands get() = pointers.filter { it.hand != null }
 }
 
@@ -23,13 +26,15 @@ class GameInput(val pointers: List<Pointer>, val view: View3, val dt: Float, val
 class Item(val mesh: Int, val matrix: FloatArray, val color: FloatArray, val metal: Float = 0f, val rough: Float = .5f, val glow: Float = 0f,
     /** Yuzasida orqa kamera tasviri ko'rinadi. */
     val mirror: Boolean = false,
+    /** Yozuv yoki belgi katagi ([Glyphs]); -1 — oddiy jism. */
+    val glyph: Int = -1,
 )
 /** O'yin o'zi chizadigan qo'l: raqibniki yoki ([owner] berilsa) foydalanuvchining rulni ushlagan qo'li. */
 class GhostHand(val points: List<Vec3>, val side: Side, val color: Vec3, val owner: Int? = null)
 
 enum class Sound { CLICK, WOOD, STONE, BALL, PIN, WIN, LOSE, TURN, WHOOSH, HORN, TICK, CRASH, BELT, GEAR }
 /** Atrof ko'rinishi. */
-enum class Place { ROOM, ROAD, ALLEY, COURT }
+enum class Place { ROOM, ROAD, ALLEY, COURT, MOUNTAIN, CITY, SPACE, DUSK, CAVE, SWEET }
 
 abstract class Game(val title: String, val hint: String) {
     abstract val meshes: Map<Int, Shape>
@@ -47,6 +52,12 @@ abstract class Game(val title: String, val hint: String) {
     open val needTall = .24f
     /** Stol yoki yer balandligi; null — yo'q. */
     open val ground: Float? = 0f
+    /** Ochiq dunyo: ufq va havo rangi. */
+    open val haze: Vec3 get() = Vec3(.62f, .72f, .80f)
+    val vast get() = place == Place.ROAD || place.ordinal > 3
+    /** Soya tushadigan hudud: yarim kengligi va kameradan uzoqligi. */
+    open val shadow: Pair<Float, Float> get() = when (place) { Place.ALLEY -> .62f to 1.1f; Place.COURT -> .42f to .9f; else -> .42f to .5f }
+    open val light: Vec3 get() = Vec3(1.45f, 1.36f, 1.22f)
     open val showHands = true
     /** Ko'rsatkich halqasi chizilsinmi. */
     open val showRing = true

@@ -14,7 +14,7 @@ import kotlin.math.sin
  * burilishi bilan buriladi; ikkala kaft ochilsa, tormoz. Uzatma, tezlik, avtopilot va klip — salondagi ekranda.
  * Uchta oyna haqiqiy orqa ko'rinishni ko'rsatadi: o'sha yo'l va mashinalar orqaga qaragan kameradan chiziladi.
  */
-class Driving : Game("Mashina haydash", "Ikkala qo‘lingizni rul ushlagandek tuting: mashina yuradi. Qo‘llarni rul kabi buring. To‘xtash uchun ikkala kaftni oching.") {
+class Driving(seed: Long = System.nanoTime()): Game("Mashina haydash", "Ikkala qo‘lingizni rul ushlagandek tuting: mashina yuradi. Qo‘llarni rul kabi buring. To‘xtash uchun ikkala kaftni oching.") {
     override val place = Place.ROAD
     override val ground: Float? = null
     override val handScale = .66f
@@ -52,12 +52,12 @@ class Driving : Game("Mashina haydash", "Ikkala qo‘lingizni rul ushlagandek tu
     override val engine get() = if (gear != 'P') (.10f + rpm * .55f) else null
 
     class Other internal constructor(var s: Float, var lane: Float, var v: Float, val dir: Int, internal val c: FloatArray, val truck: Boolean) { internal var now = v }
-    private val cars = ArrayList<Other>(); private val rnd = kotlin.random.Random(System.nanoTime())
+    private val cars = ArrayList<Other>(); private val rnd = kotlin.random.Random(seed)
     private class Light(val s: Float, val phase: Float) { var done = false; var warned = false }
     private val lights = ArrayList<Light>()
 
     // ---------- Rulni ushlash ----------
-    private class Grip(val side: Side, var rim: Float, var last: Float, var openFor: Float = 0f)
+    private class Grip(val side: Side, var rim: Float, var last: Float, var openFor: Float = 0f) { var x0 = Float.NaN }
     private val grips = HashMap<Int, Grip>()
     private var tilt0 = 0f; private var pairOn = false
     override fun owns(id: Int) = id in grips
@@ -196,7 +196,12 @@ class Driving : Game("Mashina haydash", "Ikkala qo‘lingizni rul ushlagandek tu
             }
         } else if (held.size == 1) {
             val g = grips.getValue(held[0].id); val at = around(held[0], v)
-            if (at != null && at.length() > .25f) {
+            if (at != null && held[0].hand != null) {
+                // Bitta qo'l: rulni aylantirish shart emas, qo'lni chapga-o'ngga surish kifoya.
+                if (g.x0.isNaN()) g.x0 = at.x - steer / 1.45f
+                val w = (at.x - g.x0) * 1.45f; val want = if (abs(w) < .07f) 0f else w - .07f * Math.signum(w)
+                steer = lerp(steer, want.coerceIn(-1.8f, 1.8f), 1 - kotlin.math.exp(-i.dt / .05f)); if (abs(steer) < .12f) g.x0 += (at.x - g.x0) * min(1f, i.dt * .5f)
+            } else if (at != null && at.length() > .25f) {
                 val a = atan2(at.y, at.x); var d = g.last - a; while (d > PI) d -= 2 * PI.toFloat(); while (d < -PI) d += 2 * PI.toFloat()
                 if (abs(d) < .9f) steer = (steer + d * 1.15f).coerceIn(-2.4f, 2.4f); g.last = a
             }
@@ -230,10 +235,12 @@ class Driving : Game("Mashina haydash", "Ikkala qo‘lingizni rul ushlagandek tu
         var want = if (!active) 0f else if (gear == 'R') 2.6f else cruise / 3.6f * (if (pedalGas > 0) 1.35f else 1f)
         want = min(want, 30f / (1 + abs(curve(s + speed * 1.2f)) * 130))
         if (!autopilot) want *= 1 - .35f * smoothstep(.5f, 1.4f, abs(steer))
-        if (gear == 'D' && (assist || autopilot)) ahead(x)?.let { o -> val gap = o.s - s - (if (o.truck) 5.8f else 4.8f); want = min(want, max(0f, o.now + (gap - 5f) * .45f)) }
-        if (autopilot) lights.filter { it.s > s }.minByOrNull { it.s }?.let { l -> val gap = l.s - s - 5f; if (lightState(l) != 0 && gap < 45 && gap > speed * speed / 14) want = min(want, max(0f, gap * .38f)) }
+        var need = 0f // to'qnashmaslik uchun kerakli tormoz kuchi, m/s2
+        if (gear == 'D' && (assist || autopilot)) for (o in setOfNotNull(ahead(x), if (autopilot) ahead(lane) else null)) { val gap = o.s - s - (if (o.truck) 5.8f else 4.8f); want = min(want, max(0f, o.now + (gap - 5f) * .45f)); val rel = speed * speed - o.now * o.now; if (rel > 0) need = max(need, rel / (2 * max(.4f, gap - 1.2f))) }
+        if (autopilot) lights.filter { it.s > s }.minByOrNull { it.s }?.let { l -> val gap = l.s - s - 5f; if (lightState(l) != 0 && gap < 45 && (gap > speed * speed / 14 || lightState(l) == 2 && gap > 0)) want = min(want, max(0f, gap * .38f)); if (lightState(l) != 0 && gap <= 0 && speed < 6) { want = 0f; need = max(need, 4f) } }
         val v = speed * dir
         var a = if (dir == 0f) -v * .25f else ((want - v) * 1.3f).coerceIn(if (active) -5f else -2f, 3.4f)
+        if (need > 2.5f && dir > 0) a = min(a, -min(9f, need * 1.25f))
         if (braking || pedalBrake > 0) a = -7.5f
         val nv = v + a * dt; speed = (if (dir == 0f) max(0f, abs(speed) + a * dt) * Math.signum(speed) else max(0f, nv) * dir)
         if (braking && abs(speed) < .15f) speed = 0f
@@ -261,7 +268,7 @@ class Driving : Game("Mashina haydash", "Ikkala qo‘lingizni rul ushlagandek tu
     /** Avtopilot sekin mashinani quvib o'tadi va o'z yo'lagiga qaytadi. */
     private fun plan(dt: Float) {
         dodge = max(0f, dodge - dt); if (dodge > 0) return
-        fun free(l: Float) = cars.none { it.dir > 0 && abs(it.lane - l) < 2 && it.s - s in (-16f - max(0f, it.now - speed) * 4)..26f }
+        fun free(l: Float) = cars.none { it.dir > 0 && abs(it.lane - l) < 2 && it.s - s in (-18f - max(0f, it.now - speed) * 5)..(26f + max(0f, speed - it.now) * 3) }
         val slow = ahead(lane)?.let { it.s - s < 26 && it.now < cruise / 3.6f - 2 } == true
         if (lane == SLOW && slow && free(FAST)) { lane = FAST; signal = -1; signalAt = t; dodge = 4f }
         else if (lane == FAST && free(SLOW) && ahead(SLOW)?.let { it.s - s < 60 } != true) { lane = SLOW; signal = 1; signalAt = t; dodge = 4f }
@@ -278,7 +285,7 @@ class Driving : Game("Mashina haydash", "Ikkala qo‘lingizni rul ushlagandek tu
             if (c.dir > 0) {
                 lights.firstOrNull { it.s > c.s && it.s - c.s < 22 && lightState(it) != 0 }?.let { want = min(want, max(0f, (it.s - c.s - 5f) * .5f)) }
                 // Orqadagi haydovchi masofa saqlaydi.
-                if (s > c.s && abs(x - c.lane) < 2.3f) { val g = s - c.s; if (g < 26) want = min(want, max(0f, speed + (g - 13f) * .4f)) }
+                if (s > c.s && (abs(x - c.lane) < 2.5f || autopilot && abs(lane - c.lane) < 1)) { val g = s - c.s; if (g < 26) want = min(want, max(0f, speed + (g - 13f) * .4f)) }
             }
             c.now += (want - c.now).coerceIn(-7f * dt, 2.5f * dt); c.s += c.dir * c.now * dt
             val len = if (c.truck) 5.2f else 4.2f
@@ -412,7 +419,7 @@ class Driving : Game("Mashina haydash", "Ikkala qo‘lingizni rul ushlagandek tu
 
 object Games {
     val all: List<Pair<String, () -> Game>> = listOf(
-        "Shaxmat" to ::Chess, "Shashka" to ::Checkers, "Mashina haydash" to ::Driving, "Kubik-rubik" to ::Rubik, "Beshtosh" to ::FiveStones,
+        "Shaxmat" to ::Chess, "Shashka" to ::Checkers, "Mashina haydash" to { Driving() }, "Kubik-rubik" to ::Rubik, "Beshtosh" to ::FiveStones,
         "Basketbol" to ::Basketball, "Stol tennisi" to ::TableTennis, "Bouling" to ::Bowling, "Tosh-qaychi-qog‘oz" to ::RockPaperScissors, "Pianino" to ::Piano,
     )
     val hints = listOf("Kompyuter yoki do‘st bilan, 3 daraja", "Rus qoidalari, majburiy urish", "Ikki qo‘lda rul, oynalar, ekranda klip va xarita", "Aralashtirish, taymer, o‘zi yechadi", "Otib, terib, ilib oling", "60 soniya, qimirlovchi halqa", "Qo‘lingiz — raketka", "To‘liq 10 raund", "Raqib odatingizni o‘rganadi", "O‘n barmoq, uchta kuy o‘rgatadi")

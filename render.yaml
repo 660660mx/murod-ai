@@ -1,0 +1,14 @@
+# Bepul bulut server: masofadan birga o'ynash uchun. Qo'llanma: docs/SERVER.md
+services:
+  - type: web
+    name: m1-oyin
+    runtime: docker
+    plan: free
+    branch: 3d-m1
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: .
+    healthCheckPath: /
+    buildFilter:
+      paths:
+        - server/**
+        - core/src/main/kotlin/uz/m1/core/net/**

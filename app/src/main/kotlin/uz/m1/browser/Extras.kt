@@ -59,7 +59,8 @@ class AirKeyboard(private val s: SpaceScreen) : View(s.act) {
     private var keys = emptyList<Key>(); private var words = emptyList<String>()
     private var typing = Typing(Typing.words(page), s.prefs.learned)
     private var word = ""
-    private class Hover(var key: Key?, var pressAt: Long, var down: Boolean, var repeatAt: Long)
+    private class Hover(var key: Key?, var pressAt: Long, var down: Boolean, var repeatAt: Long) { val path = ArrayList<Pair<Float, Float>>(); var swipe = false; var typed = false }
+    private var tips = emptyList<FingerTaps.Tip>(); private val quiet = HashMap<Int, Long>()
     private val hover = HashMap<Int, Hover>()
     private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL) }
     private val pad = act.dp(4).toFloat()
@@ -67,12 +68,12 @@ class AirKeyboard(private val s: SpaceScreen) : View(s.act) {
     init { background = rounded(0xF2141A22.toInt(), act.dp(18)); visibility = GONE; isClickable = true }
 
     fun open() {
-        visibility = VISIBLE; s.palmMenu.visibility = GONE; word = ""; s.engine.expectTwo = true; build()
+        visibility = VISIBLE; s.palmMenu.visibility = GONE; word = ""; last = ""; choices = emptyList(); (parent as? android.view.ViewGroup)?.clipChildren = false; s.engine.expectTwo = true; build()
         // Parol maydonida taklif chiqmaydi va hech narsa eslab qolinmaydi.
         secret = false; (act.typeInto ?: act.currentTab.web)?.let { w -> if (act.typeInto != null || act.currentFocus !is android.widget.EditText) Media.secret(w) { secret = it; build() } }
     }
     private var secret = false
-    fun close() { if (visibility != VISIBLE) return; visibility = GONE; hover.clear(); act.typeInto = null; s.engine.expectTwo = s.gameView != null }
+    fun close() { if (visibility != VISIBLE) return; visibility = GONE; hover.clear(); tips = emptyList(); act.typeInto = null; s.engine.expectTwo = s.gameView != null }
 
     private fun rowHeight() = act.dp(if (s.width > s.height) 46 else 62).toFloat()
     override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), (rowHeight() * (if (digits) 3.85f else 4.85f) + pad * 2).toInt())
@@ -85,7 +86,7 @@ class AirKeyboard(private val s: SpaceScreen) : View(s.act) {
             val sum = list.sumOf { it.second.toDouble() }.toFloat(); var x = pad
             for ((t, w, k) in list) { val e = x + width * w / sum; out += Key(t, t, x, top, e, top + height, k); x = e }
         }
-        words = if (digits || secret) emptyList() else typing.suggest(word)
+        words = if (digits || secret) emptyList() else if (word.isEmpty()) choices else typing.suggest(word)
         var y = pad
         // Takliflar qatori doim joyida turadi: tugmalar sakramaydi.
         line(y, List(3) { Triple(words.getOrElse(it) { "" }, 1f, Key.Kind.WORD) } + Triple("✕", .42f, Key.Kind.CLOSE), rh * .85f); y += rh * .85f
@@ -107,6 +108,11 @@ class AirKeyboard(private val s: SpaceScreen) : View(s.act) {
     fun point(hand: Int, x: Float, y: Float, now: Long): Key? {
         val h = hover.getOrPut(hand) { Hover(null, 0, false, 0) }
         if (h.down) {
+            h.path += x to y
+            val k0 = h.key
+            // Chimchilab harflar ustidan surilsa — butun so'z bir harakatda yoziladi.
+            if (!h.swipe && k0 != null && k0.kind == Key.Kind.LETTER && !digits && !secret && kotlin.math.hypot(x - h.path[0].first, y - h.path[0].second) > k0.w * 1.15f) { h.swipe = true; if (h.typed) { act.backspace(); word = word.dropLast(k0.value.length); h.typed = false } }
+            if (h.swipe) { invalidate(); return k0 }
             // O'chirish tugmasi ushlab turilsa, takrorlanadi.
             if (h.key?.kind == Key.Kind.DELETE && now - h.pressAt > 420 && now - h.repeatAt > 70) { h.repeatAt = now; act.backspace(); word = word.dropLast(1) }
             return h.key
@@ -114,12 +120,31 @@ class AirKeyboard(private val s: SpaceScreen) : View(s.act) {
         val k = at(x, y, h.key); if (k !== h.key) { h.key = k; invalidate() }
         return k
     }
-    fun press(hand: Int, now: Long) { val h = hover[hand] ?: return; if (h.down) return; h.down = true; h.pressAt = now; h.repeatAt = now; h.key?.let(::hit); invalidate() }
-    fun release(hand: Int) { hover[hand]?.let { it.down = false; invalidate() } }
+    fun press(hand: Int, now: Long) {
+        val h = hover[hand] ?: return; if (h.down || now < (quiet[hand] ?: 0)) return
+        quiet[hand] = now + 220; h.down = true; h.pressAt = now; h.repeatAt = now; h.swipe = false; h.path.clear(); val k = h.key; h.typed = k?.kind == Key.Kind.LETTER
+        if (k != null) { h.path += k.cx to k.cy; hit(k) }
+        invalidate()
+    }
+    private fun swiped(h: Hover) {
+        val l = typing.swipe(h.path, keys); if (l.isEmpty()) { build(); return }
+        val up = shift; if (word.isNotEmpty()) { act.typeText(" "); finish() }
+        val w = if (up) l[0].replaceFirstChar { it.uppercase() } else l[0]; act.typeText("$w "); shift = false; last = w; choices = l.drop(1); word = ""; s.prefs.learned = if (act.privateNow()) s.prefs.learned else typing.learn(l[0])
+        s.sounds.play(uz.m1.core.games.Sound.CLICK, 0f, .3f); build()
+    }
+    /** Surib yozilgan oxirgi so'z va uning o'rniga taklif qilinadiganlari. */
+    private var last = ""; private var choices = emptyList<String>()
+
+    /** Barmoqlar: har biri o'zi turgan tugmani bosadi, pianinodagidek. Koordinatalar shu ko'rinishniki. */
+    fun fingers(now: List<FingerTaps.Tip>) { if (now.isNotEmpty() || tips.isNotEmpty()) { tips = now; invalidate() } }
+    fun fingerTap(t: FingerTaps.Tip, now: Long) { if (now < (quiet[t.hand] ?: 0)) return; quiet[t.hand] = now + 130; flash = at(t.x, t.y, null); flashAt = now; flash?.let(::hit) }
+    private var flash: Key? = null; private var flashAt = 0L
+    fun release(hand: Int) { hover[hand]?.let { if (it.down && it.swipe) swiped(it); it.down = false; it.swipe = false; it.path.clear(); invalidate() } }
     fun leave(hand: Int) { if (hover.remove(hand) != null) invalidate() }
     fun tap(x: Float, y: Float) { at(x, y, null)?.let(::hit) }
 
     private fun hit(k: Key) {
+        if (k.kind != Key.Kind.WORD) { choices = emptyList(); last = "" }
         s.sounds.play(uz.m1.core.games.Sound.CLICK, (k.cx / width - .5f), .25f); performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
         when (k.kind) {
             Key.Kind.LETTER -> { act.typeText(k.value); if (k.value.all { it.isLetter() || it in "ʻ‘’" }) word += k.value else finish(); if (shift) shift = false }
@@ -131,7 +156,7 @@ class AirKeyboard(private val s: SpaceScreen) : View(s.act) {
             Key.Kind.LANGUAGE -> { page = (page + 1) % 4; s.prefs.keyboardPage = page; digits = false; word = ""; typing = Typing(Typing.words(page), s.prefs.learned) }
             Key.Kind.VOICE -> { s.listen(); return }
             Key.Kind.CLOSE -> { close(); return }
-            Key.Kind.WORD -> { val same = k.value.commonPrefixWith(word); repeat(word.length - same.length) { act.backspace() }; act.typeText(k.value.drop(same.length) + " "); word = k.value; finish() }
+            Key.Kind.WORD -> if (word.isEmpty() && last.isNotEmpty()) { repeat(last.length + 1) { act.backspace() }; act.typeText(k.value + " "); choices = choices.filter { it != k.value } + last; last = k.value } else { val same = k.value.commonPrefixWith(word); repeat(word.length - same.length) { act.backspace() }; act.typeText(k.value.drop(same.length) + " "); word = k.value; finish() }
         }
         build()
     }
@@ -150,7 +175,8 @@ class AirKeyboard(private val s: SpaceScreen) : View(s.act) {
     }
 
     override fun onDraw(c: Canvas) {
-        val hot = hover.values.mapNotNull { h -> h.key?.let { it.label to h.down } }.toMap(); val g = act.dp(2).toFloat()
+        val lit = if (android.os.SystemClock.uptimeMillis() - flashAt < 140) flash?.label else null
+        val hot = (if (lit != null) mapOf(lit to true) else emptyMap()) + hover.values.mapNotNull { h -> h.key?.let { it.label to h.down } }.toMap(); val g = act.dp(2).toFloat()
         // Yongan tugma qo'shnilari ustida, shuning uchun oxirida chiziladi.
         for (pass in 0..1) for (k in keys) {
             if (k.label.isEmpty()) continue
@@ -163,6 +189,13 @@ class AirKeyboard(private val s: SpaceScreen) : View(s.act) {
             while (p.measureText(k.label) > k.w * .92f && size > 8) { size *= .92f; p.textSize = size }
             c.drawText(k.label, k.cx, k.cy - (p.descent() + p.ascent()) / 2, p)
         }
+        // Surilayotgan iz va barmoq uchlari.
+        p.style = Paint.Style.STROKE; p.strokeWidth = act.dp(5).toFloat(); p.strokeCap = Paint.Cap.ROUND; p.color = 0xCCFFB454.toInt()
+        for (h in hover.values) if (h.swipe) for (i in 1 until h.path.size) c.drawLine(h.path[i - 1].first, h.path[i - 1].second, h.path[i].first, h.path[i].second, p)
+        for (t in tips) { p.strokeWidth = act.dp(2).toFloat(); p.color = if (t.press > .5f) Palette.amber else 0xCC9CD0FF.toInt(); c.drawCircle(t.x, t.y, act.dp(9) * (1 - .45f * t.press), p) }
+        p.style = Paint.Style.FILL
+        // Yozilayotgan so'z klaviaturaning o'zida ko'rinadi: ko'z maydonga qarab yugurmaydi.
+        if (word.isNotEmpty()) { p.textSize = act.dp(17).toFloat(); val w = p.measureText(word); p.color = 0xF2141A22.toInt(); c.drawRoundRect(width / 2f - w / 2 - act.dp(12), -act.dp(30).toFloat(), width / 2f + w / 2 + act.dp(12), act.dp(2).toFloat(), act.dp(10).toFloat(), act.dp(10).toFloat(), p); p.color = Palette.amber; c.drawText(word, width / 2f, -act.dp(9).toFloat(), p) }
     }
 
     private companion object {

@@ -2,6 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
@@ -41,6 +42,15 @@
 
         <!-- ARCore ixtiyoriy: bo'lmasa giroskop ishlatiladi. -->
         <meta-data android:name="com.google.ar.core" android:value="optional" />
+
+        <!-- "Do'stga ilovani yuborish": faqat shu bitta fayl, vaqtinchalik ruxsat bilan. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="uz.m1.browser.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/share" />
+        </provider>
 
         <activity
             android:name=".MainActivity"

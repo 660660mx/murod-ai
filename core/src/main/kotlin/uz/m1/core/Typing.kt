@@ -67,6 +67,45 @@ class Typing(words: List<String>, learned: Map<String, Int> = emptyMap()) {
         return list.map { if (up) it.replaceFirstChar { c -> c.uppercase() } else it }
     }
 
+    /** So'z qaysi tugmalardan o'tadi: `oʻ` va `gʻ` — bitta tugma. */
+    private fun trail(w: String, at: Map<String, Key>): List<Key>? {
+        val out = ArrayList<Key>(); var i = 0
+        while (i < w.length) {
+            val two = if (i + 1 < w.length) at[w.substring(i, i + 2)] else null
+            val k = two ?: at[w[i].toString()] ?: return null
+            if (out.lastOrNull() !== k) out += k
+            i += if (two != null) 2 else 1
+        }
+        return out
+    }
+    private fun even(p: List<Pair<Float, Float>>, n: Int): List<Pair<Float, Float>> {
+        val len = FloatArray(p.size); for (i in 1 until p.size) len[i] = len[i - 1] + kotlin.math.hypot(p[i].first - p[i - 1].first, p[i].second - p[i - 1].second)
+        val all = len.last(); if (all < 1e-3f) return List(n) { p[0] }
+        var k = 0
+        return List(n) { i -> val d = all * i / (n - 1); while (k < p.size - 2 && len[k + 1] < d) k++; val u = ((d - len[k]) / (len[k + 1] - len[k]).coerceAtLeast(1e-4f)).coerceIn(0f, 1f); lerp(p[k].first, p[k + 1].first, u) to lerp(p[k].second, p[k + 1].second, u) }
+    }
+
+    /**
+     * Surib yozish: barmoqlarni chimchilab harflar ustidan bir harakatda o'tiladi va butun so'z yoziladi.
+     * [path] — ko'rsatkich yo'li. Eng mos uchta so'z qaytadi, birinchisi yoziladi.
+     */
+    fun swipe(path: List<Pair<Float, Float>>, keys: List<Key>, n: Int = 3): List<String> {
+        if (path.size < 3) return emptyList()
+        val letters = keys.filter { it.kind == Key.Kind.LETTER }; val at = letters.associateBy { it.value.lowercase() }; val unit = letters.minOf { it.w }
+        fun far(k: Key, p: Pair<Float, Float>) = kotlin.math.hypot((k.cx - p.first) / unit, (k.cy - p.second) / (k.h))
+        val mine = even(path, 40); val out = ArrayList<Pair<String, Float>>()
+        for (w in all()) {
+            if (w.length < 2) continue
+            val t = trail(w, at) ?: continue
+            if (t.size < 2 || far(t.first(), path.first()) > 1.25f || far(t.last(), path.last()) > 1.25f) continue
+            val ideal = even(t.map { it.cx to it.cy }, 40); var sum = 0f
+            for (i in mine.indices) { val e = if (i == 0 || i == 39) 2f else 1f; sum += e * kotlin.math.hypot((mine[i].first - ideal[i].first) / unit, (mine[i].second - ideal[i].second) / unit) }
+            val cost = sum / 42 - .030f * ln(weight(w) * 1000 + 1)
+            if (cost < .95f) out += w to cost
+        }
+        return out.sortedBy { it.second }.map { it.first }.take(n)
+    }
+
     /** Yozilgan so'z eslab qolinadi; qaytgani saqlanadi. */
     fun learn(word: String): Map<String, Int> {
         val w = word.lowercase().trim()
@@ -92,7 +131,16 @@ class Typing(words: List<String>, learned: Map<String, Int> = emptyMap()) {
             }
             return p[b.length]
         }
-        fun words(page: Int): List<String> = when (page) { 0 -> UZ + WEB; 1 -> UZ.map(::cyrillic); 2 -> RU; else -> EN + WEB }
+        /** O'zbek so'ziga qo'shimchalar qo'shib, lug'at kengaytiriladi: kitob → kitobni, kitoblar, kitobimiz... */
+        private val FULL by lazy {
+            val out = LinkedHashSet(UZ); val ends = listOf("ni", "ga", "da", "dan", "ning", "lar", "i", "im", "ing", "larni", "lari", "imiz", "lik", "chi", "larga", "larda", "mi")
+            val stems = UZ.filter { it.length >= 3 && it.last().isLetter() && !it.endsWith("di") && !it.endsWith("ish") && !it.endsWith("ing") && !it.endsWith("lar") && !it.endsWith("ni") && !it.endsWith("ga") && !it.endsWith("da") }
+            for (e in ends) for (w in stems) { val vowel = w.last() in "aeiou"; out += if (e[0] == 'i' && vowel) w + (if (e == "i") "si" else e.drop(1)) else w + e }
+            val verbs = UZ.filter { it.endsWith("ish") && it.length > 4 }.map { it.dropLast(3) }
+            for (e in listOf("di", "dim", "dingiz", "aman", "asiz", "adi", "amiz", "ing", "moqda", "yapti", "yapman", "ib", "gan", "sa", "mang", "madi", "maydi")) for (v in verbs) out += v + e
+            out.toList()
+        }
+        fun words(page: Int): List<String> = when (page) { 0 -> FULL + WEB; 1 -> FULL.map(::cyrillic); 2 -> RU; else -> EN + WEB }
 
         /** O'zbek lotinidan kirillga. */
         fun cyrillic(w: String): String {

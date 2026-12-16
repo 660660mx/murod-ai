@@ -62,7 +62,7 @@ float shadow(vec3 p, vec3 n){
 #if SAMPLES > 0
   vec4 q = uShadowMat*vec4(p+n*.0022,1.);
   vec3 s = q.xyz*.5+.5;
-  if(s.x<0.||s.y<0.||s.x>1.||s.y>1.||s.z>1.) return 1.;
+  vec2 m=min(s.xy,1.-s.xy); float side=smoothstep(.022,.07,min(m.x,m.y)); if(side<=0.||s.z>1.) return 1.;
   float a = noise1(gl_FragCoord.xy)*6.2832;
   mat2 rot = mat2(cos(a),sin(a),-sin(a),cos(a));
   float bias = .0012/uShadowRange + .0015/uShadowRange*(1.-abs(dot(n,uLightDir)));
@@ -77,7 +77,7 @@ float shadow(vec3 p, vec3 n){
   float lit=0.;
   for(int i=0;i<SAMPLES;i++) lit += step(s.z-bias,texture(uShadowMap,s.xy+rot*DISC[i]*radius).r);
   lit /= float(SAMPLES);
-  return 1.-(1.-lit)*mix(1.,.35,smoothstep(.02,.35,gap));
+  return 1.-(1.-lit)*side*mix(1.,.35,smoothstep(.02,.35,gap));
 #else
   return 1.;
 #endif
@@ -200,6 +200,23 @@ void main(){
   gl_Position=uViewProj*p;
 }"""
 
+    /** Ko'p nusxali chizish: bir xil shakldagi yuzlab narsa bitta buyruq bilan chiziladi. */
+    private const val INSTANCE = """
+layout(location=3) in mat4 aModel; layout(location=7) in vec4 aColor; layout(location=8) in vec4 aLook; layout(location=9) in vec4 aCell;
+uniform mat4 uViewProj;"""
+    fun thingVertex() = head(0) + """
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNormal;
+layout(location=2) in vec2 aUv;""" + INSTANCE + """
+out vec3 vPos; out vec3 vNormal; out vec2 vUv; out vec4 vColor; out vec4 vLook; out vec4 vCell;
+void main(){
+  vec4 p=aModel*vec4(aPos,1.); vPos=p.xyz; vUv=aUv; vColor=aColor; vLook=aLook; vCell=aCell;
+  mat3 r=mat3(aModel);
+  vNormal=normalize(mat3(cross(r[1],r[2]),cross(r[2],r[0]),cross(r[0],r[1]))*aNormal);
+  gl_Position=uViewProj*p;
+}"""
+    fun shadowThingVertex() = head(0) + "layout(location=0) in vec3 aPos;" + INSTANCE + "\nvoid main(){ gl_Position=uViewProj*aModel*vec4(aPos,1.); }"
+
     /**
      * Veb-oyna yuzasi: sahifaning o'zi pastdagi qatlamda, bu yerda faqat unga tushgan soya chiziladi
      * va chuqurlik yoziladi — orqadagi barmoq shu tufayli berkiladi.
@@ -237,13 +254,20 @@ void main(){
 
     fun objectFragment(samples: Int) = head(samples) + LIGHTING + """
 in vec3 vPos; in vec3 vNormal; in vec2 vUv;
-uniform vec4 uColor; uniform float uMetal; uniform float uRough; uniform float uHighlight; uniform float uGlow; uniform float uFog;
+in vec4 vColor; in vec4 vLook; in vec4 vCell; uniform float uFog; uniform vec3 uFogColor;
+#define uColor vColor
+#define uMetal vLook.x
+#define uRough vLook.y
+#define uGlow vLook.z
+#define uHighlight vLook.w
 uniform sampler2D uTex; uniform float uHasTex; uniform float uFlat;
 out vec4 outColor;
 void main(){
   // Oyna va orqa kamera tasviri: tayyor rasm, yorug'lik qayta hisoblanmaydi.
   if(uFlat>.5){ outColor=vec4(texture(uTex,vUv).rgb*uColor.rgb*.96,1.); return; }
   vec3 v=normalize(uEye-vPos), n=normalize(vNormal); if(dot(n,v)<0.) n=-n;
+  // Yozuv va belgilar: umumiy rasmdan bitta katak olinadi.
+  if(vCell.w>.5){ vec4 t=texture(uTex,vCell.xy+vUv*vCell.z); vec3 k=vCell.w>1.5?pow(t.rgb/max(t.a,.01),vec3(2.2))*uColor.rgb:uColor.rgb; float a=t.a*uColor.a; if(a<.04) discard; k=k*(.55+.45*max(dot(n,uLightDir),0.))*(1.+uGlow); outColor=vec4(tone(k)*a,a); return; }
   vec4 c=uColor; if(uHasTex>.5){ vec4 t=texture(uTex,vUv); c*=vec4(pow(t.rgb,vec3(2.2)),t.a); }
   if(c.a<.02) discard;
   float lit=shadow(vPos,n), ao=contact(vPos,n);
@@ -256,7 +280,7 @@ void main(){
   col+=vec3(1.,.46,.09)*uHighlight*(.10+.6*pow(1.-max(dot(n,v),0.),2.5));
   col+=c.rgb*uGlow;
   // Yo'lda uzoqdagi narsa havo rangiga singadi.
-  if(uFog>0.) col=mix(col,vec3(.62,.72,.80),uFog*(1.-exp(-length(uEye-vPos)*.0085)));
+  if(uFog>0.) col=mix(col,uFogColor,uFog*(1.-exp(-max(0.,length(uEye-vPos)-12.)*.009)));
   outColor=vec4(tone(col)*c.a,c.a);
 }"""
 
@@ -345,6 +369,16 @@ void main(){
   if(uPlace==4){ // yo'l: osmon va ufq
     float a=atan(d.x,-d.z); col=skyDay(d); float m=ridge(a,2.,2.6)*.13-.01; if(d.y<m) col=mix(vec3(.16,.27,.18),vec3(.62,.72,.80),.5); if(d.y<-.005) col=mix(vec3(.24,.36,.14),vec3(.62,.72,.80),exp(d.y*16.)*.8);
     outColor=vec4(pow(clamp(col,0.,1.),vec3(1./2.2)),1.); return; }
+  if(uPlace>=7){ // ochiq osmon: o'yin dunyolari
+    float a=atan(d.x,-d.z); vec3 hz=uTint;
+    if(uPlace==7){ col=skyDay(d); float m=ridge(a,2.,2.6)*.15-.01; if(d.y<m) col=mix(hz*.55,hz,.45); }
+    else if(uPlace==8) col=d.y>-.05?city(vec3(d.x,max(d.y,0.),d.z))*1.6:hz;
+    else if(uPlace==9) col=space(d)*1.5;
+    else if(uPlace==10){ float y=clamp(d.y,0.,1.); col=mix(hz*1.5,vec3(.06,.05,.14),pow(y,.45)); vec3 s=normalize(vec3(-.35,.10,-.93)); float k=max(dot(d,s),0.); col+=vec3(1.5,.62,.22)*(pow(k,700.)*3.+pow(k,9.)*.45); col+=vec3(.8,.35,.22)*smoothstep(.45,.8,fbm(vec2(a*2.6,d.y*11.)))*(1.-y)*.5; float m=ridge(a,3.,3.1)*.17-.01; if(d.y<m) col=mix(vec3(.05,.03,.06),hz,.35); }
+    else if(uPlace==11){ float y=d.y*.5+.5; col=hz*(.12+.55*pow(max(1.-abs(d.y),0.),3.))*(.7+.6*fbm(vec2(a*3.,d.y*4.))); }
+    else { float y=clamp(d.y,0.,1.); col=mix(vec3(1.,.80,.72),vec3(.30,.55,.95),pow(y,.5)); col=mix(col,vec3(1.),smoothstep(.5,.75,fbm(vec2(a*2.,d.y*6.+1.)))*.7*smoothstep(0.,.15,d.y)); }
+    if(d.y<0.) col=mix(hz*.8,col,uPlace==9||uPlace==11?1.:exp(d.y*14.));
+    outColor=vec4(pow(clamp(col,0.,1.),vec3(1./2.2))+(h1(gl_FragCoord.xy)-.5)/255.,1.); return; }
   bool hall=uPlace>=5; float fl=table-(uPlace==5?.045:uPlace==6?0.:.74);
   vec3 lo=hall?vec3(-2.4,fl,-4.6):vec3(-2.3,fl,-3.0), hi=hall?vec3(2.4,fl+2.5,2.2):vec3(2.3,fl+2.6,2.2);
   vec3 t3=(mix(lo,hi,step(0.,d))-o)/(d+vec3(equal(d,vec3(0.)))*1e-5); float t=min(min(t3.x,t3.y),t3.z); vec3 p=o+d*t; vec3 sun=normalize(vec3(-.45,.75,.65));

@@ -235,9 +235,9 @@ class HandPredictor {
     /** Ekranga chiqish vaqti ham hisobga olinadi. */
     var displayMs = 26L
 
-    fun clear() = motions.clear()
+    @Synchronized fun clear() = motions.clear()
 
-    fun push(hands: List<SpaceHand>) {
+    @Synchronized fun push(hands: List<SpaceHand>) {
         val ids = hands.map { it.id }.toSet(); val born = hands.filter { it.id !in motions }
         motions.values.removeAll { m ->
             if (m.hand.id in ids) { m.missing = false; m.missAt = 0; return@removeAll false }
@@ -266,10 +266,10 @@ class HandPredictor {
         }
     }
 
-    fun velocity(id: Int): Vec3 = motions[id]?.v?.get(Lm.MIDDLE_MCP) ?: ZERO
+    @Synchronized fun velocity(id: Int): Vec3 = motions[id]?.v?.get(Lm.MIDDLE_MCP) ?: ZERO
 
     /** [nowMs] dagi holat. Kuzatuv [STALE_MS] dan uzoq jim qolsa, qo'l yo'qoladi. */
-    fun at(nowMs: Long): List<SpaceHand> {
+    @Synchronized fun at(nowMs: Long): List<SpaceHand> {
         val frame = ((nowMs - lastRender).coerceIn(1, 50)) / 1000f
         lastRender = nowMs
         val out = ArrayList<SpaceHand>()

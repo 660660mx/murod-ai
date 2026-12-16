@@ -13,6 +13,7 @@ import android.opengl.GLES30.*
 import android.opengl.GLUtils
 import android.util.Log
 import android.view.TextureView
+import uz.m1.core.games.Glyphs
 import uz.m1.core.HandMesh
 import uz.m1.core.HandSkeleton
 import uz.m1.core.LightEstimate
@@ -36,7 +37,7 @@ import java.nio.IntBuffer
 
 class QuadDraw(val pose: Pose, val w: Float, val h: Float, val edge: FloatArray)
 /** [color] berilsa, to'rning o'z rangi o'rniga ishlatiladi (o'yinlar). */
-class ObjectDraw(val mesh: Int, val matrix: FloatArray, val highlight: Float, val color: FloatArray? = null, val metal: Float = 0f, val rough: Float = .5f, val glow: Float = 0f, val mirror: Boolean = false)
+class ObjectDraw(val mesh: Int, val matrix: FloatArray, val highlight: Float, val color: FloatArray? = null, val metal: Float = 0f, val rough: Float = .5f, val glow: Float = 0f, val mirror: Boolean = false, val glyph: Int = -1)
 /** Orqa ko'rinish: shu kameradan chizilgan rasm oynalar yuzasiga tushadi. */
 class RearDraw(val view: View3, val objects: List<ObjectDraw>)
 /** Virtual muhit; [place] — Shaders.ENV_FRAGMENT dagi raqam. */
@@ -51,8 +52,11 @@ class Scene(
     val glowPos: Vec3, val glowColor: Vec3, val floorY: Float?, val grid: Float, val real: Float,
     val tier: Tier, val scale: Float, val shadowPower: Float,
     val env: EnvDraw? = null, val fog: Float = 0f, val far: Float = 30f, val shadowHalf: Float = .40f, val shadowDepth: Float = .5f, val lightWorld: Vec3? = null,
-    val rear: RearDraw? = null,
-)
+    val rear: RearDraw? = null, val fogColor: Vec3 = Vec3(.62f, .72f, .80f),
+) {
+    /** Shu sahna, faqat qo'llar yangi: asosiy oqim band bo'lsa ham qo'l silliq yuradi. */
+    fun with(h: List<HandDraw>) = Scene(view, windows, objects, buttons, h, markers, tips, light, glowPos, glowColor, floorY, grid, real, tier, scale, shadowPower, env, fog, far, shadowHalf, shadowDepth, lightWorld, rear, fogColor)
+}
 
 /** ARCore kabi GL oqimida ishlaydigan kamera manbasi. */
 interface GlCamera {
@@ -90,6 +94,11 @@ class GlStage(private val front: TextureView, private val back: TextureView, pri
     @Volatile var gpuMs = 0f; private set
     @Volatile var ready = false; private set
 
+    /** Asosiy oqim kechiksa, shu funksiya qo'llarning hozirgi holatini beradi (GL oqimida chaqiriladi). */
+    @Volatile var hands: (() -> List<HandDraw>?)? = null
+    /** Yangi kadrni shuncha kutadi, ms; ekran tezligiga qarab belgilanadi. */
+    @Volatile var patience = 22L
+
     fun draw(s: Scene) { synchronized(lock) { scene = s; lock.notifyAll() } }
     fun post(job: () -> Unit) { synchronized(lock) { if (!quit) { jobs.addLast(job); lock.notifyAll() } } }
     fun setCamera(c: GlCamera?) = post {
@@ -108,17 +117,21 @@ class GlStage(private val front: TextureView, private val back: TextureView, pri
             createEgl()
             setup()
             ready = true
+            var last: Scene? = null; var spare = 0
             while (true) {
                 var s: Scene?
                 val work = ArrayList<() -> Unit>()
                 synchronized(lock) {
-                    while (!quit && scene == null && jobs.isEmpty()) lock.wait()
+                    // Oxirgi kadrdan keyin vaqtida yangisi kelmasa, o'sha sahna yangi qo'l holati bilan chiziladi.
+                    val live = last?.hands?.isNotEmpty() == true && hands != null && camera == null && spare < 12
+                    if (!quit && scene == null && jobs.isEmpty()) { if (live) lock.wait(patience) else while (!quit && scene == null && jobs.isEmpty()) lock.wait() }
                     if (quit) return@run
                     s = scene; scene = null
                     work += jobs; jobs.clear()
                 }
                 work.forEach { it() }
-                s?.let(::frame)
+                if (s != null) { last = s; spare = 0; frame(s!!) }
+                else if (work.isEmpty()) { val l = last; val h = hands?.let { f -> runCatching { f() }.getOrNull() }; spare++; if (l != null && !h.isNullOrEmpty()) frame(l.with(h)) }
             }
         } catch (e: Throwable) {
             Log.e(TAG, "GL", e)
@@ -221,7 +234,7 @@ class GlStage(private val front: TextureView, private val back: TextureView, pri
         val hand = Program(Shaders.handVertex(), Shaders.handFragment(samples))
         val window = Program(Shaders.objectVertex(), Shaders.windowFragment(samples))
         val floor = Program(Shaders.objectVertex(), Shaders.floorFragment(samples))
-        val thing = Program(Shaders.objectVertex(), Shaders.objectFragment(samples))
+        val thing = Program(Shaders.thingVertex(), Shaders.objectFragment(samples))
         fun free() = listOf(hand, window, floor, thing).forEach { glDeleteProgram(it.id) }
     }
 
@@ -250,7 +263,7 @@ class GlStage(private val front: TextureView, private val back: TextureView, pri
         onInfo(glGetString(GL_RENDERER).orEmpty(), gl[0], gl[1])
         marker = Program(Shaders.objectVertex(), Shaders.markerFragment())
         shadowHand = Program(Shaders.shadowHandVertex(), Shaders.shadowFragment())
-        shadowThing = Program(Shaders.shadowObjectVertex(), Shaders.shadowFragment())
+        shadowThing = Program(Shaders.shadowThingVertex(), Shaders.shadowFragment())
         quad = mesh(floatArrayOf(
             -.5f, -.5f, 0f, 0f, 0f, 1f, 0f, 1f, .5f, -.5f, 0f, 0f, 0f, 1f, 1f, 1f, .5f, .5f, 0f, 0f, 0f, 1f, 1f, 0f, -.5f, .5f, 0f, 0f, 0f, 1f, 0f, 0f,
         ), intArrayOf(0, 1, 2, 0, 2, 3), OBJECT, Shape.STRIDE)
@@ -402,10 +415,9 @@ class GlStage(private val front: TextureView, private val back: TextureView, pri
         glUseProgram(p.id)
         p.mat("uViewProj", Mat4.mul(r.view.projection(.05f, s.far), r.view.worldToCamera.matrix())); p.v3("uEye", r.view.camera.pos); p.v3("uLightDir", light)
         p.v3("uLightColor", s.light.color); p.v3("uAmbient", s.light.ambient); p.v3("uGlowPos", s.glowPos); p.v3("uGlowColor", s.glowColor); p.f("uShadowPower", 0f); p.i("uTipCount", 0)
-        p.i("uShadowMap", 0); p.i("uTex", 2); p.f("uHasTex", 0f); p.f("uFlat", 0f); p.f("uHighlight", 0f); p.f("uFog", s.fog)
+        p.i("uShadowMap", 0)
         if (shadowSize > 0) { glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, shadowTexture[0]); p.mat("uShadowMat", shadowMatrix(s, light)); p.f("uShadowRange", RANGE) }
-        glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, frameTexture)
-        for (o in r.objects) { val m = meshes[o.mesh] ?: continue; p.mat("uModel", o.matrix); p.v4("uColor", o.color ?: m.color); p.f("uMetal", o.metal); p.f("uRough", o.rough); p.f("uGlow", o.glow); drawMesh(m) }
+        things(p, batch(r.objects), s)
         glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, (front.width * s.scale).toInt(), (front.height * s.scale).toInt())
     }
 
@@ -425,6 +437,61 @@ class GlStage(private val front: TextureView, private val back: TextureView, pri
         glDisableVertexAttribArray(0); glEnable(GL_DEPTH_TEST)
     }
 
+    // ---------- Ko'p nusxali chizish ----------
+
+    private class Batch(val mesh: Mesh, val mirror: Boolean, val glyph: Boolean, val from: Int, val count: Int)
+    private var pile = FloatArray(28 * 256); private var pileBuffer: FloatBuffer = floats(pile); private val pileId = IntArray(1)
+    private val order = LinkedHashMap<Long, ArrayList<ObjectDraw>>()
+    /** Bir xil shakllar bitta to'plamga yig'iladi: minglab narsa bir necha o'nta buyruq bilan chiziladi. */
+    private fun batch(list: List<ObjectDraw>, buttons: List<ButtonDraw> = emptyList()): List<Batch> {
+        order.values.forEach { it.clear() }
+        for (o in list) order.getOrPut(o.mesh.toLong() * 4 + (if (o.mirror) 1 else 0) + (if (o.glyph >= 0) 2 else 0)) { ArrayList() } += o
+        val n = list.size + buttons.size; if (pile.size < n * 28) { pile = FloatArray(n * 28 * 3 / 2); pileBuffer = floats(pile) }
+        val out = ArrayList<Batch>(); var at = 0
+        fun put(m: FloatArray, c: FloatArray, metal: Float, rough: Float, glow: Float, high: Float, glyph: Int) {
+            val k = at * 28; System.arraycopy(m, 0, pile, k, 16); System.arraycopy(c, 0, pile, k + 16, 4); pile[k + 20] = metal; pile[k + 21] = rough; pile[k + 22] = glow; pile[k + 23] = high
+            if (glyph >= 0) { pile[k + 24] = (glyph and 15) / 16f; pile[k + 25] = (glyph shr 4) / 16f; pile[k + 26] = 1 / 16f; pile[k + 27] = if (Glyphs.colored(glyph)) 2f else 1f } else { pile[k + 24] = 0f; pile[k + 25] = 0f; pile[k + 26] = 0f; pile[k + 27] = 0f }
+            at++
+        }
+        val it = order.entries.iterator(); val late = ArrayList<Batch>()
+        while (it.hasNext()) {
+            val (key, l) = it.next(); if (l.isEmpty()) { it.remove(); continue }
+            val m = meshes[(key shr 2).toInt()] ?: continue; val from = at
+            for (o in l) put(o.matrix, o.color ?: m.color, if (o.color != null) o.metal else m.metal, if (o.color != null) o.rough else m.rough, o.glow, o.highlight, o.glyph)
+            val b = Batch(m, key and 1L != 0L, key and 2L != 0L, from, l.size); if (b.glyph) late += b else out += b
+        }
+        // Shaffof belgilar oxirida.
+        if (buttons.isNotEmpty()) { val from = at; for (b in buttons) put(b.matrix, b.color, 0f, .35f, 0f, b.press * .5f, -1); out += Batch(knob, false, false, from, buttons.size) }
+        out += late
+        if (at > 0) {
+            if (pileId[0] == 0) glGenBuffers(1, pileId, 0)
+            (pileBuffer as Buffer).clear(); pileBuffer.put(pile, 0, at * 28); (pileBuffer as Buffer).position(0)
+            glBindBuffer(GL_ARRAY_BUFFER, pileId[0]); glBufferData(GL_ARRAY_BUFFER, at * 112, pileBuffer, GL_STREAM_DRAW)
+        }
+        return out
+    }
+    private fun drawBatch(b: Batch) {
+        glBindVertexArray(b.mesh.vao); glBindBuffer(GL_ARRAY_BUFFER, pileId[0])
+        for (k in 0..6) { glEnableVertexAttribArray(3 + k); glVertexAttribPointer(3 + k, 4, GL_FLOAT, false, 112, b.from * 112 + k * 16); glVertexAttribDivisor(3 + k, 1) }
+        glDrawElementsInstanced(GL_TRIANGLES, b.mesh.count, GL_UNSIGNED_INT, 0, b.count)
+    }
+    private var glyphTexture = 0
+    /** Harf, raqam va belgilar rasmi; birinchi marta kerak bo'lganda yuklanadi. */
+    fun setGlyphs(b: Bitmap) = post {
+        val t = IntArray(1); glGenTextures(1, t, 0); glyphTexture = t[0]; glBindTexture(GL_TEXTURE_2D, glyphTexture); GLUtils.texImage2D(GL_TEXTURE_2D, 0, b, 0); glGenerateMipmap(GL_TEXTURE_2D)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR); b.recycle()
+    }
+    private fun things(p: Program, list: List<Batch>, s: Scene) {
+        p.i("uTex", 2); p.f("uFog", s.fog); p.v3("uFogColor", s.fogColor); glActiveTexture(GL_TEXTURE2)
+        for (b in list) {
+            glBindTexture(GL_TEXTURE_2D, if (b.glyph) glyphTexture else if (b.mirror) rearTexture[0] else if (b.mesh.texture != 0) b.mesh.texture else frameTexture)
+            p.f("uFlat", if (b.mirror) 1f else 0f); p.f("uHasTex", if (b.mesh.texture != 0) 1f else 0f)
+            if (b.glyph) glDepthMask(false)
+            drawBatch(b)
+            if (b.glyph) glDepthMask(true)
+        }
+    }
+
     private fun bind(m: Mesh) = glBindVertexArray(m.vao)
     private fun drawMesh(m: Mesh) { bind(m); glDrawElements(GL_TRIANGLES, m.count, GL_UNSIGNED_INT, 0) }
 
@@ -432,6 +499,9 @@ class GlStage(private val front: TextureView, private val back: TextureView, pri
         val set = set ?: return
         val light = s.lightWorld ?: s.view.camera.rot.rotate(s.light.direction).normalized()
         val shadowMat = shadowMatrix(s, light)
+        // Orqa ko'rinish o'z to'plamini yuklaydi, shuning uchun asosiysidan oldin.
+        s.rear?.let { glClearColor(0f, 0f, 0f, 0f); glDepthMask(true); rearView(s, it, light) }
+        val pack = batch(s.objects, s.buttons)
         if (shadowSize > 0) {
             glBindFramebuffer(GL_FRAMEBUFFER, shadowFrame[0]); glViewport(0, 0, shadowSize, shadowSize)
             glClear(GL_DEPTH_BUFFER_BIT); glDisable(GL_BLEND)
@@ -441,13 +511,11 @@ class GlStage(private val front: TextureView, private val back: TextureView, pri
                 for (h in s.hands) { shadowHand.mat("uBones", h.bones, HandSkeleton.BONES); drawMesh(m) }
             }
             glUseProgram(shadowThing.id); shadowThing.mat("uViewProj", shadowMat)
-            for (o in s.objects) meshes[o.mesh]?.let { shadowThing.mat("uModel", o.matrix); drawMesh(it) }
-            for (b in s.buttons) { shadowThing.mat("uModel", b.matrix); drawMesh(knob) }
+            for (b in pack) if (!b.glyph) drawBatch(b)
             glDisable(GL_POLYGON_OFFSET_FILL)
             glBindFramebuffer(GL_FRAMEBUFFER, 0)
             glViewport(0, 0, (front.width * s.scale).toInt(), (front.height * s.scale).toInt())
         }
-        s.rear?.let { glClearColor(0f, 0f, 0f, 0f); glDepthMask(true); rearView(s, it, light) }
         glClearColor(0f, 0f, 0f, 0f); glDepthMask(true); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT)
         glEnable(GL_BLEND)
         val vp = Mat4.mul(s.view.projection(if (s.far > 100f) .05f else .02f, s.far), s.view.worldToCamera.matrix())
@@ -480,19 +548,7 @@ class GlStage(private val front: TextureView, private val back: TextureView, pri
             set.floor.f("uGrid", s.grid)
             glDepthMask(false); drawMesh(quad); glDepthMask(true)
         }
-        if (s.objects.isNotEmpty() || s.buttons.isNotEmpty()) {
-            val p = set.thing
-            begin(p); p.i("uTex", 2); glActiveTexture(GL_TEXTURE2)
-            for (o in s.objects) {
-                val m = meshes[o.mesh] ?: continue
-                glBindTexture(GL_TEXTURE_2D, if (o.mirror) rearTexture[0] else if (m.texture != 0) m.texture else frameTexture)
-                p.f("uFlat", if (o.mirror) 1f else 0f); p.f("uHasTex", if (m.texture != 0) 1f else 0f); p.f("uGlow", o.glow); p.f("uFog", s.fog)
-                p.mat("uModel", o.matrix); p.v4("uColor", o.color ?: m.color); p.f("uMetal", if (o.color != null) o.metal else m.metal); p.f("uRough", if (o.color != null) o.rough else m.rough); p.f("uHighlight", o.highlight)
-                drawMesh(m)
-            }
-            p.f("uFlat", 0f); p.f("uHasTex", 0f); p.f("uMetal", 0f); p.f("uRough", .35f); p.f("uGlow", 0f); p.f("uFog", 0f)
-            for (b in s.buttons) { p.mat("uModel", b.matrix); p.v4("uColor", b.color); p.f("uHighlight", b.press * .5f); drawMesh(knob) }
-        }
+        if (pack.isNotEmpty()) { begin(set.thing); things(set.thing, pack, s) }
         hand?.takeIf { s.hands.isNotEmpty() }?.let { m ->
             val b = synchronized(lock) { frameBitmap.also { frameBitmap = null } }
             glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, frameTexture)
@@ -525,8 +581,10 @@ class GlStage(private val front: TextureView, private val back: TextureView, pri
     private fun shadowMatrix(s: Scene, light: Vec3): FloatArray {
         val c = s.view.camera.apply(Vec3(0f, 0f, -s.shadowDepth))
         val x = Vec3(0f, 1f, 0f).cross(light).normalized(Vec3(1f, 0f, 0f))
-        val eye = Pose(c + light * (RANGE / 2), Quat.basis(x, light.cross(x), light))
-        return Mat4.mul(Mat4.ortho(s.shadowHalf, 0f, RANGE), eye.inverse().matrix())
+        // Katta dunyoda soya xaritasi chuqurligi ham shunga mos kattalashadi.
+        val range = maxOf(RANGE, s.shadowHalf * 4)
+        val eye = Pose(c + light * (range / 2), Quat.basis(x, light.cross(x), light))
+        return Mat4.mul(Mat4.ortho(s.shadowHalf, 0f, range), eye.inverse().matrix())
     }
 
     private companion object {

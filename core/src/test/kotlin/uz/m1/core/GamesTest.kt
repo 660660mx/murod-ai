@@ -102,7 +102,7 @@ class GamesTest {
         g.go(driver(g, 1, -1.5f, 0f, .05f), driver(g, 2, 1.5f, 0f, .05f), n = 260); assertEquals(0f, g.speed, .05f)
     }
     @Test fun `avtopilot qoidani buzmay haydaydi, oynalarda orqa korinadi`() {
-        val g = Driving(); g.shift('D'); g.pilot(); assertTrue(g.autopilot); var seen = 0
+        val g = Driving(11); g.shift('D'); g.pilot(); assertTrue(g.autopilot); var seen = 0
         repeat(60 * 120) { g.go(); if (it % 60 == 0) { if (g.rear.any { i -> i.mesh == 8 }) seen++; assertTrue(g.items.size < 620) } }
         assertEquals("jarimasiz", 0, g.fines); assertTrue("${g.distance}", g.distance > 700); assertTrue("orqada mashina $seen", seen > 40)
         g.shift('P'); assertEquals('D', g.gear) // yurib ketayotganda P ga o'tmaydi

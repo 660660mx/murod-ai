@@ -56,8 +56,8 @@ internal class SheetBuilder(val s: SpaceScreen, val box: LinearLayout) {
     fun progress(): ProgressBar = ProgressBar(c, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100 }.also { box.addView(it, LinearLayout.LayoutParams(MATCH, c.dp(10)).apply { setMargins(c.dp(16), c.dp(4), c.dp(16), c.dp(8)) }) }
 }
 
-internal fun SpaceScreen.openSheet(title: String, back: (() -> Unit)? = null, tall: Boolean = true, build: SheetBuilder.() -> Unit) {
-    onTick = null; palmMenu.visibility = View.GONE; keyboard.close()
+internal fun SpaceScreen.openSheet(title: String, back: (() -> Unit)? = null, tall: Boolean = true, full: Boolean = false, build: SheetBuilder.() -> Unit) {
+    onTick = null; lobby = null; palmMenu.visibility = View.GONE; keyboard.close()
     calibrationDot?.let(chrome::removeView); calibrationDot = null
     sheet.removeAllViews()
     sheet.addView(LinearLayout(act).apply {
@@ -68,7 +68,7 @@ internal fun SpaceScreen.openSheet(title: String, back: (() -> Unit)? = null, ta
     }, LinearLayout.LayoutParams(MATCH, act.dp(52)))
     val box = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, act.dp(12)) }
     SheetBuilder(this, box).build()
-    val limit = (height * if (tall) .58f else .36f).toInt().coerceAtLeast(act.dp(220))
+    val limit = (height * if (full) (if (width > height) .80f else .74f) else if (tall) .58f else .36f).toInt().coerceAtLeast(act.dp(220))
     sheet.addView(object : ScrollView(act) {
         override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST))
     }.apply { addView(box) }, LinearLayout.LayoutParams(MATCH, WRAP))
@@ -76,7 +76,7 @@ internal fun SpaceScreen.openSheet(title: String, back: (() -> Unit)? = null, ta
 }
 
 internal fun SpaceScreen.closeSheet() {
-    onTick = null; calibrating = null; ui.buttons.clear(); needTilt(false)
+    onTick = null; lobby = null; calibrating = null; ui.buttons.clear(); needTilt(false)
     calibrationDot?.let(chrome::removeView); calibrationDot = null
     if (studio != null) endStudioScene()
     sheet.visibility = View.GONE
@@ -126,10 +126,6 @@ internal fun SpaceScreen.layoutSheet(): Unit = openSheet("Oynalarni joylash", ta
     text("Keng joylashuvda atrofga qarash: boshingizni burang, bo‘sh joyni ushlab torting yoki ekranni barmoq bilan suring. Ikki barmoq uzoqlashtiradi.")
 }
 
-internal fun SpaceScreen.gamesSheet(): Unit = openSheet("O‘yinlar") {
-    for ((i, g) in uz.m1.core.games.Games.all.withIndex()) row(g.first, uz.m1.core.games.Games.hints[i]) { if (gameView != null) closeGame(); openGame(g.second) }
-}
-
 internal fun SpaceScreen.envSheet() {
     openSheet("Muhit", { moreSheet() }, false) {
         for ((i, t) in listOf("Yorug‘ xona", "Tog‘ ayvoni", "Tungi shahar", "Koinot").withIndex()) choice(t, null, prefs.env == i) { prefs.env = i; envSheet() }
@@ -139,11 +135,12 @@ internal fun SpaceScreen.envSheet() {
 }
 
 internal fun SpaceScreen.comfortSheet(): Unit = openSheet("Bosish va qulaylik", { moreSheet() }) {
-    text("Bosish: ko‘k ramka nishonda yonganda barmoqlaringizni chimchilab qo‘yib yuboring. Surish: chimchilab turib siljiting.")
+    text("Bosish: ko‘k ramka nishonda yonganda barmoqlaringizni chimchilab qo‘yib yuboring. Surish: chimchilab turib siljiting. Yozish: klaviatura ochilganda istalgan barmoqni pianino bosgandek pastga bukib uring, yoki chimchilab harflar ustidan bir chiziqda suring — so‘z o‘zi chiqadi.")
     switch("Oson boshqaruv: qo‘l doim oyna oldida, masofadan bosadi", prefs.easy) { prefs.easy = it; applySettings() }
     switch("Havoda bosish: ko‘rsatkich barmoqni bukib yozish", prefs.airTap) { prefs.airTap = it; applySettings() }
     switch("Ushlab turib bosish: barmoq bir joyda 1 soniya tursa", prefs.dwell) { prefs.dwell = it; applySettings() }
     switch("Magnit: yaqin havola va tugmaga tortilish", prefs.magnet) { prefs.magnet = it }
+    switch("Oyna qo‘yilganda qo‘shnisiga jipslashsin", prefs.snapWindows) { prefs.snapWindows = it }
     switch("Yozish maydonida havo klaviaturasi ochilsin", prefs.airKeyboard) { prefs.airKeyboard = it }
     switch("Tovushlar", prefs.sound) { prefs.sound = it; applySettings() }
     switch("Qorong‘i sahifalar", prefs.darkPages) { prefs.darkPages = it; host.say("Yangi ochilgan sahifalarda ishlaydi") }

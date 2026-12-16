@@ -67,6 +67,13 @@ class Prefs(context: Context) {
     var gpu by Flag("gpu", true)
     var thirdPartyCookies by Flag("cookies3", false)
     var cameraExplained by Flag("explained", false)
+    /** Ko'p kishilik o'yin: ism, yuz belgisi, internet serveri. */
+    var playerName: String get() = p.getString("player", null) ?: "O‘yinchi"; set(v) = p.edit().putString("player", v).apply()
+    var face: Int get() = p.getInt("face", -1).let { if (it >= 0) it else (0..11).random().also { n -> p.edit().putInt("face", n).apply() } }; set(v) = p.edit().putInt("face", v).apply()
+    var server: String get() = p.getString("server", "")!!; set(v) = p.edit().putString("server", v).apply()
+    var gameLog: String get() = p.getString("gameLog", "{}")!!; set(v) = p.edit().putString("gameLog", v).apply()
+    /** O'yin darajasi: 0 oson, 1 o'rta, 2 qiyin. */
+    var hard: Int get() = p.getInt("hard", 0); set(v) = p.edit().putInt("hard", v).apply()
     var monitor by Flag("monitor", false)
     var confirmTouch by Flag("confirm", false)
     var gestures2d by Flag("gestures2d", true)
@@ -75,6 +82,7 @@ class Prefs(context: Context) {
     var airTap by Flag("airTap", true)
     var dwell by Flag("dwell", false)
     var magnet by Flag("magnet", true)
+    var snapWindows by Flag("snapWindows", true)
     var airKeyboard by Flag("airKeyboard", true)
     var sound by Flag("sound", true)
     var faceOn by Flag("faceOn", true)

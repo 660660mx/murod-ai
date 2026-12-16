@@ -134,6 +134,10 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
         })
     }
 
+    /** O'yin ochiq bo'lsa, klaviatura va geympad o'yinni boshqaradi. */
+    override fun dispatchKeyEvent(e: KeyEvent): Boolean = space?.gameView?.takeIf { currentFocus !is android.widget.EditText }?.key(e) == true || super.dispatchKeyEvent(e)
+    override fun dispatchGenericMotionEvent(e: android.view.MotionEvent): Boolean = space?.gameView?.stick(e) == true || super.dispatchGenericMotionEvent(e)
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         openFrom(intent)

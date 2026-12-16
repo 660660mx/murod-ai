@@ -13,6 +13,8 @@ Birinchi ochilishda ilova o'zi o'rgatadi. Keyin: **Yana → O'rgatish**.
 | Harakat | Natija |
 |---|---|
 | Ko'rsatkich barmoqni havoda tez bukib yozish | Ishora qilingan narsani bosish |
+| Klaviatura ustida istalgan barmoqni pianinodek urish | Shu harf yoziladi, ikki qo'l birga ishlaydi |
+| Klaviaturada chimchilab, harflar ustidan bir chiziqda surish | Butun so'z yoziladi |
 | Chimchilash | Ushlash, varaqlash |
 | Bitta sahifada ikki qo'l bilan chimchilash | Sahifani kattalashtirish |
 | Musht yoki ikki musht | Oynani burish, cho'zish |
@@ -23,12 +25,17 @@ Birinchi ochilishda ilova o'zi o'rgatadi. Keyin: **Yana → O'rgatish**.
 
 2D rejimda ham pastdagi **qo'l** tugmasi butun ilovani qo'l bilan boshqarish imkonini beradi.
 
-2.1 dagi o'zgarishlar: `docs/YANGILIK-2.1.md`, 2.0 niki: `docs/YANGILIK-2.0.md`.
+## O'yinlar
+
+100 ta o'yin, har birida 5 bosqich, va 10 ta erkin klassik o'yin: **O'yinlar** tugmasi. Do'stlar bilan o'ynash: **O'yinlar → Do'stlar bilan**. Internet orqali o'ynash uchun bepul serverni bir marta o'rnatish kerak: `docs/SERVER.md`.
+
+3.0 dagi o'zgarishlar: `docs/YANGILIK-3.0.md`, 2.1 niki: `docs/YANGILIK-2.1.md`, 2.0 niki: `docs/YANGILIK-2.0.md`.
 
 ## Tuzilishi
 
 - `core` — mantiq va testlar: `./gradlew :core:test`
 - `app` — ilova
+- `core/.../games` — o'yinlar (`Catalog.kt` — ro'yxat), `core/.../net` — tarmoq, `server` — bulut server
 - `docs/SPEC.md` — barcha talablar, `docs/PLAN.md` — modullar, qarorlar va cheklovlar
 
 Kamera kadrlari faqat telefon xotirasida ishlanadi: saqlanmaydi, yuborilmaydi.

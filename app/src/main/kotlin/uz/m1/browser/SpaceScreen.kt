@@ -72,7 +72,7 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
     internal val air = AirPointer()
     internal val face = FaceLogic()
     internal var faceSeen = false
-    private val skins = HashMap<Int, SkinEstimate>()
+    private val skins = java.util.concurrent.ConcurrentHashMap<Int, SkinEstimate>()
     private var light = LightEstimator().light
 
     private val rear = PreviewView(context).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE; visibility = GONE }
@@ -88,6 +88,7 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
     private val undoChip = context.label("", 14f)
     internal val sheet = LinearLayout(context)
     internal val keyboard = AirKeyboard(this)
+    private val fingerTaps = FingerTaps()
     internal val assist = Assist(this)
     private val snaps = HashMap<Int, Snap>()
     /** Chimchilash paytida ko'rsatkich nishonda turadi: bosish boshidagi siljish. */
@@ -97,6 +98,23 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
     internal val ink = InkLayer(context, this)
     internal val sounds = Sounds()
     internal var gameView: GameView? = null
+    internal val log by lazy { GameLog(prefs) }
+    /** Ochiq xona varag'i server xabari kelganda shu orqali yangilanadi. */
+    internal var lobby: (() -> Unit)? = null
+    /** Katta xonada xabar ko'p: varaq bir nechtasiga bir marta yangilanadi va surilgan joyi saqlanadi. */
+    private val renew = Runnable {
+        gameView?.netChanged(); val go = lobby
+        if (sheet.visibility == VISIBLE && go != null) { val y = (sheet.getChildAt(1) as? android.widget.ScrollView)?.scrollY ?: 0; go(); (sheet.getChildAt(1) as? android.widget.ScrollView)?.let { v -> v.post { v.scrollTo(0, y) } } }
+    }
+    private val netLazy = lazy { NetPlay(this).also { n ->
+        n.session.changed = { main.removeCallbacks(renew); main.postDelayed(renew, 130) }
+        n.session.began = { g -> openStage(g) }
+        n.session.ended = { l -> if (gameView?.online == true) closeGame(); roomSheet(l) }
+        n.session.said = { p, k -> val t = uz.m1.core.net.Session.PHRASES.getOrNull(k); if (t != null) { if (gameView != null) gameView?.bubble("${p.name}: $t") else host.say("${p.name}: $t") } }
+        n.session.note = { host.say(it) }
+    } }
+    internal val net by netLazy
+    internal fun netGame(): uz.m1.core.games.Game? = if (netLazy.isInitialized()) net.session.game else null
     private val rings = HashMap<Int, HandRing>()
 
     internal val stage = GlStage(front, arBack, { name, a, b -> main.post { deviceReady(name, a, b) } }, { m -> main.post { host.say(m) } })
@@ -155,6 +173,7 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
         layer.onLook = { dx, dy -> look(dx * .0016f, dy * .0016f) }
         layer.onZoom = { k -> zoom = (zoom + (k - 1) * .35f).coerceIn(-.9f, .30f) }
         layer.onTouched = { v -> if (v.tab !== act.currentTab) host.focus(v.tab) }
+        stage.hands = ::freshHands
         stage.start()
     }
 
@@ -190,6 +209,7 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
 
     fun destroy() {
         stop()
+        if (netLazy.isInitialized()) net.destroy()
         engine.stop()
         stage.finish()
         sounds.close(); reader?.shutdown(); reader = null; speech?.destroy(); speech = null
@@ -205,6 +225,7 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
         @Suppress("DEPRECATION") val rates = act.windowManager.defaultDisplay.supportedModes.map { it.refreshRate }.distinct()
         governor = PerfGovernor(DeviceCaps(Runtime.getRuntime().availableProcessors(), (m.totalMem / 1048576).toInt(), am.isLowRamDevice, major, minor, gpu, rates)).also { it.manual = prefs.tier }
         gpuName = gpu
+        val cell = if (governor!!.ceiling == Tier.LITE) 64 else 128; loader.execute { stage.setGlyphs(glyphAtlas(cell)) }
         apply(governor!!.plan())
         engine.concurrentSupported { dualSupported = it }
     }
@@ -213,7 +234,7 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
     internal fun apply(p: PerfPlan) {
         val changed = p.tier != plan.tier
         if (p.targetFps != plan.targetFps || meshCell == 0f) refreshRate(p.targetFps)
-        plan = p
+        plan = p; stage.patience = 1000L / p.targetFps.coerceAtLeast(24) + 6
         engine.inferenceFps = p.inferenceFps; engine.highFps = p.tier >= Tier.ADVANCED; engine.lowMemory = p.tier == Tier.LITE
         ar?.imageIntervalMs = 1000L / p.inferenceFps
         if (engine.analysisHeight != p.tier.cameraHeight) engine.analysisHeight = p.tier.cameraHeight // keyingi ochilishda
@@ -236,7 +257,7 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
         val c = prefs.calibration
         space.handScale = c.handScale; space.tilt = c.tilt; space.bones = c.bones.takeIf { it.size == Lm.COUNT }?.toFloatArray()
         space.reach = if (width > height) Calibration().reach else c.reach
-        air.tapOn = prefs.airTap; air.dwellMs = if (prefs.dwell) 800 else 0; air.sensitivity = c.tap
+        fingerTaps.sensitivity = c.tap; air.tapOn = prefs.airTap; air.dwellMs = if (prefs.dwell) 800 else 0; air.sensitivity = c.tap
         engine.faceOn = prefs.faceOn; sounds.on = prefs.sound
         space.depth.mode = prefs.distance; space.depth.custom = prefs.customDistance
         space.depth.offsetLeft = prefs.offsetLeft; space.depth.offsetRight = prefs.offsetRight
@@ -295,7 +316,7 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
         }
         predictor.push(now)
         light = f.light
-        skins.clear(); skins.putAll(f.skins)
+        skins.keys.retainAll(f.skins.keys); skins.putAll(f.skins)
         f.palmLuma?.let { engine.adjustExposure(it) }
         f.hands.firstOrNull()?.let { h -> val c = HandMath.palmCenter(h.points, 1f); if (c.x in 0f..1f && c.y in 0f..1f) engine.focusAt(c.x, c.y) }
         if (f.hands.isNotEmpty() && (if (f.mirrored) prefs.realFront else prefs.realRear) > .02f) stage.setFrame(f.image)
@@ -385,6 +406,8 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
     /** Oynalar yangi joyiga silliq suriladi. */
     private val moves = HashMap<SpaceWindow, Pose>()
     internal fun glide(w: SpaceWindow, to: Pose) { moves[w] = to }
+    /** Qo'yib yuborilgan oyna yaqin oynaga o'zi jipslashadi va tekislanadi. */
+    private fun settle(v: WindowView) { val w = v.window; if (!prefs.snapWindows || w.locked || w.group != 0) return; val near = Settle.place(w, layer.windows.map { it.window }, camera) ?: return; if ((near.pos - w.pose.pos).length() > .004f) buzz(); glide(w, near) }
     private fun animate(dt: Float) {
         val k = 1 - Math.exp((-dt / .09f).toDouble()).toFloat()
         val it = moves.entries.iterator()
@@ -605,6 +628,11 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
         val blocked = if (g == null && !flat && ui.pokeOn) placed.filter { ui.near(it) }.map { it.id }.toSet() else emptySet()
         val taps = air.update(placed, st, view3, now, blocked)
         aim(g, now)
+        if (keyboard.isShown && !quiet) {
+            val kx = keyboard.left.toFloat(); val ky = keyboard.top + chrome.translationY
+            val typed = fingerTaps.update(placed, st, view3, now); fun local(t: FingerTaps.Tip) = t.copy(x = t.x - kx, y = t.y - ky)
+            keyboard.fingers(fingerTaps.tips.filter { onKeyboard(it.x, it.y) }.map(::local)); typed.filter { onKeyboard(it.x, it.y) }.forEach { keyboard.fingerTap(local(it), now) }
+        }
         // Ekrandagi tugmalar (panel, dialog, menyu) birinchi navbatda; qolgan qo'llar fazoda ishlaydi.
         val clicks = if (quiet) emptyList() else taps.filterNot(::chromeClick)
         val free = if (quiet) emptyMap() else chromeTouch(st, now)
@@ -687,7 +715,12 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
         main.postDelayed({ act.currentTab.web?.let { w -> Media.editing(w) { on -> if (on && placed.isNotEmpty()) { act.hideIme(); keyboard.open() } } } }, 280)
     }
 
+    /** GL oqimi asosiy oqim kechikkanda qo'llarni shu orqali oladi. */
+    @Volatile private var showGameHands = true
+    private fun freshHands(): List<HandDraw>? = if (gameView == null || showGameHands) predictor.at(SystemClock.uptimeMillis()).map { h -> HandDraw(h.side == Side.LEFT, HandSkeleton.matrices(h.points, h.side), h.toImage, skins[h.id] ?: LightEstimator.DEFAULT_SKIN) } else null
+
     private fun scene(now: Long): Scene {
+        showGameHands = gameView?.game?.let { it.showHands && it.ghosts.isEmpty() } ?: true
         gameView?.let { return it.scene(view3, plan, light, now / 1000f % 600f) }
         val lite = plan.tier == Tier.LITE
         val tips = FloatArray(min(Shaders.MAX_TIPS, placed.size * 5) * 4)
@@ -811,7 +844,7 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
                 buzz()
                 e.body?.let { id -> physics.bodies.firstOrNull { it.id == id }?.let { b -> objects.thing(b)?.inspecting = false; held = b to b.pose; heldMove = 0f; heldTurn = 0f; heldScale = 1f; releasedOnce = false } }
             }
-            is SpaceEvent.Released -> if (e.body != null) releasedOnce = true
+            is SpaceEvent.Released -> { if (e.body != null) releasedOnce = true; layer.windows.firstOrNull { it.window.id == e.window }?.let(::settle) }
             is SpaceEvent.Resized -> layer.requestLayout()
         }
     }
@@ -891,7 +924,7 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
     private fun overUi(x: Float, y: Float): Boolean {
         if (flat || host.topWindow() !== act.window) return true
         if (y < 0 || x < 0 || x > width || y > height) return true
-        return listOf(dock, sheet, undoChip, palmMenu, keyboard, status, gameView?.bar).any { v -> v != null && v.isShown && x >= v.left + v.translationX && x <= v.right + v.translationX && y >= v.top + v.translationY + chrome.translationY && y <= v.bottom + v.translationY + chrome.translationY }
+        return listOf(dock, sheet, undoChip, palmMenu, keyboard, status, gameView?.bar, gameView?.panel).any { v -> v != null && v.isShown && x >= v.left + v.translationX && x <= v.right + v.translationX && y >= v.top + v.translationY + chrome.translationY && y <= v.bottom + v.translationY + chrome.translationY }
     }
 
     private fun emit(a: Int, t: UiTouch) {
@@ -910,7 +943,7 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
 
     /** Havoda bosish ekran tugmasi ustida bo'lsa, u bosiladi. */
     private fun chromeClick(c: AirPointer.Click): Boolean {
-        if (onKeyboard(c.x, c.y)) { keyboard.tap(c.x - keyboard.left, c.y - keyboard.top - chrome.translationY); rings[c.hand]?.flash(); return true }
+        if (onKeyboard(c.x, c.y)) { if (!c.byDwell) return true; keyboard.tap(c.x - keyboard.left, c.y - keyboard.top - chrome.translationY); rings[c.hand]?.flash(); return true }
         val s = snaps[c.hand]?.takeIf { it.ui }
         if (s == null && !overUi(c.x, c.y)) return false
         tapUi(s?.x ?: c.x, s?.y ?: c.y)
@@ -1020,7 +1053,7 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
 
 
     /** Orqaga: avval ochiq panel yopiladi. */
-    fun back(): Boolean { if (keyboard.visibility == VISIBLE) { keyboard.close(); return true }; if (palmMenu.visibility == VISIBLE) { palmMenu.visibility = GONE; return true }; if (gameView != null && sheet.visibility != VISIBLE) { closeGame(); return true }; if (ink.active) { ink.active = false; return true }; if (sheet.visibility == VISIBLE) { closeSheet(); return true }; return false }
+    fun back(): Boolean { if (keyboard.visibility == VISIBLE) { keyboard.close(); return true }; if (palmMenu.visibility == VISIBLE) { palmMenu.visibility = GONE; return true }; if (gameView != null && sheet.visibility != VISIBLE) { leaveGame(); return true }; if (ink.active) { ink.active = false; return true }; if (sheet.visibility == VISIBLE) { closeSheet(); return true }; return false }
 
     fun loadModel(name: String, data: ByteArray) {
         host.say("3D model tayyorlanmoqda…")
@@ -1062,6 +1095,11 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
 
     // ---------- O'yin ----------
 
+    /** Katalogdagi o'yin: tanlangan bosqich va daraja bilan. */
+    internal fun openStage(d: uz.m1.core.games.GameDef, stage: Int) { leaveGame(); log.opened(d.id); openGame { d.start(stage, System.nanoTime(), prefs.hard) } }
+    private fun openStage(g: uz.m1.core.games.StageGame) { if (gameView != null) closeGame(); log.opened(g.def.id); openGame { g } }
+    /** O'yindan chiqish; tarmoq o'yinida xonadan ham chiqiladi, aks holda boshqalar kutib qoladi. */
+    internal fun leaveGame() { val g = gameView ?: return; val online = g.online; closeGame(); if (online) net.session.leave() }
     internal fun openGame(make: () -> uz.m1.core.games.Game) {
         closeSheet(); palmMenu.visibility = GONE; keyboard.close()
         if (mode == SpaceMode.WORLD) setMode(SpaceMode.SCREEN)

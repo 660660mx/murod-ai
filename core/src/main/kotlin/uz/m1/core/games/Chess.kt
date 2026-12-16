@@ -207,11 +207,11 @@ class Chess : BoardGame("Shaxmat", "Donani chimchilab oling va katakka qo‘ying
         draw(10 + abs(p), Pose(pose.pos, if (abs(p) == 2) axisY(if (p > 0) rad(90f) else rad(-90f)) else Quat.IDENTITY), if (p > 0) WHITE else BLACK, rough = .28f, glow = if (lifted) .35f else 0f)
     }
 
-    private companion object {
+    internal companion object {
         val H = floatArrayOf(0f, .026f, .034f, .038f, .031f, .045f, .050f)
         val WHITE = rgb(.80f, .67f, .47f); val BLACK = rgb(.045f, .03f, .026f)
         fun base(r: Float) = listOf(0f to 0f, r to 0f, r to .0030f, r * .92f to .0045f, r * .70f to .0062f, r * .74f to .0078f)
-        fun piece(k: Int): Shape = when (k) {
+        internal fun piece(k: Int): Shape = when (k) {
             1 -> Solids.lathe(base(.0098f) + listOf(.0050f to .0105f, .0040f to .0155f, .0066f to .0170f, .0066f to .0180f, .0040f to .0187f, .0056f to .0210f, .0060f to .0232f, .0048f to .0256f, .0024f to .0272f, 0f to .0277f))
             3 -> Solids.lathe(base(.0112f) + listOf(.0056f to .0125f, .0044f to .0220f, .0074f to .0238f, .0074f to .0248f, .0044f to .0258f, .0060f to .0290f, .0062f to .0315f, .0044f to .0352f, .0016f to .0376f, .0022f to .0388f, .0016f to .0402f, 0f to .0406f))
             4 -> Solids.join(Solids.lathe(base(.0115f) + listOf(.0072f to .0120f, .0064f to .0220f, .0092f to .0240f, .0094f to .0300f, .0062f to .0300f, .0062f to .0270f, 0f to .0270f)) to Mat4.identity(),
