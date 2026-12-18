@@ -52,6 +52,20 @@ class Typing(words: List<String>, learned: Map<String, Int> = emptyMap()) {
         return best
     }
 
+    /**
+     * Bo'sh joy bosilganda avtomatik tuzatish: so'z lug'atda yo'q, unga bitta xato (harf ortiq, kam, almashgan yoki
+     * qo'shni ikki harf joyi almashgan) uzoqlikdagi ancha ishonchli so'z bor bo'lsa — o'sha so'z. Aks holda null.
+     * Qisqa so'zlar, raqamlar va bosh harfli nomlarga tegilmaydi.
+     */
+    fun correct(typed: String): String? {
+        val q = typed.lowercase(); if (q.length < 3 || q.any { !it.isLetter() && it !in "ʻ‘’'" } || typed[0].isUpperCase() && typed.length > 1 && typed[1].isUpperCase()) return null
+        if (q in rank || q in own) return null
+        var best: String? = null; var top = 0f; var second = 0f
+        for (w in all()) { if (abs(w.length - q.length) > 1) continue; if (edits(q, w) != 1) continue; val v = weight(w); if (v > top) { second = top; top = v; best = w } else if (v > second) second = v }
+        if (best == null || second > top * .8f) return null
+        return if (typed[0].isUpperCase()) best.replaceFirstChar { it.uppercase() } else best
+    }
+
     /** Uchtagacha taklif: davomi yoki tuzatilgani. */
     fun suggest(prefix: String, n: Int = 3): List<String> {
         if (prefix.isBlank()) return emptyList()

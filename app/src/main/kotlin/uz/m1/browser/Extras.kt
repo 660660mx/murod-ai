@@ -26,6 +26,8 @@ class HandRing(private val r: Float) : Drawable() {
         setBounds(l.toInt(), t.toInt(), rr.toInt(), b.toInt()); root.invalidate()
     }
     fun flash() { flashAt = android.os.SystemClock.uptimeMillis() }
+    /** Qarab turib bosish: 0..1 to'layotgan yoy. */
+    var dwell = 0f
     fun detach() { host?.overlay?.remove(this); host = null }
 
     override fun draw(c: Canvas) {
@@ -39,6 +41,7 @@ class HandRing(private val r: Float) : Drawable() {
         p.style = Paint.Style.STROKE; p.strokeWidth = r * .30f; p.color = 0x66000000; c.drawCircle(x, y, r * (1.05f - .45f * press), p)
         p.strokeWidth = r * .18f; p.color = if (hot) Palette.amber else Palette.blue; c.drawCircle(x, y, r * (1.05f - .45f * press), p)
         p.style = Paint.Style.FILL; p.alpha = if (down) 255 else 190; c.drawCircle(x, y, r * .20f, p)
+        if (dwell > .03f) { p.style = Paint.Style.STROKE; p.strokeWidth = r * .22f; p.color = Palette.amber; c.drawArc(x - r * 1.5f, y - r * 1.5f, x + r * 1.5f, y + r * 1.5f, -90f, 360f * dwell, false, p) }
         if (f > 0) { p.style = Paint.Style.STROKE; p.strokeWidth = r * .14f; p.color = Palette.amber; p.alpha = (f * 255).toInt(); c.drawCircle(x, y, r * (1f + (1 - f) * 1.1f), p) }
     }
     override fun setAlpha(a: Int) = Unit
@@ -59,7 +62,7 @@ class AirKeyboard(private val s: SpaceScreen) : View(s.act) {
     private var keys = emptyList<Key>(); private var words = emptyList<String>()
     private var typing = Typing(Typing.words(page), s.prefs.learned)
     private var word = ""
-    private class Hover(var key: Key?, var pressAt: Long, var down: Boolean, var repeatAt: Long) { val path = ArrayList<Pair<Float, Float>>(); var swipe = false; var typed = false }
+    private class Hover(var key: Key?, var pressAt: Long, var down: Boolean, var repeatAt: Long) { val path = ArrayList<Pair<Float, Float>>(); var swipe = false; var typed = false; var since = 0L; var dwell = 0f }
     private var tips = emptyList<FingerTaps.Tip>(); private val quiet = HashMap<Int, Long>()
     private val hover = HashMap<Int, Hover>()
     private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL) }
@@ -117,7 +120,12 @@ class AirKeyboard(private val s: SpaceScreen) : View(s.act) {
             if (h.key?.kind == Key.Kind.DELETE && now - h.pressAt > 420 && now - h.repeatAt > 70) { h.repeatAt = now; act.backspace(); word = word.dropLast(1) }
             return h.key
         }
-        val k = at(x, y, h.key); if (k !== h.key) { h.key = k; invalidate() }
+        val k = at(x, y, h.key); if (k !== h.key) { h.key = k; h.since = now; h.dwell = 0f; invalidate() }
+        // Qarab turib yozish: qo'l tugma ustida 0,65 soniya tursa, chimchilamasdan bosiladi (ikki marta — yana kuting).
+        if (hand >= 0 && s.prefs.dwellType && k != null && k.kind in DWELL && now >= (quiet[hand] ?: 0)) {
+            h.dwell = ((now - h.since) / DWELL_MS.toFloat()).coerceIn(0f, 1f); invalidate()
+            if (h.dwell >= 1f) { h.since = now + 450; h.dwell = 0f; flash = k; flashAt = now; hit(k) }
+        }
         return k
     }
     fun press(hand: Int, now: Long) {
@@ -148,7 +156,11 @@ class AirKeyboard(private val s: SpaceScreen) : View(s.act) {
         s.sounds.play(uz.m1.core.games.Sound.CLICK, (k.cx / width - .5f), .25f); performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
         when (k.kind) {
             Key.Kind.LETTER -> { act.typeText(k.value); if (k.value.all { it.isLetter() || it in "ʻ‘’" }) word += k.value else finish(); if (shift) shift = false }
-            Key.Kind.SPACE -> { act.typeText(" "); finish() }
+            Key.Kind.SPACE -> {
+                // Avtomatik tuzatish: bitta harf xatosi tuzatiladi, asl so'z takliflar qatorida qoladi (bosilsa qaytadi).
+                val typed = word; val fix = if (!secret && !digits && !act.privateNow()) typing.correct(typed) else null
+                if (fix != null) { repeat(typed.length) { act.backspace() }; act.typeText("$fix "); word = fix; finish(); last = fix; choices = listOf(typed) } else { act.typeText(" "); finish() }
+            }
             Key.Kind.DELETE -> { act.backspace(); word = word.dropLast(1) }
             Key.Kind.ENTER -> { finish(); act.enter() }
             Key.Kind.SHIFT -> shift = !shift
@@ -189,6 +201,10 @@ class AirKeyboard(private val s: SpaceScreen) : View(s.act) {
             while (p.measureText(k.label) > k.w * .92f && size > 8) { size *= .92f; p.textSize = size }
             c.drawText(k.label, k.cx, k.cy - (p.descent() + p.ascent()) / 2, p)
         }
+        // Qarab turib yozish: tugma atrofida to'layotgan halqa.
+        p.style = Paint.Style.STROKE; p.strokeWidth = act.dp(3).toFloat(); p.color = Palette.amber
+        for (h in hover.values) { val k = h.key ?: continue; if (h.down || h.dwell <= .05f) continue; val r = minOf(k.w, k.h) * .46f; c.drawArc(k.cx - r, k.cy - r, k.cx + r, k.cy + r, -90f, 360f * h.dwell, false, p) }
+        p.style = Paint.Style.FILL
         // Surilayotgan iz va barmoq uchlari.
         p.style = Paint.Style.STROKE; p.strokeWidth = act.dp(5).toFloat(); p.strokeCap = Paint.Cap.ROUND; p.color = 0xCCFFB454.toInt()
         for (h in hover.values) if (h.swipe) for (i in 1 until h.path.size) c.drawLine(h.path[i - 1].first, h.path[i - 1].second, h.path[i].first, h.path[i].second, p)
@@ -199,6 +215,7 @@ class AirKeyboard(private val s: SpaceScreen) : View(s.act) {
     }
 
     private companion object {
+        const val DWELL_MS = 650; val DWELL = setOf(Key.Kind.LETTER, Key.Kind.SPACE, Key.Kind.DELETE, Key.Kind.WORD, Key.Kind.SHIFT, Key.Kind.ENTER)
         val PAGES = listOf(
             listOf("q w e r t y u i o p", "a s d f g h j k l ’", "oʻ gʻ z x c v b n m"),
             listOf("й ў у к е н г ш қ з х", "ф ғ в а п р о л д ж э", "я ч с м и т ь б ю ҳ ъ"),

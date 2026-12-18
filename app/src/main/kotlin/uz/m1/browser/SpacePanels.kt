@@ -89,12 +89,22 @@ internal fun SpaceScreen.modeSheet(): Unit = openSheet("Fazo rejimi") {
     fun pick(m: SpaceMode, t: String, d: String) = choice(t, d, mode == m) { closeSheet(); setMode(m) }
     pick(SpaceMode.SCREEN, "Ekran", "Oynalar virtual xona ichida, hamma telefonda ishlaydi")
     pick(SpaceMode.WORLD, "Xona", "Oynalar xonangizda joyida turadi, orqa kamera kerak")
+    row("Dunyo ko‘rinishi: ${uz.m1.core.Reality.styles[prefs.look].name}", "Kamera orqali haqiqiy dunyoni boshqacha ko‘rish") { lookSheet() }
     pick(SpaceMode.FREE, "Erkin", "Bo‘sh joyni surib, oynalar atrofida aylaning; ikki barmoq bilan yaqinlashing")
     if (dualSupported) switch("Xona rejimida ikki kamera: fon orqadan, qo‘l olddan", dual) { dual = it; if (mode == SpaceMode.WORLD) setMode(SpaceMode.WORLD) }
     if (mode != SpaceMode.WORLD) switch("Qo‘lni old kamera ko‘rsin", prefs.frontCamera) { prefs.frontCamera = it; if (cameraOn) cameraStart() }
 }
 
+/** AIRTE X: haqiqiy dunyoni kamera orqali boshqacha ko'rish. */
+internal fun SpaceScreen.lookSheet(): Unit = openSheet("Dunyo ko‘rinishi") {
+    text("Orqa kamera tasviri shu uslubda ko‘rinadi. Tasvir telefondan chiqmaydi va saqlanmaydi.")
+    for ((i, st) in uz.m1.core.Reality.styles.withIndex()) choice(st.name, if (looks.full(i)) st.about else "${st.about} (Android 13 dan boshlab)", prefs.look == i) {
+        look(i); if (i != 0 && mode != SpaceMode.WORLD) { host.say("Xona rejimi yoqildi: orqa kamera"); setMode(SpaceMode.WORLD) }; lookSheet()
+    }
+}
+
 internal fun SpaceScreen.moreSheet(): Unit = openSheet("Yana") {
+    row("Dunyo ko‘rinishi (AIRTE X)", uz.m1.core.Reality.styles[prefs.look].name + " — multfilm, neon, tungi, issiqlik, eskiz…") { lookSheet() }
     row("O‘rgatish", "Qo‘l bilan ishlashni 2 daqiqada mashq qilish") { tutorSheet() }
     row("Kalibrovka", if (prefs.calibration.done) "Bajarilgan, qayta o‘tkazish mumkin" else "30 soniya, hech narsa kerak emas") { calibrationSheet() }
     row("Joriy sahifa", "Yangi oyna, xatcho‘p, tarix, yuklamalar") { closeSheet(); host.pageMenu() }
@@ -103,6 +113,8 @@ internal fun SpaceScreen.moreSheet(): Unit = openSheet("Yana") {
     row("Muhit", "Xona, tog‘ ayvoni, tungi shahar, koinot") { envSheet() }
     heading("Asboblar")
     row("Havo klaviaturasi") { closeSheet(); keyboard.open() }
+    switch("Qarab turib yozish: qo‘l tugma ustida to‘xtasa — bosiladi", prefs.dwellType) { prefs.dwellType = it }
+    switch("Qarab turib bosish: menyu va tugmalar 1 soniyada bosiladi", prefs.dwellClick) { prefs.dwellClick = it }
     row("Ovozli yozish va qidiruv") { closeSheet(); listen() }
     row("Sahifani o‘qib berish", "Yana bosilsa to‘xtaydi") { closeSheet(); readPage() }
     row("Havoda chizish", "Chiziqlar fazoda qoladi") { inkSheet() }

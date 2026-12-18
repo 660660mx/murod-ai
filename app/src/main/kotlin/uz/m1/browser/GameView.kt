@@ -35,6 +35,7 @@ class GameView(private val s: SpaceScreen, val game: Game) : FrameLayout(s.act) 
     private var pads: LinearLayout? = null
 
     init {
+        (game as? uz.m1.core.games.Builder)?.let { b -> if (s.prefs.built.isNotEmpty()) b.load(s.prefs.built) }
         space()
         // To'rlar o'yin ochilganda bir marta yuklanadi.
         for ((k, shape) in game.meshes) { val id = BASE + k; meshId[k] = id; s.stage.addMesh(id, shape.vertices, shape.indices, WHITE, 0f, .5f, null) }
@@ -170,7 +171,7 @@ class GameView(private val s: SpaceScreen, val game: Game) : FrameLayout(s.act) 
     }
     private fun item(i: Item) = ObjectDraw(meshId.getValue(i.mesh), i.matrix, 0f, i.color, i.metal, i.rough, i.glow, i.mirror, i.glyph)
 
-    fun finish() { alive = false; thinker.shutdownNow(); meshId.values.forEach(s.stage::removeMesh) }
+    fun finish() { (game as? uz.m1.core.games.Builder)?.let { s.prefs.built = it.save() }; alive = false; thinker.shutdownNow(); meshId.values.forEach(s.stage::removeMesh) }
 
     private companion object {
         /** Strelkalar, WASD, probel, Enter, geympad A/B/X, Shift. */

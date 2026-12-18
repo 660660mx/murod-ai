@@ -27,7 +27,7 @@ Birinchi ochilishda ilova o'zi o'rgatadi. Keyin: **Yana → O'rgatish**.
 
 ## O'yinlar
 
-Puxta o'yinlar: shaxmat, shashka, tennis, futbol (penalti), konter 5×5, kamera konter, bolalar matematikasi, stol tennisi va pianino. Har birida 5 bosqich bor: **O'yinlar** tugmasi.
+Puxta o'yinlar: qurish maydoni (g'isht, lego, qum, slaym), shaxmat, shashka, tennis, futbol (penalti), konter 5×5, kamera konter, bolalar matematikasi, stol tennisi va pianino. Har birida 5 bosqich bor: **O'yinlar** tugmasi.
 
 Do'stlar bilan o'ynash uchun o'z serveringiz kerak emas: **O'yinlar → Do'stlar bilan → Xona ochish**. Yaqindagilar Bluetooth yoki Wi‑Fi Direct orqali, uzoqdagilar 8 belgili kod orqali kiradi. O'z serveringiz faqat ixtiyoriy: `docs/SERVER.md`.
 

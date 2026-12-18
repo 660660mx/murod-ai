@@ -84,4 +84,8 @@ class PressTest {
         }
         assertEquals(24, want); assertTrue("to'g'ri $right, xato $wrong, kechikish ${late / right} ms", right >= 22 && wrong <= 1 && late / right < 130)
     }
+    @Test fun `avtomatik tuzatish bitta xatoni tuzatadi, togri sozga tegmaydi`() {
+        val t = Typing(Typing.words(0))
+        assertEquals("salom", t.correct("salpm")); assertEquals("Kitob", t.correct("Kitbo")); assertNull(t.correct("salom")); assertNull(t.correct("ab")); assertNull(t.correct("NASA")); assertNull(t.correct("12a"))
+    }
 }

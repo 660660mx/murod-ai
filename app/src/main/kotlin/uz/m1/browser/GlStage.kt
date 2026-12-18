@@ -244,6 +244,8 @@ class GlStage(private val front: TextureView, private val back: TextureView, pri
     private lateinit var shadowHand: Program
     private lateinit var shadowThing: Program
     private var cameraProgram: Program? = null
+    /** AIRTE X uslubi: ARCore kamera foniga qo'llanadi. */
+    @Volatile var look = 0
     private var hand: Mesh? = null
     private val meshes = HashMap<Int, Mesh>()
     private lateinit var quad: Mesh
@@ -369,9 +371,10 @@ class GlStage(private val front: TextureView, private val back: TextureView, pri
     }
 
     private fun background(uv: FloatArray) {
-        val p = cameraProgram ?: Program(Shaders.CAMERA_VERTEX, Shaders.CAMERA_FRAGMENT).also { cameraProgram = it }
+        val p = cameraProgram ?: (runCatching { Program(Shaders.CAMERA_VERTEX, uz.m1.core.Reality.GLSL) }.getOrNull() ?: Program(Shaders.CAMERA_VERTEX, Shaders.CAMERA_FRAGMENT)).also { cameraProgram = it }
         glDisable(GL_DEPTH_TEST); glDisable(GL_BLEND)
         glUseProgram(p.id); glActiveTexture(GL_TEXTURE0); glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, cameraTexture); p.i("uTex", 0)
+        p.i("uStyle", look); glUniform2f(p.at("uTexel"), 1f / 1280f, 1f / 720f); p.f("uTime", (System.nanoTime() % 1_000_000_000_000L) / 1e9f)
         glBindVertexArray(0); glBindBuffer(GL_ARRAY_BUFFER, 0)
         glEnableVertexAttribArray(0); glVertexAttribPointer(0, 2, GL_FLOAT, false, 0, SCREEN)
         glEnableVertexAttribArray(1); glVertexAttribPointer(1, 2, GL_FLOAT, false, 0, floats(uv))

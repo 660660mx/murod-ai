@@ -80,6 +80,9 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
     private lateinit var forward: ImageButton
     private lateinit var hand: ImageButton
     private lateinit var tabCount: TextView
+    /** Manzil qatori ostidagi aqlli takliflar. */
+    private lateinit var hintsBox: LinearLayout
+    private var entries: List<uz.m1.core.Omni.Entry> = emptyList()
 
     private var videoView: View? = null
     private var videoCallback: WebChromeClient.CustomViewCallback? = null
@@ -206,8 +209,13 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
             setPadding(0, 0, dp(8), 0)
             setOnFocusChangeListener { _, focused ->
                 setText(if (focused) current.url.takeUnless { current.home }.orEmpty() else shownAddress())
-                if (focused) selectAll()
+                if (focused) { selectAll(); entries = if (current.private) emptyList() else store.entries() } else hints("")
             }
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+                override fun afterTextChanged(e: android.text.Editable?) { if (hasFocus()) hints(e?.toString().orEmpty()) }
+            })
             setOnEditorActionListener { _, action, event ->
                 val enter = event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN
                 if (action == EditorInfo.IME_ACTION_GO || enter) { go(text.toString()); true } else false
@@ -258,6 +266,8 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
 
         column.addView(topBar, LinearLayout.LayoutParams(MATCH, WRAP))
         column.addView(progress, LinearLayout.LayoutParams(MATCH, dp(3)))
+        hintsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; setBackgroundColor(Palette.bg); elevation = dp(4).toFloat() }
+        column.addView(hintsBox, LinearLayout.LayoutParams(MATCH, WRAP))
         column.addView(content, LinearLayout.LayoutParams(MATCH, 0, 1f))
         column.addView(bottomBar, LinearLayout.LayoutParams(MATCH, WRAP))
 
@@ -355,6 +365,30 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
                 15f, Palette.muted,
             ).apply { setPadding(dp(16), 0, dp(16), dp(8)) })
             if (t.private) return@apply
+            // Tezkor amallar: bir bosishda.
+            addView(LinearLayout(context).apply {
+                setPadding(dp(8), dp(8), dp(8), 0)
+                for ((name, act) in listOf<Pair<String, () -> Unit>>("🧊 3D" to { enterSpace() }, "🎮 O‘yinlar" to { enterSpace { it.gamesSheet() } }, "🌈 Dunyo" to { enterSpace { it.lookSheet() } }, "🧱 Qurish" to { enterSpace { it.openClassic(0) } })) addView(label(name, 14f).apply {
+                    gravity = Gravity.CENTER; background = ripple(rounded(Palette.raised, dp(18)), 18); setPadding(dp(6), dp(10), dp(6), dp(10)); setOnClickListener { act() }
+                }, LinearLayout.LayoutParams(0, WRAP, 1f).apply { setMargins(dp(4), 0, dp(4), 0) })
+            })
+            // Ko'p ochiladigan saytlar: har saytdan bitta katak.
+            val top = uz.m1.core.Omni.top(store.entries(), 8)
+            if (top.isNotEmpty()) {
+                heading("Tez-tez ochiladi")
+                top.chunked(4).forEach { line -> addView(LinearLayout(context).apply {
+                    setPadding(dp(8), 0, dp(8), 0)
+                    for (e in line) addView(LinearLayout(context).apply {
+                        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; background = ripple(null, 14); setPadding(0, dp(8), 0, dp(8)); setOnClickListener { focus(t); loadHere(e.url) }
+                        val h = uz.m1.core.Omni.host(e.url)
+                        addView(label(h.take(1).uppercase(), 22f).apply { gravity = Gravity.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD; background = rounded(TILES[(h.hashCode() and 0x7fffffff) % TILES.size], dp(16)) }, LinearLayout.LayoutParams(dp(52), dp(52)))
+                        addView(label(h.substringBeforeLast('.').substringAfterLast('.').ifEmpty { h }, 12f, Palette.muted).apply { gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(dp(2), dp(4), dp(2), 0) }, LinearLayout.LayoutParams(MATCH, WRAP))
+                    }, LinearLayout.LayoutParams(0, WRAP, 1f))
+                    repeat(4 - line.size) { addView(View(context), LinearLayout.LayoutParams(0, 1, 1f)) }
+                }) }
+            }
+            val open = tabs.filter { it !== t && !it.home && !it.private }
+            if (open.isNotEmpty()) { heading("Ochiq tablar"); open.take(4).forEach { o -> addView(row(o.title, uz.m1.core.Omni.host(o.url.orEmpty()), { select(o) })) } }
             val marks = store.bookmarks().take(8)
             val recent = store.history(8)
             if (marks.isNotEmpty()) {
@@ -367,6 +401,8 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
             }
         })
     }
+
+    private companion object Tiles { val TILES = listOf(0xFF2B6CB0.toInt(), 0xFF2F855A.toInt(), 0xFF9C4221.toInt(), 0xFF6B46C1.toInt(), 0xFFB83280.toInt(), 0xFF2C7A7B.toInt(), 0xFF975A16.toInt()) }
 
     private fun errorView(t: Tab, message: String): View = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
@@ -458,7 +494,15 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
         )
     }
 
+    /** Yozilayotgan matnga: ochish, tarix va xatcho'plardagi mos saytlar, qidirish. */
+    private fun hints(q: String) {
+        hintsBox.removeAllViews(); val l = if (q.isBlank()) emptyList() else uz.m1.core.Omni.hints(q, entries)
+        hintsBox.visibility = if (l.isEmpty()) View.GONE else View.VISIBLE
+        for (h in l) hintsBox.addView(row((when (h.kind) { uz.m1.core.Omni.Kind.GO -> "↗  "; uz.m1.core.Omni.Kind.SEARCH -> "🔎  "; else -> "🕘  " }) + h.title, if (h.kind == uz.m1.core.Omni.Kind.SITE) uz.m1.core.Omni.host(h.url) else null, { hideKeyboard(); hints(""); loadHere(h.url) }))
+    }
+
     private fun go(text: String) {
+        hints("")
         val url = AddressInput.toUrl(text) ?: return
         hideKeyboard()
         loadHere(url)
@@ -686,7 +730,10 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
     private fun showTabs() {
         hideKeyboard()
         showList("Tablar", "", "Yangi tab" to { newTab(false) }) {
-            tabs.map { t ->
+            val seen = HashSet<String>(); val dup = tabs.filter { !it.home && it.url != null && !seen.add(it.url!!) && it !== current }
+            (if (dup.isEmpty()) emptyList() else listOf(Item("✨ Bir xil ${dup.size} ta tabni yopish", "Har sahifadan bittasi qoladi", { dup.toList().forEach(::closeTab); toast("Bir xil tablar yopildi") }))) +
+            // Bir saytdagi tablar yonma-yon: tartibli ko'rinadi.
+            tabs.sortedWith(compareBy({ if (it.home) "" else uz.m1.core.Omni.host(it.url.orEmpty()) }, { tabs.indexOf(it) })).map { t ->
                 val name = if (t.home) "Bosh sahifa" else t.title
                 Item(
                     (if (t === current) "• " else "") + name,

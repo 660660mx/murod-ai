@@ -39,4 +39,12 @@ class SessionTest {
         val p = List(6) { Phone("Oyinchi$it").link() }; val l = p.toTypedArray(); p[0].s.make(Catalog.of(7)!!, 0, cup = true); run(1, *l) { p[0].s.room != null }; for (x in p.drop(1)) x.s.join(p[0].s.room!!.code); run(1, *l) { p[0].s.people.size == 6 }; p[0].s.start()
         assertTrue(run(1200, *l) { p.all { it.last.isNotEmpty() } }); assertTrue(p.any { x -> x.notes.any { "chiqdingiz" in it } })
     }
+    @Test fun `tennis yuzma-yuz - ikki telefonda hisob bir xil`() {
+        val a = Phone("Ali").link(); val b = Phone("Vali").link(); a.s.make(Catalog.of(3)!!, 0, open = false); run(1, a, b) { a.s.room != null }; b.s.join(a.s.room!!.code)
+        run(1, a, b) { a.s.people.size == 2 }; a.s.start(); run(5, a, b) { a.s.game != null && b.s.game != null }
+        val ga = a.s.game as NetSport; val gb = b.s.game as NetSport
+        assertTrue("tennis tugamadi ${ga.tally} ${gb.tally}", run(900, a, b) { a.last.isNotEmpty() && b.last.isNotEmpty() })
+        assertEquals(ga.tally, gb.tally.second to gb.tally.first); assertTrue(ga.tally.first + ga.tally.second >= 4); assertNotEquals(ga.state, gb.state)
+        println("tennis duel: ${ga.tally}")
+    }
 }

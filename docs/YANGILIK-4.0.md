@@ -51,10 +51,70 @@ Mehmon kirgach, uy egasining ochiq xonasiga o'zi qo'shiladi.
 
 Haqiqiy telefonda, haqiqiy ochiq pochta va Nearby bilan hali sinalmagan.
 
-## Keyingi bosqichlar
-2. Bosish va yozishni yanada osonlashtirish.
-3. Brauzerni qayta loyihalash.
-4. AIRTE X: kamera orqali dunyoni boshqacha ko'rish uslublari.
-5. Qo'l bilan qurish: qum, slaym, g'isht, lego va o'yin maydoni.
-6. 3D dunyo.
-7. Tennis va futbolda yuzma-yuz jonli o'yin.
+## 2-bosqich: qolgan bandlar
+
+### Bosish va yozish
+- **Qarab turib yozish** (yoqilgan): qo'l havo klaviaturasidagi tugma ustida 0,65 soniya tursa, tugma chimchilamasdan bosiladi.
+  Tugma atrofida to'layotgan halqa ko'rinadi. Bir harfni ikki marta yozish uchun biroz kutish kifoya.
+- **Avtomatik tuzatish**: bo'sh joy bosilganda bitta harf xatosi tuzatiladi (masalan "salpm" → "salom").
+  Asl so'z takliflar qatorida qoladi: uni bossangiz, qaytib keladi.
+  Qisqa so'zlar, raqamlar, bosh harfli qisqartmalar va parol maydonlariga tegilmaydi.
+- **Qarab turib bosish** (ixtiyoriy, Yana → sozlama): menyu va tugmalar ustida qo'l 1 soniya qimirlamasa, ular bosiladi.
+  Bu chimchilash qiyin bo'lganlar uchun.
+
+### Brauzer
+- **Aqlli manzil qatori**: yozish bilan tagida takliflar chiqadi:
+  - saytni ochish;
+  - tarix va xatcho'plardagi mos sahifalar (ko'p va yaqinda ochilgani yuqorida);
+  - qidirish.
+  Hammasi telefonning o'zida hisoblanadi.
+- **Yangi bosh sahifa**:
+  - tezkor tugmalar: 3D, O'yinlar, Dunyo, Qurish;
+  - eng ko'p ochiladigan 8 ta sayt katagi (har saytdan bittasi);
+  - ochiq tablar, xatcho'plar va tarix.
+- **Tartibli tablar**: bir saytdagi tablar yonma-yon turadi. Takror tablar bo'lsa, ularni bir bosishda yopish taklif qilinadi.
+
+### AIRTE X — dunyoni boshqacha ko'rish
+Xona rejimida orqa kamera tasviriga 10 ta uslub qo'llanadi:
+- Tabiiy
+- Multfilm
+- Neon qirralar
+- Tungi ko'rish
+- Issiqlik xaritasi
+- Eskiz
+- Piksel
+- Kino
+- Suv osti
+- Retro
+
+Uslublarni **Yana → Dunyo ko'rinishi** yoki bosh sahifadagi "Dunyo" tugmasidan tanlaysiz.
+Uslub GPU'da qo'llanadi: tasvir telefondan chiqmaydi va saqlanmaydi.
+
+Qaysi telefonda qancha ishlaydi:
+- Android 13 va yangilarida 10 ta uslubning hammasi to'liq ishlaydi.
+- Eski telefonlarda faqat rangga asoslangan uslublar ishlaydi: Tungi ko'rish, Kino, Suv osti va Retro. Ular soddaroq ko'rinadi.
+- ARCore fonida ham hammasi ishlaydi.
+
+### Qurish maydoni
+- **Materiallar:**
+  - g'isht (2×1, buriladi) va lego (2×2, tugmachali);
+  - shakllar: kub, shar, silindr, konus;
+  - oqib to'kiladigan **qum** va sekin oqadigan, chayqaluvchi **slaym**.
+- **Boshqaruv:**
+  - yarim shaffof soya bo'lak qayerga tushishini ko'rsatadi; chimchilash — qo'yish;
+  - qum va slaym chimchilab turilganda to'kiladi;
+  - ikkinchi qo'l bilan chimchilash — o'chirish;
+  - "Orqaga qaytarish", "Namuna: uy" va "Hammasini tozalash" bor.
+- **O'yin maydoni**: "Sharcha tashlash" — sharcha qurilgan narsa bo'ylab dumalaydi, uni savatga yetkazing.
+- Qurilgan narsa saqlanadi va keyingi ochilishda joyida turadi.
+- Xona rejimida (orqa kamera) qurilish xonangiz ustida ko'rinadi.
+
+### Tennis — yuzma-yuz
+Do'st bilan bitta maydonda real vaqtda o'ynaysiz. Ikkalangiz ham o'zingizni yaqin tomonda ko'rasiz.
+- Har zarba raqib telefoniga yuboriladi.
+- Ochkoni to'pni qabul qilgan tomon hal qiladi: ikki telefondagi hisob doim bir xil.
+
+## Hali yo'q
+- Futbol, konter va matematikada do'stlar bilan hali faqat ochko bellashuvi bor, bitta maydonda yuzma-yuz o'yin yo'q.
+- VIDEO23D (videodan 3D): telefonda to'liq qilib bo'lmaydi; siz tanlamagansiz.
+- AIRTE X faylidagi video studiya va media tahrirlash yo'q.

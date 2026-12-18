@@ -318,6 +318,6 @@ abstract class BoardGame(title: String, hint: String) : Game(title, hint) {
 
 /** Qo'lning o'zi bilan o'ynaladigan 3D o'yinlar: raketka, klavish va donalarni barmoq bilan ushlaysiz. */
 object Games {
-    val all: List<Pair<String, () -> Game>> = listOf("Stol tennisi" to ::TableTennis, "Pianino" to ::Piano, "Shaxmat 3D" to ::Chess, "Shashka 3D" to ::Checkers)
-    val hints = listOf("Qo‘lingiz — raketka, 5 bosqich", "O‘n barmoq, 5 kuy va erkin chalish", "Donani barmoq bilan ushlab yuring", "Rus qoidalari, majburiy urish")
+    val all: List<Pair<String, () -> Game>> = listOf("Qurish maydoni" to ::Builder, "Stol tennisi" to ::TableTennis, "Pianino" to ::Piano, "Shaxmat 3D" to ::Chess, "Shashka 3D" to ::Checkers)
+    val hints = listOf("G‘isht, lego, shakllar, qum, slaym va sharcha", "Qo‘lingiz — raketka, 5 bosqich", "O‘n barmoq, 5 kuy va erkin chalish", "Donani barmoq bilan ushlab yuring", "Rus qoidalari, majburiy urish")
 }

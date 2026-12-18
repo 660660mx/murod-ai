@@ -20,17 +20,19 @@ data class Page(val url: String, val title: String)
 data class SavedTab(val url: String?, val title: String, val desktop: Boolean)
 
 /** Tarix va xatcho'plar — faqat qurilmada. */
-class Store(context: Context) : SQLiteOpenHelper(context, "m1.db", null, 1) {
+class Store(context: Context) : SQLiteOpenHelper(context, "m1.db", null, 2) {
     override fun onCreate(db: SQLiteDatabase) {
-        db.execSQL("CREATE TABLE history(url TEXT PRIMARY KEY, title TEXT NOT NULL, time INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE history(url TEXT PRIMARY KEY, title TEXT NOT NULL, time INTEGER NOT NULL, visits INTEGER NOT NULL DEFAULT 1)")
         db.execSQL("CREATE INDEX history_time ON history(time)")
         db.execSQL("CREATE TABLE bookmarks(url TEXT PRIMARY KEY, title TEXT NOT NULL, time INTEGER NOT NULL)")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, old: Int, new: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, old: Int, new: Int) { if (old < 2) db.execSQL("ALTER TABLE history ADD COLUMN visits INTEGER NOT NULL DEFAULT 1") }
 
     fun visit(url: String, title: String) {
+        val n = readableDatabase.rawQuery("SELECT visits FROM history WHERE url=?", arrayOf(url)).use { if (it.moveToFirst()) it.getInt(0) else 0 }
         put("history", url, title)
+        writableDatabase.execSQL("UPDATE history SET visits=? WHERE url=?", arrayOf<Any>(n + 1, url))
         writableDatabase.execSQL(
             "DELETE FROM history WHERE url IN (SELECT url FROM history ORDER BY time DESC LIMIT -1 OFFSET 5000)",
         )
@@ -41,6 +43,14 @@ class Store(context: Context) : SQLiteOpenHelper(context, "m1.db", null, 1) {
     fun clearHistory() { writableDatabase.delete("history", null, null) }
 
     fun bookmarks() = list("bookmarks", 500)
+    /** Aqlli manzil qatori va tezkor kataklar uchun: tarix (necha marta, qachon) va xatcho'plar. */
+    fun entries(): List<uz.m1.core.Omni.Entry> {
+        val now = System.currentTimeMillis(); val marks = bookmarks().map { it.url }.toSet()
+        val h = readableDatabase.rawQuery("SELECT url, title, visits, time FROM history ORDER BY time DESC LIMIT 800", null).use { c ->
+            buildList { while (c.moveToNext()) add(uz.m1.core.Omni.Entry(c.getString(0), c.getString(1), c.getInt(2), (now - c.getLong(3)) / 3_600_000f, c.getString(0) in marks)) } }
+        val seen = h.map { it.url }.toSet()
+        return h + bookmarks().filter { it.url !in seen }.map { uz.m1.core.Omni.Entry(it.url, it.title, 1, 1000f, true) }
+    }
     fun addBookmark(url: String, title: String) = put("bookmarks", url, title)
     fun removeBookmark(url: String) { writableDatabase.delete("bookmarks", "url=?", arrayOf(url)) }
     fun isBookmarked(url: String): Boolean =
@@ -63,6 +73,10 @@ class Prefs(context: Context) {
     private val p = context.getSharedPreferences("m1", Context.MODE_PRIVATE)
 
     var frontCamera by Flag("front", true)
+    /** Havo klaviaturasi: qo'l tugma ustida to'xtasa, chimchilamasdan bosiladi. */
+    var dwellType by Flag("dwellType", true)
+    /** Menyu va tugmalar: qo'l 1 soniya qimirlamasa bosiladi (chimchilash qiyin bo'lganlar uchun). */
+    var dwellClick by Flag("dwellClick", false)
     var twoHands by Flag("two", true)
     var gpu by Flag("gpu", true)
     var thirdPartyCookies by Flag("cookies3", false)
@@ -99,6 +113,10 @@ class Prefs(context: Context) {
 
     /** Muhit: 0 xona, 1 tog', 2 shahar, 3 koinot, -1 yo'q. */
     var env: Int get() = p.getInt("env", 0); set(v) = p.edit().putInt("env", v).apply()
+    /** AIRTE X: kamera tasviri uslubi (Reality.styles). */
+    /** Qurish maydonida qurilgan narsa. */
+    var built: String get() = p.getString("built", "") ?: ""; set(v) = p.edit().putString("built", v).apply()
+    var look: Int get() = p.getInt("look", 0); set(v) = p.edit().putInt("look", v).apply()
     var keyboardPage: Int get() = p.getInt("kb", 0).coerceIn(0, 3); set(v) = p.edit().putInt("kb", v).apply()
     /** Klaviatura eslab qolgan so'zlar, faqat telefonda. */
     var learned: Map<String, Int>

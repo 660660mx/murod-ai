@@ -187,3 +187,6 @@ private fun SpaceScreen.personSheet(p: Session.Person): Unit = openSheet(p.name,
 internal val FACES = listOf("😀", "😎", "🦁", "🐯", "🦊", "🐼", "🐸", "🤖", "👻", "🐉", "🦄", "🐬")
 internal fun SpaceScreen.phraseSheet(): Unit = openSheet("Xabar", tall = false) { chips(Session.PHRASES.take(8).map { it to false }) { net.session.say(it); closeSheet() }; chips(Session.PHRASES.drop(8).map { it to false }) { net.session.say(it + 8); closeSheet() } }
 internal fun SpaceScreen.helpSheet(d: GameDef): Unit = openSheet(d.name, tall = false) { heading("Boshqaruv"); text(d.control, 15f, Palette.text); heading("Qoidalar"); text(d.rules, 15f, Palette.text) }
+
+/** Qo'l bilan o'ynaladigan 3D o'yinni ro'yxatdagi tartib raqami bilan ochadi (0 — Qurish maydoni). */
+internal fun SpaceScreen.openClassic(i: Int) { leaveGame(); openGame(Games.all[i].second) }

@@ -78,6 +78,9 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
     private var light = LightEstimator().light
 
     private val rear = PreviewView(context).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE; visibility = GONE }
+    /** AIRTE X uslubi orqa kamera foniga. */
+    internal val looks = Looks(rear)
+    internal fun look(i: Int) { prefs.look = i; looks.set(i); stage.look = i }
     private val arBack = TextureView(context).apply { visibility = GONE }
     internal val layer = SpatialLayer(context, ui)
     /** Fazoda turadigan oddiy ko'rinishlar: mashina ekrani. Qo'l qatlami ostida. */
@@ -284,8 +287,8 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
         cameraOn = true
         when {
             ar != null -> engine.start(CameraUse.EXTERNAL, null)
-            mode == SpaceMode.WORLD && dual -> { engine.start(CameraUse.BOTH, null, rear); rear.visibility = VISIBLE }
-            mode == SpaceMode.WORLD -> { engine.start(CameraUse.REAR, rear); rear.visibility = VISIBLE }
+            mode == SpaceMode.WORLD && dual -> { engine.start(CameraUse.BOTH, null, rear); rear.visibility = VISIBLE; rear.post { look(prefs.look) } }
+            mode == SpaceMode.WORLD -> { engine.start(CameraUse.REAR, rear); rear.visibility = VISIBLE; rear.post { look(prefs.look) } }
             else -> { rear.visibility = GONE; engine.start(if (prefs.frontCamera) CameraUse.FRONT else CameraUse.REAR, null) }
         }
         space.reset()
@@ -957,6 +960,7 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
      * Panel ustidagi qo'l fazodagi oynalarga tegmaydi. Har qo'l o'zi bosadi: siljimagan chimchilash — to'liq bosish,
      * siljigani — surish. Qolgan qo'llar holatini qaytaradi.
      */
+    private val dwells = HashMap<Int, FloatArray>()
     private fun chromeTouch(st: Map<Int, HandState>, now: Long): Map<Int, HandState> {
         val out = HashMap(st)
         for ((id, t) in uiHands.toMap()) if (id !in st) { if (t.keys) keyboard.leave(id) else if (t.sent) emit(MotionEvent.ACTION_CANCEL, t); uiHands.remove(id) }
@@ -978,6 +982,16 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
                 }
             }
             if (t != null || onKeyboard(c.x, c.y) || snaps[c.hand]?.ui == true || c.hand !in ui.busyHands && gameView?.busy(c.hand) != true && overUi(c.x, c.y)) st[c.hand]?.let { out[c.hand] = it.copy(pinching = false, fist = false, pointing = false, openPalm = true) }
+        }
+        // Qarab turib bosish (sozlamada yoqiladi): qo'l menyu yoki panel tugmasi ustida 1 soniya qimirlamasa — bosiladi.
+        if (prefs.dwellClick) for (c in air.cursors) {
+            val at = cursors[c.hand] ?: continue; val ring = rings[c.hand]
+            val ok = !c.down && uiHands[c.hand] == null && !onKeyboard(c.x, c.y) && overUi(c.x, c.y)
+            val d = dwells[c.hand]
+            if (!ok) { dwells.remove(c.hand); ring?.dwell = 0f; continue }
+            if (d == null || kotlin.math.hypot(at[0] - d[0], at[1] - d[1]) > act.dp(16)) { dwells[c.hand] = floatArrayOf(at[0], at[1], now.toFloat()); ring?.dwell = 0f; continue }
+            val k = ((now - d[2]) / 1000f).coerceIn(0f, 1f); ring?.dwell = k
+            if (k >= 1f) { tapUi(at[0], at[1]); ring?.flash(); ring?.dwell = 0f; dwells[c.hand] = floatArrayOf(at[0], at[1], now + 900f) }
         }
         for (r in air.releases) uiHands.remove(r.hand)?.let { t ->
             if (t.keys) keyboard.release(r.hand)

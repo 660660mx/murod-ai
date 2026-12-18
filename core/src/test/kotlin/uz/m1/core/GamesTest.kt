@@ -37,7 +37,7 @@ class GamesTest {
         for (seed in 0..5) { var g = CheckersState(); var n = 0; val r = Random(seed); while (n < 300) { val x = g.best(if (n % 2 == 0) 1 else 0, r) ?: break; g = g.play(x); n++ }; assertTrue(g.b.all { abs(it) <= 2 }); if (n < 300) assertTrue(g.moves().isEmpty()) }
     }
     @Test fun `stol tennisi - raketka qaytaradi, ochko yuriladi`() {
-        val g = TableTennis(); var rally = 0; var top = 0
+        val g = TableTennis(); g.options()[0].second(); g.options()[0].second(); var rally = 0; var top = 0
         repeat(60 * 40) { val b = g.items.firstOrNull { it.mesh == 1 }?.matrix; val x = b?.get(12) ?: 0f; val y = b?.get(13) ?: .07f; g.go(ptr(g, Vec3(x, y, .19f), true)); if ("zarba" in g.status) { rally = g.status.substringBefore(" ").toInt(); top = maxOf(top, rally) } }
         assertTrue("eng uzun o'yin $top", top >= 4); assertTrue(g.score != "0 : 0")
     }

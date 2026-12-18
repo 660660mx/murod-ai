@@ -15,7 +15,7 @@ class GameDef(
     val net: Net = Net.SCORE, val seats: IntRange = 1..1, val cap: Int = 1000, val make: (GameDef) -> StageGame,
 ) {
     /** Bitta xonaga sig'adigan eng ko'p odam. */
-    val most get() = if (net == Net.SCORE) 1000 else if (net == Net.TURN) seats.last else net.most
+    val most get() = if (net == Net.SCORE) 1000 else if (net == Net.TURN || seats.last > 1) seats.last else net.most
     /** Server biladigan qisqa nom. */
     val key get() = "g$id"
     fun start(stage: Int = 0, seed: Long = System.nanoTime(), hard: Int = 1): StageGame = make(this).also { it.stage = stage; it.seed = seed; it.hard = hard; it.reset() }
