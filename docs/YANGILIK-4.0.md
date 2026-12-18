@@ -114,7 +114,33 @@ Do'st bilan bitta maydonda real vaqtda o'ynaysiz. Ikkalangiz ham o'zingizni yaqi
 - Har zarba raqib telefoniga yuboriladi.
 - Ochkoni to'pni qabul qilgan tomon hal qiladi: ikki telefondagi hisob doim bir xil.
 
+## 3-bosqich: yuzma-yuz o'yinlar, skaner va video studiya
+
+### Do'st bilan bitta maydonda (real vaqt)
+- **Futbol: penalti**: biringiz tepadi, ikkinchingiz darvozani qo'lingiz bilan qo'riqlaysiz, keyin almashasiz.
+  Zarbani darvozabonning telefoni hal qiladi, hisob ikki telefonda bir xil bo'ladi.
+- **Kamera konter (Reality Strike)**: har biringiz raqibni o'z xonangizda golografik avatar sifatida ko'rasiz.
+  - Avatarga tegish uni 1 energiyadan mahrum qiladi; 3 ta tegishda u 3 soniyaga muzlaydi.
+  - Ikki ochiq kaft — qalqon, tegishni qaytaradi.
+  - 5 ta muzlatish — g'alaba.
+  - Haqiqiy odam hech qachon nishon emas: kamera faqat fon.
+- **Matematika**: 4 kishigacha jonli poyga, hamma bir xil savollarni oladi.
+  Bot bilan o'ynaganda u bolaga moslashadi: bola ko'p adashsa sekinlashadi.
+
+### 3D skaner (VIDEO23D ning telefondagi qismi)
+ARCore chuqurligi bor telefonda buyum yoki xona atrofida telefonni aylantirasiz, rangli 3D nuqtalar buluti yig'iladi.
+- Uni ilovaning o'zida aylantirib ko'rish mumkin.
+- Uni `.ply` faylga saqlab ulashish mumkin: uni Blender, MeshLab va onlayn 3D ko'ruvchilar ochadi.
+- Hammasi internetsiz.
+
+Cheklov: bu nuqtalar buluti, silliq sirt (mesh) emas. Videofayldan to'liq 3D yasash (COLMAP, Gaussian splatting) kuchli kompyuter yoki bulutli GPU talab qiladi.
+
+### Video studiya
+**Yana → Video studiya** ekranni videoga yozadi: kamera uslublari, 3D va o'yinlar bilan.
+- Android har safar ruxsat so'raydi.
+- Yozuv davomida bildirishnoma turadi, uni bossangiz yozuv to'xtaydi.
+- Video Galereya → Movies / 3D M1 papkasiga tushadi.
+
 ## Hali yo'q
-- Futbol, konter va matematikada do'stlar bilan hali faqat ochko bellashuvi bor, bitta maydonda yuzma-yuz o'yin yo'q.
-- VIDEO23D (videodan 3D): telefonda to'liq qilib bo'lmaydi; siz tanlamagansiz.
-- AIRTE X faylidagi video studiya va media tahrirlash yo'q.
+- Konter 5×5 da do'stlar bilan faqat ochko bellashuvi bor: bitta xaritada 10 kishilik jonli otishma telefonlarning o'zida ishonchli ishlamaydi.
+- Videoni kesish yoki montaj qilish yo'q: faqat yozish.

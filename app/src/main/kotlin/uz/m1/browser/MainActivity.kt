@@ -96,6 +96,15 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
         val ok = if (Manifest.permission.ACCESS_COARSE_LOCATION in r) r.values.any { it } else r.values.all { it }
         done?.invoke(ok && r.isNotEmpty())
     }
+    private val screenGrant = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val d = r.data; if (r.resultCode == RESULT_OK && d != null) { Recorder.start(this, r.resultCode, d); toast("Video yozilmoqda. To‘xtatish: bildirishnomani bosing yoki Yana → Video studiya") } else toast("Ruxsat berilmadi")
+    }
+    /** Video studiya: ekranni yozishni boshlash yoki to'xtatish. */
+    override fun recordScreen() {
+        if (Recorder.running) { Recorder.stop(this); toast("Video saqlandi: Galereya → Movies / 3D M1"); return }
+        val go = { screenGrant.launch(getSystemService(android.media.projection.MediaProjectionManager::class.java).createScreenCaptureIntent()) }
+        if (Build.VERSION.SDK_INT >= 33) withPermissions(Manifest.permission.POST_NOTIFICATIONS) { go() } else go()
+    }
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private val filePicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         fileCallback?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(r.resultCode, r.data))

@@ -32,11 +32,11 @@ class SessionTest {
         assertTrue(run(1500, p[0]) { p[0].last.isNotEmpty() })
     }
     @Test fun `ochko poygasi ikki telefonda`() {
-        for (id in listOf(7, 6)) { val a = Phone("Ali").link(); val b = Phone("Vali").link(); a.s.make(Catalog.of(id)!!, 0); run(1, a, b) { a.s.room != null }; b.s.quick(Catalog.of(id)!!); run(1, a, b) { a.s.people.size == 2 }; assertEquals(a.s.room!!.code, b.s.room!!.code); a.s.start(); run(8, a, b) { false }
+        for (id in listOf(5)) { val a = Phone("Ali").link(); val b = Phone("Vali").link(); a.s.make(Catalog.of(id)!!, 0); run(1, a, b) { a.s.room != null }; b.s.quick(Catalog.of(id)!!); run(1, a, b) { a.s.people.size == 2 }; assertEquals(a.s.room!!.code, b.s.room!!.code); a.s.start(); run(8, a, b) { false }
             val r = a.s.game!!.rivals.values.single(); assertEquals("Vali", r.name); assertTrue("$id tugamadi", run(400, a, b) { a.last.isNotEmpty() && b.last.isNotEmpty() }); a.s.leave(); b.s.leave(); a.q.clear(); b.q.clear() }
     }
     @Test fun `saralash turniri beshinchi bosqichgacha`() {
-        val p = List(6) { Phone("Oyinchi$it").link() }; val l = p.toTypedArray(); p[0].s.make(Catalog.of(7)!!, 0, cup = true); run(1, *l) { p[0].s.room != null }; for (x in p.drop(1)) x.s.join(p[0].s.room!!.code); run(1, *l) { p[0].s.people.size == 6 }; p[0].s.start()
+        val p = List(6) { Phone("Oyinchi$it").link() }; val l = p.toTypedArray(); p[0].s.make(Catalog.of(5)!!, 0, cup = true); run(1, *l) { p[0].s.room != null }; for (x in p.drop(1)) x.s.join(p[0].s.room!!.code); run(1, *l) { p[0].s.people.size == 6 }; p[0].s.start()
         assertTrue(run(1200, *l) { p.all { it.last.isNotEmpty() } }); assertTrue(p.any { x -> x.notes.any { "chiqdingiz" in it } })
     }
     @Test fun `tennis yuzma-yuz - ikki telefonda hisob bir xil`() {
@@ -46,5 +46,23 @@ class SessionTest {
         assertTrue("tennis tugamadi ${ga.tally} ${gb.tally}", run(900, a, b) { a.last.isNotEmpty() && b.last.isNotEmpty() })
         assertEquals(ga.tally, gb.tally.second to gb.tally.first); assertTrue(ga.tally.first + ga.tally.second >= 4); assertNotEquals(ga.state, gb.state)
         println("tennis duel: ${ga.tally}")
+    }
+    @Test fun `penalti yuzma-yuz - biri tepadi, biri qoriqlaydi, hisob bir xil`() {
+        val a = Phone("Ali").link(); val b = Phone("Vali").link(); a.s.make(Catalog.of(4)!!, 0, open = false); run(1, a, b) { a.s.room != null }; b.s.join(a.s.room!!.code)
+        run(1, a, b) { a.s.people.size == 2 }; a.s.start(); run(5, a, b) { a.s.game != null && b.s.game != null }
+        val done = run(900, a, b) { a.last.isNotEmpty() && b.last.isNotEmpty() }; assertTrue("penalti tugamadi ${a.s.game == null} ${(a.bot!!.g as Penalty).debug} | ${(b.bot!!.g as Penalty).debug} ${a.last.size} ${b.last.size}", done)
+        val ga = a.bot!!.g as Penalty; val gb = b.bot!!.g as Penalty
+        assertEquals(ga.tally, gb.tally.second to gb.tally.first); assertNotEquals(ga.state, gb.state); println("penalti duel: ${ga.tally}")
+    }
+    @Test fun `kamera konter yuzma-yuz - tegishlar ikki telefonda bir xil`() {
+        val a = Phone("Ali").link(); val b = Phone("Vali").link(); a.s.make(Catalog.of(6)!!, 0, open = false); run(1, a, b) { a.s.room != null }; b.s.join(a.s.room!!.code)
+        run(1, a, b) { a.s.people.size == 2 }; a.s.start(); run(5, a, b) { a.s.game != null && b.s.game != null }
+        val done = run(200, a, b) { a.last.isNotEmpty() && b.last.isNotEmpty() }; val ga = a.bot!!.g as Shooter; val gb = b.bot!!.g as Shooter
+        assertTrue("tugamadi ${ga.strike} ${gb.strike}", done); assertEquals(ga.strike, gb.strike.second to gb.strike.first); println("reality strike: ${ga.strike}")
+    }
+    @Test fun `matematika - uch kishilik jonli poyga`() {
+        val p = List(3) { Phone("Bola$it").link() }; val l = p.toTypedArray(); p[0].s.make(Catalog.of(7)!!, 0, open = false); run(1, *l) { p[0].s.room != null }; for (x in p.drop(1)) x.s.join(p[0].s.room!!.code)
+        run(1, *l) { p[0].s.people.size == 3 }; p[0].s.start(); run(5, *l) { p.all { it.s.game != null } }
+        assertTrue(run(400, *l) { p.all { it.last.isNotEmpty() } }); val st = p.map { it.bot!!.g.state }; assertTrue("bittadan ko‘p g‘olib bo‘lmasin: $st", st.count { it == StageGame.State.WON } <= 1)
     }
 }

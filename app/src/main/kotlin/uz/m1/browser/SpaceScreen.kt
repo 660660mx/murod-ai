@@ -57,6 +57,8 @@ interface SpaceHost {
     fun withMicrophone(done: () -> Unit)
     /** Bluetooth / Wi-Fi Direct orqali yaqindagi o'yin ruxsatlari. */
     fun withNearby(done: (Boolean) -> Unit)
+    /** Video studiya: ekranni videoga yozish (yana chaqirilsa to'xtaydi). */
+    fun recordScreen()
 }
 
 /** Fazoviy rejim ekrani: oynalar, qo'llar, 3D jismlar va boshqaruv paneli. */
@@ -308,7 +310,19 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
 
     private fun cameraFailed(message: String) { cameraStop(); if (mode == SpaceMode.WORLD) setMode(SpaceMode.SCREEN); host.say(message) }
 
+    /** 3D skaner: haqiqiy buyumni kamera chuqurligidan nuqtalar bulutiga aylantiradi. */
+    internal val scan = uz.m1.core.Scan()
+    internal var scanning = false
+    internal var scanDepthSeen = false
+    private var scanAt = 0L
+    private fun scanFrame(f: HandFrame) {
+        val d = f.meta.depth ?: return; val cam = f.meta.camera ?: return; val now = android.os.SystemClock.uptimeMillis(); if (now - scanAt < 250) return; scanAt = now; scanDepthSeen = true
+        val img = f.image; if (img.isRecycled) return; val w = img.width; val h = img.height
+        scan.capture(cam, f.meta.focal, f.aspect, { u, v -> d.at(u, v) }, { u, v -> img.getPixel((u * w).toInt().coerceIn(0, w - 1), (v * h).toInt().coerceIn(0, h - 1)) and 0xFFFFFF })
+    }
+
     private fun onHands(f: HandFrame) {
+        if (scanning) scanFrame(f)
         lastFrame = f
         tracked = f.hands
         handLatency += (f.latencyMs - handLatency) * .2f

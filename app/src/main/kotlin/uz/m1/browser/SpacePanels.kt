@@ -103,7 +103,27 @@ internal fun SpaceScreen.lookSheet(): Unit = openSheet("Dunyo ko‘rinishi") {
     }
 }
 
+/** 3D skaner: ARCore chuqurligi bor telefonlarda buyum yoki xonani aylanib, nuqtalar bulutini olish. */
+internal fun SpaceScreen.scanSheet(): Unit = openSheet("3D skaner") {
+    text("Buyum atrofida telefonni sekin aylantiring: kamera chuqurligidan rangli 3D nuqtalar buluti yig‘iladi. Tasvir telefondan chiqmaydi.")
+    text("Hozir: ${scan.count} nuqta" + if (scanning && !scanDepthSeen) " · chuqurlik kutilmoqda (ARCore Depth kerak)" else "", 16f, Palette.amber)
+    if (!scanning) button("▶  Skanerlashni boshlash") { scanning = true; scanDepthSeen = false; if (mode != SpaceMode.WORLD) setMode(SpaceMode.WORLD); if (!cameraOn) cameraStart(); postDelayed({ if (scanning && !scanDepthSeen) host.say("Bu telefonda ARCore chuqurligi topilmadi: skaner ishlamaydi") }, 6000); scanSheet() }
+    else button("⏸  To‘xtatish") { scanning = false; scanSheet() }
+    buttons("Ko‘rish" to { if (scan.count == 0) host.say("Avval skanerlang") else { closeSheet(); leaveGame(); openGame { uz.m1.core.games.ScanView(scan) } } }, "Ulashish (.ply)" to { shareScan() }, "Tozalash" to { scan.clear(); scanSheet() })
+}
+private fun SpaceScreen.shareScan() {
+    if (scan.count == 0) { host.say("Skan bo‘sh"); return }
+    val text = scan.ply()
+    Thread({ runCatching {
+        val dir = java.io.File(act.cacheDir, "share").apply { mkdirs() }; val f = java.io.File(dir, "3D-M1-skan.ply"); f.writeText(text)
+        val u = androidx.core.content.FileProvider.getUriForFile(act, "uz.m1.browser.files", f)
+        post { runCatching { act.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("application/octet-stream").putExtra(android.content.Intent.EXTRA_STREAM, u).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION), "3D skanni yuborish")) } }
+    } }, "M1-Scan").start()
+}
+
 internal fun SpaceScreen.moreSheet(): Unit = openSheet("Yana") {
+    row(if (Recorder.running) "⏺ Video yozilmoqda — to‘xtatish" else "Video studiya: ekranni yozish", "Uslublar, 3D va o‘yinlar bilan; Galereya → Movies / 3D M1") { closeSheet(); host.recordScreen() }
+    row("3D skaner", "Haqiqiy buyumni kamera orqali 3D ga aylantirish (ARCore Depth)") { scanSheet() }
     row("Dunyo ko‘rinishi (AIRTE X)", uz.m1.core.Reality.styles[prefs.look].name + " — multfilm, neon, tungi, issiqlik, eskiz…") { lookSheet() }
     row("O‘rgatish", "Qo‘l bilan ishlashni 2 daqiqada mashq qilish") { tutorSheet() }
     row("Kalibrovka", if (prefs.calibration.done) "Bajarilgan, qayta o‘tkazish mumkin" else "30 soniya, hech narsa kerak emas") { calibrationSheet() }

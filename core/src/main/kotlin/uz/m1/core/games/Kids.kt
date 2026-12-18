@@ -16,7 +16,9 @@ class KidsMath(def: GameDef) : WallGame(def, 6.6f, 7.2f) {
     private var flash = 0f; private var good = true; private var shownAnswer = -1; private var pause = 0f; private var asked = 0f
     private val target = 10
     /** Bot bitta savolga necha soniya sarflaydi. */
-    private val botTime get() = listOf(7.5f, 6.2f, 5.6f, 5.2f, 4.2f)[stage] * listOf(1.35f, 1f, .78f)[hard.coerceIn(0, 2)]
+    private val botTime get() = listOf(7.5f, 6.2f, 5.6f, 5.2f, 4.2f)[stage] * listOf(1.35f, 1f, .78f)[hard.coerceIn(0, 2)] * coach
+    /** Oflayn moslashuvchi murabbiy: bola ko'p adashsa bot sekinlashadi, ketma-ket to'g'ri topsa — tezlashadi. */
+    private val coach get() = (1f + wrong * .10f - min(streak, 6) * .03f).coerceIn(.85f, 1.6f)
     override val magnet get() = 0f
 
     override fun build() { right = 0; wrong = 0; bot = 0f; streak = 0; flash = 0f; pause = 0f; ask() }
@@ -53,7 +55,7 @@ class KidsMath(def: GameDef) : WallGame(def, 6.6f, 7.2f) {
         if (pause > 0) { pause -= dt; if (pause <= 0) ask(); return }
         asked += dt
         // Tarmoqsiz o'ynalganda bot ham javob beradi; tarmoqda raqiblar haqiqiy odamlar.
-        if (rivals.isEmpty()) { bot += dt / botTime; if (bot >= target) lose() }
+        if (rivals.isEmpty()) { bot += dt / botTime; if (bot >= target) lose() } else if (best >= target) lose()
     }
 
     override fun targets() {
@@ -66,13 +68,15 @@ class KidsMath(def: GameDef) : WallGame(def, 6.6f, 7.2f) {
         val v = id.toIntOrNull() ?: return
         if (v == ask.answer) {
             right++; streak++; add(10 + max(0, 8 - asked.toInt()) + min(streak, 5) * 2); good = true; flash = .6f; play(Sound.PIN)
-            send?.invoke("$right")
-            if (right >= target) { win(right * 10); return }
+            if (right >= target) { send?.invoke("w"); win(right * 10); return }
         } else { wrong++; streak = 0; good = false; flash = .9f; shownAnswer = ask.answer; play(Sound.LOSE) }
         pause = if (good) .45f else 1.4f
     }
 
-    override fun receive(from: Int, data: String) { val n = data.toIntOrNull() ?: return; rivals[from]?.points = n; if (n >= target && state == State.PLAY) lose() }
+    /** Do'stlar bilan jonli poyga: har kimning to'g'ri javoblari soni hammaga ko'rinadi. */
+    override val live get() = if (netSeats.size > 1) "$right" else null
+    override fun receive(from: Int, data: String) { if (data == "w" && state == State.PLAY) lose() }
+    private val best get() = rivals.values.maxOfOrNull { it.data.toIntOrNull() ?: 0 } ?: 0
 
     override fun pilot(v: View3): Pilot? {
         val k = keys.firstOrNull { it.id == "${ask.answer}" }
@@ -95,7 +99,7 @@ class KidsMath(def: GameDef) : WallGame(def, 6.6f, 7.2f) {
         // Poyga: siz va raqib
         bar(Vec3(-3.3f, -2.4f, .3f), 5.0f, .32f, right / target.toFloat(), GREEN, Quat.IDENTITY)
         text("Siz $right", Vec3(-3.3f, -1.75f, .3f), .55f, INKW)
-        val other = rivals.values.maxOfOrNull { it.points }?.toFloat() ?: bot
+        val other = if (rivals.isEmpty()) bot else best.toFloat()
         bar(Vec3(3.3f, -2.4f, .3f), 5.0f, .32f, other / target, ORANGE, Quat.IDENTITY)
         text(if (rivals.isEmpty()) "Bot ${other.toInt()}" else "Do‘st ${other.toInt()}", Vec3(3.3f, -1.75f, .3f), .55f, INKW)
         if (pause <= 0) paintKeys()

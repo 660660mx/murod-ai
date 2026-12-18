@@ -37,7 +37,23 @@ class Shooter(def: GameDef, private val mode: Fire) : StageGame(def) {
     private var blocked = 0; private var hp = 100f; private var ammo = 30; private var reload = 0f; private var gap = 0f; private var kills = 0; private var need = 10; private var spawnIn = 0f; private var alive = 100; private var base = 100f; private var mates = 0; private var score1 = 0; private var score2 = 0; private var combo = 0; private var comboT = 0f; private var locked: Foe? = null; private var cross = ZERO; private var aimX = 0f; private var aimY = 0f
     private val clip get() = when (mode) { Fire.SNIPER -> 5; Fire.MECH, Fire.DEFEND -> 80; else -> 30 }
 
+    // ---------- Reality Strike: kamera konterda yuzma-yuz ----------
+    /** Ikki telefon: har biri raqibni o'z xonasida golografik avatar sifatida ko'radi. Haqiqiy odam hech qachon nishon emas. */
+    private val duel get() = mode == Fire.DRONES && netSeats.size == 2
+    private var energy = 3; private var frozen = 0f; private var tags = 0; private var against = 0; private var shield = false
+    val strike get() = tags to against
+    override val live get() = if (duel) "%.2f,%d,%d".format(java.util.Locale.US, aimX, energy, if (frozen > 0) 1 else 0) else null
+    /** Tegish faqat nishonga olingan tomon tomonidan qabul qilinadi: qalqon bo'lsa qaytaradi, energiya tugasa 3 soniya muzlaydi. */
+    override fun receive(from: Int, data: String) {
+        if (!duel || state != State.PLAY) return
+        when (data) {
+            "t" -> if (frozen <= 0) { if (c.guard) { blocked++; play(Sound.BELT); send?.invoke("b") } else { energy--; hurt = 1f; play(Sound.WOOD); if (energy <= 0) { frozen = 3f; against++; send?.invoke("f"); play(Sound.LOSE); if (against >= 5) lose() } } }
+            "f" -> { tags++; add(80); play(Sound.PIN); if (tags >= 5) win(200 + (tags - against) * 40) }
+            "b" -> play(Sound.BELT)
+        }
+    }
     override fun build() {
+        energy = 3; frozen = 0f; tags = 0; against = 0
         foes.clear(); walls.clear(); fx.clear(); rounds.clear(); hp = 100f; ammo = clip; reload = 0f; kills = 0; spawnIn = 1f; alive = 100; base = 100f; score1 = 0; score2 = 0; combo = 0; walk = 0f; hurt = 0f; shot = 0f
         need = when (mode) { Fire.DRONES -> 10 + stage * 4; Fire.TARGETS -> 18 + stage * 5; Fire.SNIPER -> 7 + stage * 2; Fire.ZOMBIE -> 16 + stage * 7; Fire.ROYALE -> 12 + stage * 3; Fire.TEAM -> 5; Fire.HOSTAGE -> 12 + stage * 3; else -> 14 + stage * 5 }
         left = when (mode) { Fire.DRONES -> 80f + stage * 10; Fire.TARGETS -> 50f; Fire.SNIPER -> 85f; Fire.TEAM -> 150f; Fire.HOLD, Fire.DEFEND -> 60f + stage * 12; else -> 110f + stage * 10 }
@@ -72,10 +88,12 @@ class Shooter(def: GameDef, private val mode: Fire) : StageGame(def) {
         val ray = v.ray(px, py); cross = ray.at(1.1f)
         if (reload > 0) { reload -= dt; if (reload <= 0) { ammo = clip; play(Sound.GEAR) } }
         val auto = mode == Fire.MECH || mode == Fire.DEFEND || mode == Fire.ZOMBIE
-        if (c.on && (c.act && (auto || mode != Fire.SNIPER && mode != Fire.TARGETS) || c.press) && gap <= 0 && reload <= 0) shoot(ray)
+        if (frozen <= 0f && c.on && (c.act && (auto || mode != Fire.SNIPER && mode != Fire.TARGETS) || c.press) && gap <= 0 && reload <= 0) shoot(ray)
         if (ammo <= 0 && reload <= 0) { reload = if (mode == Fire.SNIPER) 1.6f else 1.1f; play(Sound.BELT) }
+        if (duel) { frozen = max(0f, frozen - dt); if (frozen <= 0f && energy <= 0) energy = 3
+            if (foes.none { it.kind == 9 }) foes += Foe(0f, -5f, Look(CYAN, rgb(.05f, .55f, .75f), rgb(.03f, .20f, .35f), CYAN, 0), 9, 1e9f) }
         spawnIn -= dt; val most = when (mode) { Fire.TARGETS -> 3 + stage / 2; Fire.ZOMBIE -> 5 + stage * 2; Fire.SNIPER -> 3; Fire.TEAM -> 5; Fire.DRONES -> 2 + stage / 2; else -> 4 + stage }
-        if (spawnIn <= 0 && foes.count { it.dead == 0f } < most) { spawn(); spawnIn = when (mode) { Fire.TARGETS -> .5f; Fire.TEAM -> 1.4f; else -> 1.25f - heat * .6f } }
+        if (!duel && spawnIn <= 0 && foes.count { it.dead == 0f } < most) { spawn(); spawnIn = when (mode) { Fire.TARGETS -> .5f; Fire.TEAM -> 1.4f; else -> 1.25f - heat * .6f } }
         for (f in foes) foe(f, dt); foes.removeAll { it.dead > 1.6f }
         for (r in rounds) { r.p += r.v * dt; r.t -= dt; if (r.p.z > -.6f) { r.t = 0f; if (mode == Fire.DRONES && c.guard) { blocked++; add(5); play(Sound.BELT); repeat(5) { fx += Fx(r.p, Vec3(rnd.nextFloat() - .5f, rnd.nextFloat() - .5f, -rnd.nextFloat()) * 2f, .3f, CYAN, .05f) } } else hurt(6f + heat * 7) } }; rounds.removeAll { it.t <= 0 }
         fx.forEach { it.t -= dt }; fx.removeAll { it.t <= 0 }
@@ -88,6 +106,7 @@ class Shooter(def: GameDef, private val mode: Fire) : StageGame(def) {
         gap = when (mode) { Fire.SNIPER -> .85f; Fire.MECH, Fire.DEFEND -> .085f; Fire.TARGETS -> .22f; else -> .125f }; ammo--; shot = 1f; play(if (mode == Fire.MECH || mode == Fire.DEFEND) Sound.TICK else Sound.STONE)
         val f = locked; val end = if (f != null) center(f) else ray.at(40f); fx += Fx(Vec3(.22f, 1.40f, -.8f), end, .06f, if (mode == Fire.MECH || mode == Fire.DEFEND) CYAN else GOLD, -1f)
         if (f == null) { combo = 0; return }
+        if (f.kind == 9) { if (f.aim < .5f) { send?.invoke("t"); f.hit = 1f; repeat(4) { fx += Fx(end, Vec3(rnd.nextFloat() - .5f, rnd.nextFloat(), rnd.nextFloat() - .5f) * 3f, .35f, CYAN, .07f) } }; return }
         val head = rnd.nextFloat() < .22f + (if (mode == Fire.SNIPER) .5f else 0f); f.hp -= when (mode) { Fire.SNIPER -> 100f; Fire.TARGETS -> 10f; else -> if (head) 42f else 19f }; f.hit = 1f; repeat(4) { fx += Fx(end, Vec3(rnd.nextFloat() - .5f, rnd.nextFloat(), rnd.nextFloat() - .5f) * 3f, .35f, if (f.kind == 4 || f.kind == 7) GOLD else if (f.kind == 5) WHITE else rgb(.9f, .5f, .1f), .07f) }
         if (f.hp <= 0) { f.dead = .01f; play(if (f.kind >= 4) Sound.CRASH else Sound.PIN); if (f.friend) { add(-60); combo = 0; hurt(18f); return }; kills++; combo++; comboT = 3.5f; alive--; if (mode == Fire.TEAM) score1++; add((if (head) 30 else 20) + min(combo, 8) * 4) }
     }
@@ -101,15 +120,18 @@ class Shooter(def: GameDef, private val mode: Fire) : StageGame(def) {
             3 -> { val v = (1.5f + heat * 1.5f) * (if (f.hp0 > 200) .7f else 1f) * (if (f.hit > 0) .4f else 1f); if (d > 2.1f) { f.x -= f.x / d * v * dt; f.z -= f.z / d * v * dt } else { f.fire -= dt; if (f.fire < 0) { f.fire = 1.1f; hurt(9f + heat * 8) } } }
             4 -> { if (f.z < -13) f.z += dt * 1.5f; f.x = f.home + sin(f.t * .6f + f.ph) * 3; f.fire -= dt; f.aim = if (f.fire < .7f) 1 - f.fire / .7f else 0f; if (f.fire < 0) { f.fire = 2.6f - heat; rounds += Round(center(f), (Vec3(0f, 1.5f, 0f) - center(f)).normalized() * 12f, 4f); play(Sound.WHOOSH) } }
             5, 6 -> { if (stage > 1) f.x = f.home + sin(f.t * (1.1f + heat) + f.ph) * 2.2f; if (f.t > 3.2f - heat) f.dead = 1.5f }
+            9 -> { val d = rivals.values.firstOrNull()?.data?.split(',') ?: emptyList(); val rx = d.getOrNull(0)?.toFloatOrNull() ?: 0f; f.x += (-rx * 2.2f - f.x) * min(1f, dt * 8); f.aim = if (d.getOrNull(2) == "1") 1f else 0f; f.fire = (d.getOrNull(1)?.toFloatOrNull() ?: 3f) }
             8 -> { f.x = f.home + sin(f.t * (.8f + heat * .9f) + f.ph) * 1.3f; f.fire -= dt; f.aim = if (f.fire < .8f) 1 - f.fire / .8f else 0f; if (f.fire < 0) { f.fire = 3.2f - heat * 1.4f; rounds += Round(center(f), (Vec3(rnd.nextFloat() * .4f - .2f, 1.45f, 0f) - center(f)).normalized() * (3.6f + heat * 2.4f), 4f); play(Sound.WHOOSH) } }
             7 -> { f.x = f.home + sin(f.t * 1.3f + f.ph) * 5; f.z = min(-11f, f.z + dt * 3); f.fire -= dt; if (f.fire < 0) { f.fire = 2.4f - heat; rounds += Round(center(f), (Vec3(0f, 1.4f, 0f) - center(f)).normalized() * 14f, 4f) } }
         }
     }
     private fun check() {
-        goal = when (mode) { Fire.DRONES -> "Dron $kills / $need · ikki ochiq kaft — qalqon (qaytarildi $blocked)"; Fire.TEAM -> "Jamoangiz $score1 : $score2 raqib. $need talik ustunlik kerak"; Fire.ROYALE -> "Maydonda ${max(1, alive)} kishi qoldi. Yo‘q qilindi $kills / $need"; Fire.HOLD, Fire.DEFEND -> "Baza ${base.toInt()}%. Vaqt tugaguncha himoya qiling"; Fire.TARGETS -> "Nishon $kills / $need. Ko‘k doirani otmang"; Fire.HOSTAGE -> "Raqib $kills / $need. Oq kiyimlilarni otmang"; else -> "Raqib $kills / $need" } + "   ·   ${if (reload > 0) "o‘qlanmoqda" else "$ammo o‘q"}   ·   ${max(0f, hp).toInt()}%"
+        goal = if (duel) (if (frozen > 0) "Muzlatildingiz: %.1f s".format(frozen) else "Siz $tags : $against raqib · energiya $energy/3 · 5 ta tegish — g‘alaba") else when (mode) { Fire.DRONES -> "Dron $kills / $need · ikki ochiq kaft — qalqon (qaytarildi $blocked)"; Fire.TEAM -> "Jamoangiz $score1 : $score2 raqib. $need talik ustunlik kerak"; Fire.ROYALE -> "Maydonda ${max(1, alive)} kishi qoldi. Yo‘q qilindi $kills / $need"; Fire.HOLD, Fire.DEFEND -> "Baza ${base.toInt()}%. Vaqt tugaguncha himoya qiling"; Fire.TARGETS -> "Nishon $kills / $need. Ko‘k doirani otmang"; Fire.HOSTAGE -> "Raqib $kills / $need. Oq kiyimlilarni otmang"; else -> "Raqib $kills / $need" } + "   ·   ${if (reload > 0) "o‘qlanmoqda" else "$ammo o‘q"}   ·   ${max(0f, hp).toInt()}%"
+        if (duel) return
         when (mode) { Fire.TEAM -> if (score1 - score2 >= need || score1 >= 24) win(150 + hp.toInt()) else if (score2 - score1 >= need) lose(); Fire.HOLD, Fire.DEFEND -> {}; else -> if (kills >= need) win(100 + hp.toInt() + left.toInt() * 2) }
     }
-    override fun timeUp() { if (mode == Fire.HOLD || mode == Fire.DEFEND || mode == Fire.TEAM && score1 > score2) win(150 + base.toInt()) else lose() }
+    override fun timeUp() { if (duel) { if (tags > against) win(150 + tags * 20) else lose(); return }
+         if (mode == Fire.HOLD || mode == Fire.DEFEND || mode == Fire.TEAM && score1 > score2) win(150 + base.toInt()) else lose() }
 
     override fun paint(i: GameInput) {
         val groundC = when (theme) { 0 -> GRASS; 1 -> rgb(.22f, .14f, .07f); 2 -> rgb(.06f, .065f, .08f); 3 -> rgb(.13f, .13f, .18f); 4 -> rgb(.07f, .09f, .06f); else -> SAND }
@@ -137,6 +159,9 @@ class Shooter(def: GameDef, private val mode: Fire) : StageGame(def) {
         when (f.kind) {
             5, 6 -> if (f.dead == 0f) { val p = Vec3(f.x, f.y, f.z); val c0 = if (f.kind == 6) BLUE else RED; for ((k, r) in floatArrayOf(1.1f, .74f, .36f).withIndex()) put(Kit.CYL, p + Vec3(0f, 0f, k * .03f), if (k == 1) WHITE else c0, Vec3(r, .05f, r), axisX(PI.toFloat() / 2), glow = .15f); limb(Vec3(f.x, 0f, f.z - .1f), p, .04f, STEEL) }
             8 -> { val p = Vec3(f.x, f.y - f.dead * f.dead * 4, f.z); val spin = f.t * 30; ball(p, .26f, rgb(.10f, .11f, .14f), .3f, tint, .6f); put(Kit.RING, p, if (f.aim > .3f) RED else CYAN, Vec3(.46f, .46f, .46f), axisZ(sin(f.t + f.ph) * .3f + f.dead * 5), glow = 2.5f + f.aim * 2); for (a in 0..3) { val u = a * PI.toFloat() / 2 + .78f; val o = p + Vec3(cos(u) * .30f, .10f, sin(u) * .30f); put(Kit.CYL, o, STEEL, Vec3(.16f, .012f, .03f), axisY(spin + a), .7f, .3f); limb(p, o, .012f, DARK) }; ball(p + Vec3(0f, 0f, .18f), .09f, if (f.aim > .3f) RED else CYAN, glow = 3f); if (f.hp0 > 30 && f.dead == 0f) bar(p + Vec3(0f, .32f, 0f), .5f, .04f, f.hp / f.hp0, CYAN) }
+            9 -> { person(Vec3(f.x, 0f, f.z), PI.toFloat(), f.look, if (f.aim > .5f) Act.FALL else Act.SHOOT, if (f.aim > .5f) .9f else 0f, Kit.GUN, tint = 1.2f + f.hit * 2f)
+                for (k in 0 until 3) ball(Vec3(f.x - .2f + k * .2f, 2.15f, f.z), .12f, if (k < f.fire.toInt()) CYAN else DARK, glow = if (k < f.fire.toInt()) 2.5f else 0f)
+                put(Kit.RING, Vec3(f.x, .03f, f.z), CYAN, Vec3(1.1f, 1.1f, .6f), FLAT, glow = 2f) }
             7 -> { val p = Vec3(f.x, f.y - f.dead * f.dead * 6, f.z); put(Kit.SHIP, p, PURPLE, Vec3(1.7f, 1.7f, 1.7f), axisY(PI.toFloat()) * axisZ(sin(f.t * 1.3f + f.ph) * .5f + f.dead * 4), .5f, .3f, tint); ball(p + Vec3(0f, 0f, 1.2f), .4f, CYAN, glow = 2f) }
             else -> { val y = if (f.kind == 1) (f.out - 1) * .78f else 0f; val act = if (f.dead > 0) Act.FALL else if (f.kind == 3) Act.RUN else if (f.kind == 4) (if (f.aim > 0) Act.SHOOT else Act.RUN) else if (f.friend) Act.WIN else if (f.out < .5f) Act.CROUCH else Act.SHOOT
                 person(Vec3(f.x, if (f.dead > 0) 0f else max(y, -.5f), f.z), yaw, f.look, act, if (f.dead > 0) min(1f, f.dead * 1.4f) else if (f.kind == 3 || f.kind == 4) f.t * (1.0f + heat * .6f) else 0f, if (f.friend || f.kind == 3) 0 else Kit.GUN, tint = tint)
