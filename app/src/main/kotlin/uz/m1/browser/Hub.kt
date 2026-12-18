@@ -71,10 +71,10 @@ internal fun SpaceScreen.gamesSheet(genre: Genre? = null, net: Net? = null, quer
             if (genre == Genre.CLASSIC || genre == null && net == null && q.isNotBlank()) classic(q)
             if (l.isEmpty() && genre != Genre.CLASSIC) text("Hech narsa topilmadi. Boshqa nom bilan urinib ko‘ring.") else games(l.take(36)); return
         }
-        tiles(listOf("👥" to "Do‘stlar bilan", "🎲" to "Tasodifiy o‘yin", "📊" to "Natijalarim"), { listOf(netLine(), "bir bosishda", "★ ${log.stars} / 1500")[it] }, { TINT[listOf(2, 9, 6)[it]] }, 3) { when (it) { 0 -> netSheet(); 1 -> Catalog.all.random().let { d -> openStage(d, 0) }; else -> statsSheet() } }
+        tiles(listOf("👥" to "Do‘stlar bilan", "🎲" to "Tasodifiy o‘yin", "📊" to "Natijalarim"), { listOf(netLine(), "bir bosishda", "★ ${log.stars} / ${Catalog.all.size * 15}")[it] }, { TINT[listOf(2, 9, 6)[it]] }, 3) { when (it) { 0 -> netSheet(); 1 -> Catalog.all.random().let { d -> openStage(d, 0) }; else -> statsSheet() } }
         val recent = log.recent(3); if (recent.isNotEmpty()) { heading("Oxirgi o‘ynalgan"); games(recent) }
         val fav = log.favourites.mapNotNull { Catalog.of(it) }; if (fav.isNotEmpty()) { heading("Sevimlilar"); games(fav.take(9)) }
-        heading("Turlar: 100 ta o‘yin, har birida 5 bosqich")
+        heading("${Catalog.all.size} ta puxta o‘yin, har birida 5 bosqich")
         tiles(Genre.entries.map { it.icon.let { e -> if (e == "♟") "♟️" else if (e == "♠") "🃏" else e } to it.title }, { i -> val g = Genre.entries[i]; if (g == Genre.CLASSIC) "${Games.all.size} ta o‘yin" else "${Catalog.all.count { it.genre == g }} ta o‘yin" }, { TINT[it] }, 3) { gamesSheet(Genre.entries[it]) }
     }
     fill(query)
@@ -88,7 +88,7 @@ internal fun SpaceScreen.gameSheet(d: GameDef): Unit = openSheet(d.name, { games
     tiles(listOf(d.icon to d.name), { d.genre.title }, { TINT[d.genre.ordinal] }, 1) { openStage(d, stage) }
     text(d.about, 16f, Palette.text)
     button("▶  ${stage + 1}-bosqichni o‘ynash: ${d.stages[stage]}") { openStage(d, stage) }
-    buttons("Xona ochish" to { if (net.online) makeSheet(d) else { host.say("Avval ulaning: bir Wi‑Fi yoki internet"); netSheet(d) } }, "Tez o‘yin" to { if (net.online) net.session.quick(d) else { host.say("Avval ulaning: bir Wi‑Fi yoki internet"); netSheet(d) } })
+    buttons("Xona ochish" to { if (net.online) makeSheet(d) else { net.host(d); netSheet(d) } }, "Tez o‘yin" to { if (net.online) net.session.quick(d) else { host.say("Avval ulaning: bir Wi‑Fi yoki internet"); netSheet(d) } })
     heading("Bosqichlar")
     for (k in 0..4) { val open = log.unlocked(d.id, k); row("${if (open) "" else "🔒 "}${k + 1}. ${d.stages[k]}", if (open) starText(e.stars[k]) + (if (e.best[k] > 0) "   eng yaxshi ${e.best[k]}" else "") else "Avval ${k}-bosqichni yuting") { if (open) openStage(d, k) else host.say("Avval ${k}-bosqichni yuting") } }
     heading("Boshqaruv"); text(d.control, 15f, Palette.text)
@@ -100,7 +100,7 @@ internal fun SpaceScreen.gameSheet(d: GameDef): Unit = openSheet(d.name, { games
 }
 
 internal fun SpaceScreen.statsSheet(): Unit = openSheet("Natijalarim", { gamesSheet() }, full = true) {
-    text("★ ${log.stars} / 1500\nO‘ynaldi: ${log.plays} marta\nYutildi: ${log.wins}\nEng yaxshi ochkolar yig‘indisi: ${log.points}", 17f, Palette.text)
+    text("★ ${log.stars} / ${Catalog.all.size * 15}\nO‘ynaldi: ${log.plays} marta\nYutildi: ${log.wins}\nEng yaxshi ochkolar yig‘indisi: ${log.points}", 17f, Palette.text)
     for (g in Genre.entries.filter { it != Genre.CLASSIC }) { val l = Catalog.all.filter { it.genre == g }; val n = l.sumOf { log.of(it.id).stars.sum() }; row("${g.title}: ★ $n / ${l.size * 15}", l.maxByOrNull { log.of(it.id).best.sum() }?.takeIf { log.of(it.id).plays > 0 }?.let { "Eng kuchli o‘yiningiz: ${it.name}" } ?: "Hali o‘ynalmagan") { gamesSheet(g) } }
     text("Natijalar faqat shu telefonda saqlanadi.")
 }
@@ -115,20 +115,27 @@ internal fun SpaceScreen.netSheet(want: GameDef? = null) {
         val was = net.state
         lobby = { if (net.session.room != null) roomSheet() else if (net.state != was || box.findFocus() !is android.widget.EditText) netSheet(want) }
         if (!net.online) {
-            if (net.state != Client.State.CLOSED) text(if (net.way == NetPlay.Way.CLOUD) "Serverga ulanmoqda… Bepul server uxlab yotgan bo‘lsa, birinchi ulanish bir daqiqagacha cho‘zilishi mumkin." else "Ulanmoqda…", 16f, Palette.amber)
-            heading("1. Bir Wi‑Fi yoki hotspot (internetsiz ham ishlaydi)")
-            row("📡  Shu telefonda xona ochish", "Boshqalar sizni qidirib topadi") { net.host() }
-            row("🔎  Yaqindagilarni qidirish", if (net.found == null) "Qidirilmoqda…" else if (net.found!!.isEmpty()) "Do‘stingiz xona ochgan bo‘lsin" else "${net.found!!.size} ta telefon topildi") { net.search() }
-            net.found?.forEach { ip -> row("     Ulanish: $ip", "Do‘stingizning telefoni") { net.near(ip) } }
-            heading("2. Masofadan, internet orqali")
-            if (net.cloudAddress().isBlank()) text("Internet orqali o‘ynash uchun bitta bepul server kerak. Uni bir marta o‘rnatasiz: pastdagi “Bepul server o‘rnatish” ni bosing, Render saytida ro‘yxatdan o‘tib, Apply tugmasini bosing. Keyin berilgan https://…onrender.com manzilini “Server manzili” ga yozing.")
-            else row("🌍  Internet orqali", net.cloudAddress()) { net.cloud() }
-            if (net.cloudAddress().isBlank()) row("🛠  Bepul server o‘rnatish", "render.com, bir marta, 5 daqiqa") { closeSheet(); host.openTab("https://render.com/deploy?repo=https://github.com/660660mx/murod-ai/tree/3d-m1").let(host::focus) }
-            row("Server manzili", net.cloudAddress().ifBlank { "Kiritilmagan" }) { serverSheet() }
+            if (net.state != Client.State.CLOSED) text(when (net.way) { NetPlay.Way.CLOUD -> "Serverga ulanmoqda… Bepul server uxlab yotgan bo‘lsa, bir daqiqagacha cho‘zilishi mumkin."; NetPlay.Way.CODE -> "Kod bo‘yicha do‘stingizni qidiryapmiz… Uning ilovasida xona ochiq bo‘lsin."; NetPlay.Way.RADIO -> "${net.address} bilan ulanmoqda…"; else -> "Ulanmoqda…" }, 16f, Palette.amber)
+            heading("Xona ochish — do‘stlar sizni topadi")
+            row("📡  Shu telefonda xona ochish", "Yaqindagilar Bluetooth orqali, uzoqdagilar kod orqali kiradi. Server kerak emas") { net.host(want) }
+            heading("Do‘stning xonasiga kirish")
+            row("📶  Yaqindagilarni qidirish", if (net.radio.discovering) "Qidirilmoqda… internet shart emas" else "Bluetooth va Wi‑Fi orqali, 1–2 soniya") { net.radar() }
+            for (sp in net.radio.found.values) row("     ${sp.name}", "Yonidagi telefon — bosing va kiring") { net.joinRadio(sp) }
+            net.found?.forEach { ip -> row("     Wi‑Fi: $ip", "Bir tarmoqdagi telefon") { net.near(ip) } }
+            val code = input("Taklif kodi, masalan HK7Q-M9XA"); code.filters = arrayOf(android.text.InputFilter.AllCaps(), android.text.InputFilter.LengthFilter(40))
+            button("🔗  Kod bilan kirish") { if (code.text.isBlank()) host.say("Do‘stingiz yuborgan kodni yozing") else { act.hideIme(); code.clearFocus(); net.join(code.text.toString()) } }
+            heading("Qo‘shimcha")
+            if (net.cloudAddress().isNotBlank()) row("🌍  O‘z serverim orqali", net.cloudAddress()) { net.cloud() }
+            row("Server manzili (ixtiyoriy)", net.cloudAddress().ifBlank { "Kerak emas: yuqoridagi usullar serversiz ishlaydi" }) { serverSheet() }
         } else {
-            text("Ulandi: ${if (net.way == NetPlay.Way.CLOUD) "internet" else if (net.way == NetPlay.Way.HOST) "bu telefon — server" + (net.addresses().firstOrNull()?.let { ", manzil $it" } ?: "") else "yaqindagi telefon"}. Onlayn: ${q.online}" + if (net.ping >= 0) ", kechikish ${net.ping} ms" else "", 15f, Palette.text)
+            text("Ulandi: ${when (net.way) { NetPlay.Way.CLOUD -> "o‘z serveringiz"; NetPlay.Way.HOST -> "xona shu telefonda"; NetPlay.Way.CODE -> "internet, kod ${net.address}"; NetPlay.Way.RADIO -> "yaqindagi ${net.address} (Bluetooth / Wi‑Fi Direct)"; else -> "bir Wi‑Fi’dagi telefon" }}. Onlayn: ${q.online}" + if (net.ping >= 0) ", kechikish ${net.ping} ms" else "", 15f, Palette.text)
+            if (net.way == NetPlay.Way.HOST) {
+                val c = net.code; text(if (c != null) "Taklif kodi: $c — do‘stingiz uni yozadi yoki havolani bosadi." else if (net.codeWait) "Internet uchun kod tayyorlanmoqda…" else "Internet kodi yo‘q: faqat yaqindagilar va bir Wi‑Fi’dagilar kira oladi.", 16f, Palette.amber)
+                text("Yaqindan ulanganlar: ${net.radio.guests}" + (net.addresses().firstOrNull()?.let { "  ·  Wi‑Fi manzil $it" } ?: ""))
+                button("📨  Do‘stni chaqirish") { net.invite() }
+            }
             if (want != null) button("“${want.name}” uchun xona ochish") { makeSheet(want) }
-            heading("Kod bilan kirish"); val code = input("5 belgili xona kodi"); button("Kirish") { if (code.text.length < 4) host.say("Kodni yozing") else { act.hideIme(); code.clearFocus(); q.join(code.text.toString()) } }
+            heading("Xona kodi bilan kirish"); val code = input("5 belgili xona kodi"); button("Kirish") { if (code.text.length < 4) host.say("Kodni yozing") else { act.hideIme(); code.clearFocus(); q.join(code.text.toString()) } }
             heading("Ochiq xonalar"); if (q.rooms.isEmpty()) text("Hozircha ochiq xona yo‘q. O‘yinni tanlab, o‘zingiz oching.") else for (r in q.rooms) row("${Catalog.of(r.game)!!.icon}  ${Catalog.of(r.game)!!.name}", "${r.host}  ·  ${r.count}/${r.max} kishi  ·  ${r.stage + 1}-bosqich" + if (r.kind == "cup") "  ·  turnir" else "") { q.join(r.code) }
             buttons("Yangilash" to { q.list() }, "O‘yin tanlash" to { gamesSheet() })
             row("Uzilish", "Boshqa usul bilan ulanish") { net.close() }

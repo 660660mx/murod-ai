@@ -42,7 +42,7 @@ class NetTest {
         val cs = ArrayList<C>(); val buf = java.nio.ByteBuffer.allocate(65536)
         fun add(i: Int) { val ch = java.nio.channels.SocketChannel.open(java.net.InetSocketAddress("127.0.0.1", port)); ch.write(java.nio.ByteBuffer.wrap("GET / HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n".toByteArray())); ch.configureBlocking(false); val c = C(ch, i); ch.register(sel, 1, c); cs += c }
         fun pump(ms: Long, until: () -> Boolean) { val end = System.currentTimeMillis() + ms; while (System.currentTimeMillis() < end && !until()) { sel.select(10); val it = sel.selectedKeys().iterator(); while (it.hasNext()) { val k = it.next(); it.remove(); val c = k.attachment() as C; buf.clear(); val r = c.ch.read(buf); if (r < 0) { k.cancel(); continue }; var from = 0
-            if (c.head) { val h = String(buf.array(), 0, r, Charsets.ISO_8859_1); val e = h.indexOf("\r\n\r\n"); from = e + 4; c.head = false; c.say("hello\t3\tBot${c.i}\t0\tx") }; c.f.feed(buf.array(), from, r - from) } } }
+            if (c.head) { val h = String(buf.array(), 0, r, Charsets.ISO_8859_1); val e = h.indexOf("\r\n\r\n"); from = e + 4; c.head = false; c.say("hello\t${Server.VERSION}\tBot${c.i}\t0\tx") }; c.f.feed(buf.array(), from, r - from) } } }
         try {
             val t0 = System.currentTimeMillis(); add(0); pump(3000) { code.get() != "" }; for (i in 1 until n) { add(i); if (i % 50 == 0) pump(20) { false } }; pump(4000) { s.rooms.online == n }; assertEquals(n, s.rooms.online)
             for (c in cs.drop(1)) c.say("join\t${code.get()}"); pump(15000) { ok.get() >= n }; assertEquals("hammasi kirdi", n, ok.get()); cs[0].say("start"); pump(8000) { begun.get() >= n }; assertEquals(n, begun.get())

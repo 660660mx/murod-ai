@@ -26,6 +26,24 @@ class Server(private val port: Int = Wire.PORT, val rooms: Rooms = Rooms(), priv
         override fun send(text: String) = raw(Wire.frame(Wire.TEXT, text.toByteArray()))
         override fun close() { closing = true }
     }
+    /** Boshqa oqimlardan kelgan ishlar (relay va Nearby eshiklari) shu oqimda bajariladi. */
+    private val jobs = java.util.concurrent.ConcurrentLinkedQueue<() -> Unit>()
+    fun post(job: () -> Unit) { jobs.add(job); selector.wakeup() }
+    /**
+     * Tarmoq soketisiz kiruvchi eshik: matn internet relay yoki Bluetooth/Wi-Fi Direct orqali keladi,
+     * xonalar esa xuddi WebSocket o'yinchisidek ko'radi. [text] va [gone] istalgan oqimdan chaqiriladi.
+     */
+    inner class Gate(private val out: (String) -> Unit, private val shut: () -> Unit) : Link {
+        private var player: Rooms.Player? = null
+        fun text(s: String) = post {
+            val p = player
+            if (p != null && !s.startsWith("hello\t")) rooms.handle(p, s)
+            else { val f = Wire.split(s); if (f[0] == "hello" && f.size >= 5) { if (f[1] != VERSION) send(Wire.pack("err", "version", "Ilovani yangilang")) else player = runCatching { rooms.hello(this, f[2], f[3].toIntOrNull() ?: 0, f[4]) }.getOrNull() } }
+        }
+        fun gone() = post { player?.let { rooms.lost(it, this) }; player = null }
+        override fun send(text: String) = out(text)
+        override fun close() = shut()
+    }
     private val selector = Selector.open(); private val server = ServerSocketChannel.open(); @Volatile private var run = true
     private val conns = LinkedHashSet<Conn>(); private val buf = ByteBuffer.allocateDirect(32 * 1024); private val tmp = ByteArray(32 * 1024)
     val connections get() = conns.size
@@ -38,6 +56,7 @@ class Server(private val port: Int = Wire.PORT, val rooms: Rooms = Rooms(), priv
         try {
             while (run) {
                 selector.select(20)
+                while (true) { val j = jobs.poll() ?: break; runCatching(j).onFailure { e -> log("job: $e") } }
                 val it = selector.selectedKeys().iterator()
                 while (it.hasNext()) { val k = it.next(); it.remove(); if (!k.isValid) continue
                     if (k.isAcceptable) accept() else { val c = k.attachment() as Conn; runCatching { if (k.isReadable) read(c); if (k.isValid && k.isWritable) write(c) }.onFailure { drop(c) } } }
@@ -70,7 +89,7 @@ class Server(private val port: Int = Wire.PORT, val rooms: Rooms = Rooms(), priv
     private fun drop(c: Conn) { if (!conns.remove(c)) return; runCatching { c.key.cancel() }; runCatching { c.ch.close() }; c.player?.let { rooms.lost(it, c) } }
 
     companion object {
-        const val VERSION = "3"
+        const val VERSION = "4"
         @JvmStatic fun main(a: Array<String>) {
             val port = (System.getenv("PORT") ?: a.firstOrNull() ?: "${Wire.PORT}").toInt()
             val s = Server(port, log = ::println); s.open(); println("3D M1 server: $port"); while (true) { sleep(60_000); println("onlayn ${s.rooms.online}, xona ${s.rooms.rooms.size}, eng ko'p ${s.rooms.peak}") }

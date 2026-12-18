@@ -315,3 +315,9 @@ abstract class BoardGame(title: String, hint: String) : Game(title, hint) {
         fun board(cell: Float) = mapOf(FRAME to Shape.box(cell * 9f, .011f, cell * 9f, .003f), TILE to Shape.box(cell * .985f, .003f, cell * .985f, .0004f), MARK to Shape.cylinder(cell * .33f, .0012f, 24))
     }
 }
+
+/** Qo'lning o'zi bilan o'ynaladigan 3D o'yinlar: raketka, klavish va donalarni barmoq bilan ushlaysiz. */
+object Games {
+    val all: List<Pair<String, () -> Game>> = listOf("Stol tennisi" to ::TableTennis, "Pianino" to ::Piano, "Shaxmat 3D" to ::Chess, "Shashka 3D" to ::Checkers)
+    val hints = listOf("Qo‘lingiz — raketka, 5 bosqich", "O‘n barmoq, 5 kuy va erkin chalish", "Donani barmoq bilan ushlab yuring", "Rus qoidalari, majburiy urish")
+}

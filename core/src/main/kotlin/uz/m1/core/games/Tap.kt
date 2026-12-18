@@ -4,7 +4,7 @@ import uz.m1.core.*
 import kotlin.math.hypot
 import kotlin.math.min
 
-enum class Genre(val title: String, val icon: String) { ADVENTURE("Sarguzasht", "🌲"), SHOOTER("Otishma", "🎯"), RACE("Poyga", "🚗"), SPORT("Sport", "⚽"), STRATEGY("Strategiya", "🏰"), CARD("Karta", "♠"), LOGIC("Mantiq", "♟"), ARCADE("Arkada", "👾"), RPG("Rolli", "⚔️"), FIGHT("Jang", "🔥"), CLASSIC("Klassik", "🏆") }
+enum class Genre(val title: String, val icon: String) { BOARD("Shaxmat va shashka", "♟"), SPORT("Sport", "⚽"), SHOOTER("Konter", "🎯"), KIDS("Bolalar", "🧮"), CLASSIC("Qo‘l bilan 3D", "✋") }
 
 /** Tarmoqda o'ynash turi: navbatma-navbat, jonli yoki bir xil bosqichda ochko bellashuvi. */
 enum class Net(val key: String, val most: Int) { TURN("turn", 4), LIVE("live", 16), SCORE("score", 1000) }
@@ -15,7 +15,7 @@ class GameDef(
     val net: Net = Net.SCORE, val seats: IntRange = 1..1, val cap: Int = 1000, val make: (GameDef) -> StageGame,
 ) {
     /** Bitta xonaga sig'adigan eng ko'p odam. */
-    val most get() = if (net == Net.SCORE) 1000 else if (net == Net.TURN) seats.last else if (genre == Genre.FIGHT) 2 else net.most
+    val most get() = if (net == Net.SCORE) 1000 else if (net == Net.TURN) seats.last else net.most
     /** Server biladigan qisqa nom. */
     val key get() = "g$id"
     fun start(stage: Int = 0, seed: Long = System.nanoTime(), hard: Int = 1): StageGame = make(this).also { it.stage = stage; it.seed = seed; it.hard = hard; it.reset() }

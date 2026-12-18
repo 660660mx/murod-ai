@@ -45,13 +45,6 @@ class GameView(private val s: SpaceScreen, val game: Game) : FrameLayout(s.act) 
         addView(chat, LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = act.dp(104) })
         addView(panel, LayoutParams(act.dp(320), WRAP, Gravity.CENTER))
         addView(bar, LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { setMargins(act.dp(8), 0, act.dp(8), act.dp(8)) })
-        if (game is Driving) pads = LinearLayout(act).apply {
-            for ((name, f) in listOf<Pair<String, (Float) -> Unit>>("Tormoz" to { v -> game.pedalBrake = v }, "Gaz" to { v -> game.pedalGas = v })) addView(act.label(name, 15f).apply {
-                gravity = Gravity.CENTER; background = rounded(0x99252D38.toInt(), act.dp(16))
-                setOnTouchListener { v, e -> val on = e.actionMasked != MotionEvent.ACTION_UP && e.actionMasked != MotionEvent.ACTION_CANCEL; f(if (on) 1f else 0f); v.alpha = if (on) 1f else .75f; true }
-            }, LinearLayout.LayoutParams(act.dp(92), act.dp(64)).apply { setMargins(act.dp(6), 0, act.dp(6), 0) })
-            this@GameView.addView(this, LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.END).apply { bottomMargin = act.dp(84); rightMargin = act.dp(6) })
-        }
         hintUntil = android.os.SystemClock.uptimeMillis() + 7000
         buttons()
     }
@@ -120,8 +113,6 @@ class GameView(private val s: SpaceScreen, val game: Game) : FrameLayout(s.act) 
     private fun space() { s.space.size = s.prefs.handSize * game.handScale }
 
     /** Mashinadagi ekran: jonli Android ko'rinishi salon ichida turadi. */
-    val screen: CarScreen? = (game as? Driving)?.let { CarScreen(s, it) }
-    init { screen?.let { s.panels.addView(it); s.panels.visibility = View.VISIBLE } }
 
     /** O'yin hozir shu qo'lni ushlab turibdimi. */
     fun busy(id: Int) = was[id] == true || game.owns(id)
@@ -149,7 +140,6 @@ class GameView(private val s: SpaceScreen, val game: Game) : FrameLayout(s.act) 
         // Ko'tarilgan ekran barmog'i bir kadr "qo'yib yuborildi" bo'lib keladi.
         for ((id, b) in was.toMap()) if (id !in seen) { if (b && id >= FINGER) lastRay[id]?.let { r -> list += Pointer(id, r.at(.45f), r, false, false, true, ZERO, v.camera.rot, null, null) }; was.remove(id); lastRay.remove(id) }
         for (p in list) if (p.id >= FINGER) lastRay[p.id] = p.ray
-        screen?.frame(list, v, now)
         game.update(GameInput(list, v, dt, now, if (s.faceSeen && s.prefs.headLook) s.face.yaw else 0f, s.face.roll, s.face.x, pad()))
         stageGame?.let { g -> if (online) s.net.session.frame(now); if (g.state != StageGame.State.PLAY) { if (overAt == 0L) overAt = now else if (now - overAt > 900 && panel.visibility != VISIBLE) finished(g) } }
         while (game.sounds.isNotEmpty()) s.sounds.play(game.sounds.removeFirst(), list.firstOrNull()?.let { (v.project(it.pos)?.x ?: v.width / 2) / v.width - .5f } ?: 0f)
@@ -170,7 +160,7 @@ class GameView(private val s: SpaceScreen, val game: Game) : FrameLayout(s.act) 
         val owned = game.ghosts.mapNotNull { it.owner }
         val shown = if (game.showHands) s.handDraws { it.id !in owned } else emptyList()
         return Scene(
-            v, listOfNotNull(screen?.takeIf { it.visible }?.let { c -> QuadDraw(c.game.screen, c.game.screenW, c.game.screenH, SpaceScreen.PLAIN) }), game.items.map(::item), emptyList(), shown + ghosts, emptyList(), FloatArray(0), l,
+            v, emptyList(), game.items.map(::item), emptyList(), shown + ghosts, emptyList(), FloatArray(0), l,
             v.camera.apply(Vec3(0f, .3f, -.8f)), Vec3(.10f, .12f, .15f), game.ground?.takeIf { !road }, 0f, if (ghosts.isEmpty()) s.prefs.realFront else 0f,
             plan.tier, plan.renderScale, 1f,
             EnvDraw(p, game.ground ?: -.30f, game.ground != null && game.place == Place.ROOM, if (game.place == Place.ROOM) s.tint() else if (road || !vast) Vec3(1f, 1f, 1f) else game.haze, s.envScale(), plan.tier >= Tier.ADVANCED, time, game.heading),
@@ -180,7 +170,7 @@ class GameView(private val s: SpaceScreen, val game: Game) : FrameLayout(s.act) 
     }
     private fun item(i: Item) = ObjectDraw(meshId.getValue(i.mesh), i.matrix, 0f, i.color, i.metal, i.rough, i.glow, i.mirror, i.glyph)
 
-    fun finish() { alive = false; screen?.let { it.close(); s.panels.removeView(it); s.panels.visibility = View.GONE }; thinker.shutdownNow(); meshId.values.forEach(s.stage::removeMesh) }
+    fun finish() { alive = false; thinker.shutdownNow(); meshId.values.forEach(s.stage::removeMesh) }
 
     private companion object {
         /** Strelkalar, WASD, probel, Enter, geympad A/B/X, Shift. */

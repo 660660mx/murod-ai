@@ -27,16 +27,16 @@ class SessionTest {
         }
     }
     @Test fun `chiqib ketgan oyinchi ornini kompyuter egallaydi`() {
-        val p = listOf(Phone("Ali").link(), Phone("Vali").link(), Phone("Gani").link()); p[0].s.make(Catalog.of(54)!!, 1, open = false); run(1, *p.toTypedArray()) { p[0].s.room != null }; for (k in 1..2) p[k].s.join(p[0].s.room!!.code); run(1, *p.toTypedArray()) { p[0].s.people.size == 3 }; p[0].s.start()
-        run(12, *p.toTypedArray()) { false }; rooms.lost(p[2].player!!, p[2]); p[2].player = null
-        assertTrue(run(1500, p[0], p[1]) { p[0].last.isNotEmpty() && p[1].last.isNotEmpty() })
+        val p = listOf(Phone("Ali").link(), Phone("Vali").link()); p[0].s.make(Catalog.of(1)!!, 1, open = false); run(1, *p.toTypedArray()) { p[0].s.room != null }; for (k in 1..1) p[k].s.join(p[0].s.room!!.code); run(1, *p.toTypedArray()) { p[0].s.people.size == 2 }; p[0].s.start()
+        run(12, *p.toTypedArray()) { false }; rooms.lost(p[1].player!!, p[1]); p[1].player = null
+        assertTrue(run(1500, p[0]) { p[0].last.isNotEmpty() })
     }
-    @Test fun `poyga va duel jonli otadi`() {
-        for (id in listOf(21, 36, 1, 24)) { val a = Phone("Ali").link(); val b = Phone("Vali").link(); a.s.make(Catalog.of(id)!!, 0); run(1, a, b) { a.s.room != null }; b.s.quick(Catalog.of(id)!!); run(1, a, b) { a.s.people.size == 2 }; assertEquals(a.s.room!!.code, b.s.room!!.code); a.s.start(); run(8, a, b) { false }
-            val r = a.s.game!!.rivals.values.single(); assertEquals("Vali", r.name); assertTrue(r.data.isNotEmpty()); assertTrue("$id tugamadi", run(400, a, b) { a.last.isNotEmpty() && b.last.isNotEmpty() }); a.s.leave(); b.s.leave(); a.q.clear(); b.q.clear() }
+    @Test fun `ochko poygasi ikki telefonda`() {
+        for (id in listOf(7, 6)) { val a = Phone("Ali").link(); val b = Phone("Vali").link(); a.s.make(Catalog.of(id)!!, 0); run(1, a, b) { a.s.room != null }; b.s.quick(Catalog.of(id)!!); run(1, a, b) { a.s.people.size == 2 }; assertEquals(a.s.room!!.code, b.s.room!!.code); a.s.start(); run(8, a, b) { false }
+            val r = a.s.game!!.rivals.values.single(); assertEquals("Vali", r.name); assertTrue("$id tugamadi", run(400, a, b) { a.last.isNotEmpty() && b.last.isNotEmpty() }); a.s.leave(); b.s.leave(); a.q.clear(); b.q.clear() }
     }
     @Test fun `saralash turniri beshinchi bosqichgacha`() {
-        val p = List(6) { Phone("Oyinchi$it").link() }; val l = p.toTypedArray(); p[0].s.make(Catalog.of(77)!!, 0, cup = true); run(1, *l) { p[0].s.room != null }; for (x in p.drop(1)) x.s.join(p[0].s.room!!.code); run(1, *l) { p[0].s.people.size == 6 }; p[0].s.start()
+        val p = List(6) { Phone("Oyinchi$it").link() }; val l = p.toTypedArray(); p[0].s.make(Catalog.of(7)!!, 0, cup = true); run(1, *l) { p[0].s.room != null }; for (x in p.drop(1)) x.s.join(p[0].s.room!!.code); run(1, *l) { p[0].s.people.size == 6 }; p[0].s.start()
         assertTrue(run(1200, *l) { p.all { it.last.isNotEmpty() } }); assertTrue(p.any { x -> x.notes.any { "chiqdingiz" in it } })
     }
 }

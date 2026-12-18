@@ -9,16 +9,16 @@ import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLSocketFactory
 
 /** Serverga ulanish: uzilsa o'zi qayta ulanadi va o'yinni davom ettiradi. Xabarlar [onText] orqali fon oqimida keladi. */
-class Client(address: String, private val name: () -> String, private val face: () -> Int, private val onText: (String) -> Unit, private val onState: (State) -> Unit) {
+class Client(address: String, private val name: () -> String, private val face: () -> Int, private val onText: (String) -> Unit, private val onState: (State) -> Unit) : Pipe {
     enum class State { CONNECTING, ONLINE, RETRY, CLOSED }
     private val uri = URI(normal(address)); @Volatile private var run = true; @Volatile private var socket: Socket? = null
     private val out = LinkedBlockingQueue<ByteArray>(800); private val rnd = java.util.Random()
-    @Volatile var session = "new"; @Volatile var pingMs = -1; private set
+    @Volatile var session = "new"; @Volatile override var pingMs = -1; private set
     @Volatile private var pingAt = 0L
 
-    fun open(): Client { Thread(::loop, "M1-Net").apply { isDaemon = true; start() }; return this }
-    fun send(vararg f: Any) { if (!out.offer(frame(Wire.TEXT, Wire.pack(*f).toByteArray()))) Unit }
-    fun close() { run = false; runCatching { socket?.close() }; onState(State.CLOSED) }
+    override fun open(): Client { Thread(::loop, "M1-Net").apply { isDaemon = true; start() }; return this }
+    override fun send(vararg f: Any) { if (!out.offer(frame(Wire.TEXT, Wire.pack(*f).toByteArray()))) Unit }
+    override fun close() { run = false; runCatching { socket?.close() }; onState(State.CLOSED) }
     private fun frame(op: Int, d: ByteArray) = Wire.frame(op, d, ByteArray(4).also(rnd::nextBytes))
 
     private fun loop() {

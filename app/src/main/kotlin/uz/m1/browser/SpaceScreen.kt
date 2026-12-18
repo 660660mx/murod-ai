@@ -55,6 +55,8 @@ interface SpaceHost {
     fun park(tab: Tab)
     fun fullScreen(on: Boolean)
     fun withMicrophone(done: () -> Unit)
+    /** Bluetooth / Wi-Fi Direct orqali yaqindagi o'yin ruxsatlari. */
+    fun withNearby(done: (Boolean) -> Unit)
 }
 
 /** Fazoviy rejim ekrani: oynalar, qo'llar, 3D jismlar va boshqaruv paneli. */
@@ -679,7 +681,7 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
             } else {
                 pull.remove(c.hand)
                 val free = g != null && !overUi(x, y)
-                val hit = if (free) g!!.screen?.snap(c.hand, x, y) else assist.find(c.hand, x, y, overUi(x, y), view3)
+                val hit = if (free) null else assist.find(c.hand, x, y, overUi(x, y), view3)
                 if (hit == null) snaps.remove(c.hand) else { snaps[c.hand] = hit; x = hit.x; y = hit.y }
             }
             cursors[c.hand] = floatArrayOf(x, y, c.x, c.y)

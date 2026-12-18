@@ -27,9 +27,11 @@ Birinchi ochilishda ilova o'zi o'rgatadi. Keyin: **Yana → O'rgatish**.
 
 ## O'yinlar
 
-100 ta o'yin, har birida 5 bosqich, va 10 ta erkin klassik o'yin: **O'yinlar** tugmasi. Do'stlar bilan o'ynash: **O'yinlar → Do'stlar bilan**. Internet orqali o'ynash uchun bepul serverni bir marta o'rnatish kerak: `docs/SERVER.md`.
+Puxta o'yinlar: shaxmat, shashka, tennis, futbol (penalti), konter 5×5, kamera konter, bolalar matematikasi, stol tennisi va pianino. Har birida 5 bosqich bor: **O'yinlar** tugmasi.
 
-3.0 dagi o'zgarishlar: `docs/YANGILIK-3.0.md`, 2.1 niki: `docs/YANGILIK-2.1.md`, 2.0 niki: `docs/YANGILIK-2.0.md`.
+Do'stlar bilan o'ynash uchun o'z serveringiz kerak emas: **O'yinlar → Do'stlar bilan → Xona ochish**. Yaqindagilar Bluetooth yoki Wi‑Fi Direct orqali, uzoqdagilar 8 belgili kod orqali kiradi. O'z serveringiz faqat ixtiyoriy: `docs/SERVER.md`.
+
+4.0 dagi o'zgarishlar: `docs/YANGILIK-4.0.md`. 3.0 dagi o'zgarishlar: `docs/YANGILIK-3.0.md`, 2.1 niki: `docs/YANGILIK-2.1.md`, 2.0 niki: `docs/YANGILIK-2.0.md`.
 
 ## Tuzilishi
 

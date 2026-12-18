@@ -155,6 +155,8 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
     private fun openFrom(intent: Intent?) {
         val uri = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.data ?: return
         if (uri.scheme == "http" || uri.scheme == "https") newTab(false, uri.toString())
+        // Do'st yuborgan o'yin taklifi: m1oyin://j/KOD — fazoga kirib, shu xonaga o'zi ulanadi.
+        if (uri.scheme == "m1oyin") enterSpace { s -> if (s.net.join(uri.toString())) s.netSheet() }
     }
 
     override fun onStop() {
@@ -895,6 +897,12 @@ class MainActivity : ComponentActivity(), TabHost, SpaceHost {
     }
 
     private fun granted(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
+    override fun withNearby(done: (Boolean) -> Unit) {
+        val need = ArrayList<String>()
+        if (Build.VERSION.SDK_INT >= 31) { need += Manifest.permission.BLUETOOTH_SCAN; need += Manifest.permission.BLUETOOTH_ADVERTISE; need += Manifest.permission.BLUETOOTH_CONNECT } else need += Manifest.permission.ACCESS_FINE_LOCATION
+        if (Build.VERSION.SDK_INT >= 33) need += Manifest.permission.NEARBY_WIFI_DEVICES
+        withPermissions(*need.toTypedArray()) { ok -> done(ok) }
+    }
     override fun withCamera(done: () -> Unit) = explainCamera { withPermissions(Manifest.permission.CAMERA) { ok -> if (ok) done() else permissionDenied("Qo‘l kuzatuvi uchun kamera ruxsati kerak.") } }
 
     private fun audio() = getSystemService(android.media.AudioManager::class.java)

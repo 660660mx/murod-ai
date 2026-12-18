@@ -17,10 +17,10 @@ class Robot(val g: StageGame, seed: Long, val w: Float = 1080f, val h: Float = 2
 }
 
 class CatalogTest {
-    @Test fun `yuz oyin, har birida besh bosqich va toliq malumot`() {
-        assertEquals(100, Catalog.all.size); assertEquals((1..100).toList(), Catalog.all.map { it.id }); assertEquals(100, Catalog.all.map { it.name }.toSet().size)
+    @Test fun `oyinlar, har birida besh bosqich va toliq malumot`() {
+        assertEquals(7, Catalog.all.size); assertEquals((1..7).toList(), Catalog.all.map { it.id }); assertEquals(7, Catalog.all.map { it.name }.toSet().size)
         for (d in Catalog.all) { assertEquals(d.name, 5, d.stages.size); assertTrue(d.about.length > 10 && d.control.length > 20 && d.rules.length > 8); for (s in listOf(d.name, d.about, d.rules, d.control) + d.stages) assertFalse("${d.name}: $s", s.contains("'")) }
-        assertTrue(Catalog.find("shaxmat").any { it.id == 65 }); assertTrue(Catalog.find("qalalar").any { it.id == 41 }); assertEquals(14, Catalog.find("", Genre.CARD).size)
+        assertTrue(Catalog.find("shaxmat").any { it.id == 1 }); assertTrue(Catalog.find("matematika").any { it.id == 7 }); assertEquals(2, Catalog.find("", Genre.SHOOTER).size)
     }
     /** Maqsadga qarab o'ynaydigan robot: har bosqichni haqiqatan yutish mumkinligini ko'rsatadi. */
     private fun smart(d: GameDef, stage: Int, seed: Long, sloppy: Float): StageGame {
@@ -42,9 +42,5 @@ class CatalogTest {
             if (s == 4) println("%3d %-26s %5d narsa  %.2f ms  %s %d ochko".format(d.id, d.name, most, t / 1e6 / n, g.state, g.points))
         }
     }
-    @Test fun `sarguzasht va otishma`() = run(1..20)
-    @Test fun `poyga va sport`() = run(21..40)
-    @Test fun `strategiya va karta`() = run(41..64)
-    @Test fun `mantiq va arkada`() = run(65..82)
-    @Test fun `rolli va jang`() = run(83..100)
+    @Test fun `hamma oyinlar tasodifiy qolda buzilmaydi`() = run(1..7)
 }
