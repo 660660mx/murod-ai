@@ -168,6 +168,9 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
     private var heldMove = 0f; private var heldTurn = 0f; private var heldScale = 1f; private var releasedOnce = false
 
     init {
+        // Konter AR modellari: assets dan, birinchi kerak bo'lganda fon oqimida pishiriladi.
+        uz.m1.core.games.ArStrike.loader = { n -> act.assets.open(n).use { it.readBytes() } }
+        Thread({ runCatching { uz.m1.core.games.Army.load(uz.m1.core.games.ArStrike.loader!!) } }, "M1-Army").apply { priority = Thread.MIN_PRIORITY; isDaemon = true; start() }
         if (!flat) background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor("#1B2430"), Color.parseColor("#0E1116"), Color.parseColor("#141B24")))
         for (v in if (flat) listOf(front) else listOf(rear, arBack, layer, panels, ink, front)) addView(v, LayoutParams(MATCH, MATCH))
         if (!flat) arBack.visibility = VISIBLE // muhit shu qatlamda chiziladi
@@ -501,7 +504,10 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
         var focal = max(w, h) / 2 / kotlin.math.tan(FOV / 2)
         val g = gameView?.game
         if (g != null) {
-            focal = min(focal, min(w / 2 / g.needWide, h / 2 / g.needTall)); camera = g.camera
+            val a = ar; val p = a?.pose; val q = sensorRot
+            if (g.worldLocked && mode == SpaceMode.WORLD && a != null && p != null) { focal = h / 2 / kotlin.math.tan(a.fovY / 2); camera = p }
+            else if (g.worldLocked && mode == SpaceMode.WORLD && a == null && q != null) { camera = Pose(ZERO, q); val f = lastFrame?.takeIf { !it.mirrored }; if (f != null) { val shown = min(1f, h / w * f.aspect); focal = h / shown * f.meta.focal } }
+            else { focal = min(focal, min(w / 2 / g.needWide, h / 2 / g.needTall)); camera = g.camera }
         } else when (mode) {
             SpaceMode.SCREEN -> {
                 if (wide && prefs.headLook && faceSeen && kotlin.math.abs(face.yaw) > .17f && calibrating == null) yaw = (yaw - (face.yaw - Math.copySign(.17f, face.yaw)) * 2.4f * dt).coerceIn(-2.6f, 2.6f)
@@ -1132,8 +1138,10 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
     internal fun leaveGame() { val g = gameView ?: return; val online = g.online; closeGame(); if (online) net.session.leave() }
     internal fun openGame(make: () -> uz.m1.core.games.Game) {
         closeSheet(); palmMenu.visibility = GONE; keyboard.close()
-        if (mode == SpaceMode.WORLD) setMode(SpaceMode.SCREEN)
-        val g = GameView(this, make()); gameView = g; easyHands(); engine.expectTwo = true; assist.forget()
+        val made = make()
+        // Haqiqiy dunyoga qotirilgan o'yin (Konter AR) xona rejimida, orqa kamera va ARCore bilan o'ynaladi.
+        if (made.worldLocked) { if (mode != SpaceMode.WORLD) setMode(SpaceMode.WORLD) } else if (mode == SpaceMode.WORLD) setMode(SpaceMode.SCREEN)
+        val g = GameView(this, made); gameView = g; easyHands(); engine.expectTwo = true; assist.forget()
         layer.visibility = INVISIBLE; ink.visibility = INVISIBLE; dock.visibility = GONE; undoChip.visibility = GONE
         chrome.addView(g, 0, LayoutParams(MATCH, MATCH)); g.turned(width > height)
         predictor.clear(); air.reset(); host.fullScreen(true)

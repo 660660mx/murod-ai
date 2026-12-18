@@ -38,6 +38,10 @@ enum class Place { ROOM, ROAD, ALLEY, COURT, MOUNTAIN, CITY, SPACE, DUSK, CAVE, 
 
 abstract class Game(val title: String, val hint: String) {
     abstract val meshes: Map<Int, Shape>
+    /** To'r teksturalari (PNG baytlari), to'r raqami bo'yicha. */
+    open val textures: Map<Int, ByteArray> get() = emptyMap()
+    /** Haqiqiy dunyoga qotirilgan o'yin: xona rejimida kamera telefonning o'zi (yurish va burilish o'yinga ta'sir qiladi). */
+    open val worldLocked = false
     val items = ArrayList<Item>()
     val ghosts = ArrayList<GhostHand>()
     val sounds = ArrayDeque<Sound>()

@@ -9,6 +9,9 @@ import kotlin.random.Random
 class Robot(val g: StageGame, seed: Long, val w: Float = 1080f, val h: Float = 2100f) {
     private val r = Random(seed); var x = .5f; var y = .5f; private var tx = .5f; private var ty = .5f; private var next = 0f; var down = false; private var ox = .5f; private var oy = .5f; var now = 0L
     fun view(): View3 { val f = minOf(maxOf(w, h) / 2 / .465f, w / 2 / g.needWide, h / 2 / g.needTall); return View3(w, h, 2 * kotlin.math.atan(h / 2 / f), g.camera) }
+    private var was = false
+    /** x, y va down tashqaridan berilgan holda bitta kadr. */
+    fun goSteady(dt: Float = 1 / 60f) { now += (dt * 1000).toLong(); val v = view(); val ray = v.ray(x * w, y * h); g.update(GameInput(listOf(Pointer(-1, ray.at(1f), ray, down, down && !was, was && !down, ZERO, Quat.IDENTITY, null, null)), v, dt, now)); was = down }
     fun go(dt: Float = 1 / 60f) {
         next -= dt; if (next <= 0) { next = .15f + r.nextFloat() * .5f; tx = .1f + r.nextFloat() * .8f; ty = .12f + r.nextFloat() * .76f }; x += (tx - x) * .25f; y += (ty - y) * .25f
         val was = down; down = if (down) r.nextInt(14) != 0 else r.nextInt(9) == 0; now += (dt * 1000).toLong(); val v = view(); val ray = v.ray(x * w, y * h)
@@ -18,9 +21,9 @@ class Robot(val g: StageGame, seed: Long, val w: Float = 1080f, val h: Float = 2
 
 class CatalogTest {
     @Test fun `oyinlar, har birida besh bosqich va toliq malumot`() {
-        assertEquals(7, Catalog.all.size); assertEquals((1..7).toList(), Catalog.all.map { it.id }); assertEquals(7, Catalog.all.map { it.name }.toSet().size)
+        assertEquals(8, Catalog.all.size); assertEquals((1..8).toSet(), Catalog.all.map { it.id }.toSet()); assertEquals(8, Catalog.all.map { it.name }.toSet().size)
         for (d in Catalog.all) { assertEquals(d.name, 5, d.stages.size); assertTrue(d.about.length > 10 && d.control.length > 20 && d.rules.length > 8); for (s in listOf(d.name, d.about, d.rules, d.control) + d.stages) assertFalse("${d.name}: $s", s.contains("'")) }
-        assertTrue(Catalog.find("shaxmat").any { it.id == 1 }); assertTrue(Catalog.find("matematika").any { it.id == 7 }); assertEquals(2, Catalog.find("", Genre.SHOOTER).size)
+        assertTrue(Catalog.find("shaxmat").any { it.id == 1 }); assertTrue(Catalog.find("matematika").any { it.id == 7 }); assertEquals(3, Catalog.find("", Genre.SHOOTER).size)
     }
     /** Maqsadga qarab o'ynaydigan robot: har bosqichni haqiqatan yutish mumkinligini ko'rsatadi. */
     private fun smart(d: GameDef, stage: Int, seed: Long, sloppy: Float): StageGame {
@@ -42,5 +45,5 @@ class CatalogTest {
             if (s == 4) println("%3d %-26s %5d narsa  %.2f ms  %s %d ochko".format(d.id, d.name, most, t / 1e6 / n, g.state, g.points))
         }
     }
-    @Test fun `hamma oyinlar tasodifiy qolda buzilmaydi`() = run(1..7)
+    @Test fun `hamma oyinlar tasodifiy qolda buzilmaydi`() = run(1..8)
 }

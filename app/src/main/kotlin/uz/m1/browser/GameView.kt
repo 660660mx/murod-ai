@@ -38,7 +38,8 @@ class GameView(private val s: SpaceScreen, val game: Game) : FrameLayout(s.act) 
         (game as? uz.m1.core.games.Builder)?.let { b -> if (s.prefs.built.isNotEmpty()) b.load(s.prefs.built) }
         space()
         // To'rlar o'yin ochilganda bir marta yuklanadi.
-        for ((k, shape) in game.meshes) { val id = BASE + k; meshId[k] = id; s.stage.addMesh(id, shape.vertices, shape.indices, WHITE, 0f, .5f, null) }
+        val pics = HashMap<ByteArray, android.graphics.Bitmap?>(); val tex = game.textures
+        for ((k, shape) in game.meshes) { val id = BASE + k; meshId[k] = id; val png = tex[k]; s.stage.addMesh(id, shape.vertices, shape.indices, WHITE, 0f, .5f, png?.let { b -> pics.getOrPut(b) { runCatching { android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size) }.getOrNull() } }) }
         game.background = { work -> runCatching { thinker.execute { val done = work(); post { if (alive) done() } } } }
         addView(status, LayoutParams(MATCH, WRAP, Gravity.TOP).apply { topMargin = act.dp(44); leftMargin = act.dp(16); rightMargin = act.dp(16) })
         addView(score, LayoutParams(MATCH, WRAP, Gravity.TOP).apply { topMargin = act.dp(72) })
@@ -164,7 +165,7 @@ class GameView(private val s: SpaceScreen, val game: Game) : FrameLayout(s.act) 
             v, emptyList(), game.items.map(::item), emptyList(), shown + ghosts, emptyList(), FloatArray(0), l,
             v.camera.apply(Vec3(0f, .3f, -.8f)), Vec3(.10f, .12f, .15f), game.ground?.takeIf { !road }, 0f, if (ghosts.isEmpty()) s.prefs.realFront else 0f,
             plan.tier, plan.renderScale, 1f,
-            EnvDraw(p, game.ground ?: -.30f, game.ground != null && game.place == Place.ROOM, if (game.place == Place.ROOM) s.tint() else if (road || !vast) Vec3(1f, 1f, 1f) else game.haze, s.envScale(), plan.tier >= Tier.ADVANCED, time, game.heading),
+            if (game.worldLocked && s.mode == SpaceMode.WORLD) null else EnvDraw(p, game.ground ?: -.30f, game.ground != null && game.place == Place.ROOM, if (game.place == Place.ROOM) s.tint() else if (road || !vast) Vec3(1f, 1f, 1f) else game.haze, s.envScale(), plan.tier >= Tier.ADVANCED, time, game.heading),
             if (vast) 1f else 0f, if (vast) 400f else 30f, half, deep, LIGHT,
             game.rearView?.let { RearDraw(it, game.rear.map(::item)) }, game.haze,
         )
