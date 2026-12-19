@@ -25,12 +25,16 @@ import javax.microedition.khronos.opengles.GL10
  * ARCore: telefon fazoda qayerda turganini santimetr aniqlikda biladi — real yursangiz, o'yinda ham yurasiz.
  * Fon (kamera tasviri) GL bilan chiziladi; o'yin dunyosi ustidan Canvas bilan.
  */
-class ArBackend(private val activity: Activity) : KonterBackend, GLSurfaceView.Renderer {
+class ArBackend(private val activity: Activity, private val findFloor: Boolean = false) : KonterBackend, GLSurfaceView.Renderer {
     override val name = "ARCore"
     override val realEye = true
     override val pose = PoseSample()
     @Volatile override var status = "ARCore ishga tushmoqda…"
     @Volatile override var onBitmap: ((Bitmap, ImageMapper) -> Unit)? = null
+    @Volatile override var grabMs = 150L
+    @Volatile override var grabSide = 320
+    @Volatile override var floorY: Float? = null
+    private var lastPlaneScan = 0L
 
     private val gl = GLSurfaceView(activity).apply {
         preserveEGLContextOnPause = true
@@ -67,7 +71,7 @@ class ArBackend(private val activity: Activity) : KonterBackend, GLSurfaceView.R
                     val c = Config(s)
                     c.focusMode = Config.FocusMode.AUTO
                     c.updateMode = Config.UpdateMode.LATEST_CAMERA_IMAGE
-                    c.planeFindingMode = Config.PlaneFindingMode.DISABLED
+                    c.planeFindingMode = if (findFloor) Config.PlaneFindingMode.HORIZONTAL else Config.PlaneFindingMode.DISABLED
                     c.lightEstimationMode = Config.LightEstimationMode.DISABLED
                     s.configure(c)
                 }
@@ -159,14 +163,25 @@ class ArBackend(private val activity: Activity) : KonterBackend, GLSurfaceView.R
                 else -> "Kamerani atrofga sekin aylantiring…"
             }
         }
+        // Pol: kameradan kamida 0.5 m pastdagi eng katta gorizontal tekislik.
+        val now = System.currentTimeMillis()
+        if (findFloor && pose.ok && now - lastPlaneScan > 500) {
+            lastPlaneScan = now
+            var best: com.google.ar.core.Plane? = null
+            for (pl in s.getAllTrackables(com.google.ar.core.Plane::class.java)) {
+                if (pl.trackingState != TrackingState.TRACKING || pl.type != com.google.ar.core.Plane.Type.HORIZONTAL_UPWARD_FACING || pl.subsumedBy != null) continue
+                if (pl.centerPose.ty() > pose.real.y - 0.5f) continue
+                if (best == null || pl.extentX * pl.extentZ > best.extentX * best.extentZ) best = pl
+            }
+            best?.let { floorY = it.centerPose.ty() }
+        }
         // Odamlarni topish uchun kichik kadr.
         val cb = onBitmap ?: return
-        val now = System.currentTimeMillis()
-        if (now - lastGrab < 150) return
+        if (now - lastGrab < grabMs) return
         lastGrab = now
         val img = try { frame.acquireCameraImage() } catch (e: Exception) { return }
         val bmp: Bitmap
-        try { bmp = Yuv.toBitmapRotated90(img, 320) } finally { img.close() }
+        try { bmp = Yuv.toBitmapRotated90(img, grabSide) } finally { img.close() }
         // Tik bitmap (u,v) → CPU tasvir (v, 1−u) → ekran (ARCore o'zgartirishi).
         val pts = floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f)
         val outV = FloatArray(6)

@@ -27,6 +27,11 @@ interface KonterBackend {
     var status: String
     /** Odamlarni topish uchun kichik kadr (har ~150 ms). Asosiy oqimda emas. */
     var onBitmap: ((Bitmap, ImageMapper) -> Unit)?
+    /** Kadr olish oralig'i (ms) va kadrning uzun tomoni (px). Futbolda tezroq va kichikroq. */
+    var grabMs: Long
+    var grabSide: Int
+    /** Topilgan pol balandligi (real dunyo Y), topilmagan bo'lsa null. */
+    val floorY: Float? get() = null
     fun projection(w: Int, h: Int): FloatArray
     fun resume()
     fun pause()

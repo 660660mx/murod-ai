@@ -41,6 +41,8 @@ class SensorBackend(private val ctx: Context, private val owner: LifecycleOwner)
     override val pose = PoseSample()
     override var status = "Kamera ochilmoqda…"
     override var onBitmap: ((Bitmap, ImageMapper) -> Unit)? = null
+    @Volatile override var grabMs = 140L
+    @Volatile override var grabSide = 320
 
     private val preview = PreviewView(ctx).apply {
         implementationMode = PreviewView.ImplementationMode.PERFORMANCE
@@ -91,12 +93,12 @@ class SensorBackend(private val ctx: Context, private val owner: LifecycleOwner)
             an.setAnalyzer(worker) { img ->
                 val now = System.currentTimeMillis()
                 val cb = onBitmap
-                if (cb == null || now - lastGrab < 140) { img.close(); return@setAnalyzer }
+                if (cb == null || now - lastGrab < grabMs) { img.close(); return@setAnalyzer }
                 lastGrab = now
                 val raw = img.toBitmap()
                 val deg = img.imageInfo.rotationDegrees
                 img.close()
-                val scale = 320f / maxOf(raw.width, raw.height)
+                val scale = grabSide.toFloat() / maxOf(raw.width, raw.height)
                 val m = Matrix().apply { postRotate(deg.toFloat()); postScale(scale, scale) }
                 val bmp = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, m, true)
                 val vw = preview.width.toFloat(); val vh = preview.height.toFloat()

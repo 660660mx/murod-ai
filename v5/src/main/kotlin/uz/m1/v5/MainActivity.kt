@@ -164,6 +164,7 @@ class MainActivity : ComponentActivity(), Choreographer.FrameCallback {
         uz.m1.v5.konter.KonterScreen.register()
         uz.m1.v5.tennis.TennisScreen.register()
         uz.m1.v5.kids.KidsHubScreen.register()
+        uz.m1.v5.football.FootballScreen.register()
         uz.m1.v5.net.NetHub.init(this)
         uz.m1.v5.net.NetHub.start()
         open(HomeScreen(this))
