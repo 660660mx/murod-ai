@@ -14,7 +14,7 @@ workflows:
       - name: Android SDK
         script: echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
       - name: Yadro testlari
-        script: chmod +x gradlew && ./gradlew :core:test --stacktrace
+        script: chmod +x gradlew && ./gradlew :core:test -Pci
       - name: APK
         script: |
           ./gradlew :app:assembleDebug --stacktrace
