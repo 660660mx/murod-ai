@@ -80,6 +80,7 @@ class DiagOverlay(context: Context) : View(context) {
             "Harorat ${if (t.isNaN()) "—" else "%.1f°C".format(t)}  ${Diag.thermalLabel(ts)}"
         lines += Palette.textDim to "Model ${Diag.models}"
         lines += Palette.textDim to "Kamera ${Diag.camera}  sifat ${Diag.tier}"
+        lines += Palette.textDim to "Ovoz ${Diag.voice.take(34)}  ${Diag.voiceMs} ms"
         Diag.lastError?.let { lines += Palette.bad to "Xato: ${it.take(40)}" }
     }
 

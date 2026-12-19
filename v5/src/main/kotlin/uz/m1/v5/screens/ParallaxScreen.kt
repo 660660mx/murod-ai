@@ -88,6 +88,9 @@ class ParallaxScreen(host: MainActivity) : Screen(host) {
 
     override fun onInsets(safe: Rect) { overlay?.setPadding(safe.left, safe.top, safe.right, safe.bottom) }
 
+    override fun onCommand(c: uz.m1.v5.kernel.voice.Command): String? =
+        if (c.intent == uz.m1.v5.kernel.voice.Intent.RECENTER) { parallax.recenter(); "Markazlandi." } else null
+
     override fun onShown() { gl?.onResume() }
     override fun onHidden() { gl?.onPause() }
 

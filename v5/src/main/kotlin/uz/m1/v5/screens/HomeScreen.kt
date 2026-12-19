@@ -33,6 +33,10 @@ class HomeScreen(host: MainActivity) : Screen(host) {
             "Boshingizni qimirlating: ekran derazaga aylanadi va 3D xona ichiga turli burchakdan qaraysiz.",
             "M1", true) { h.open(ParallaxScreen(h)) }, 10)
 
+        col.addFull(Ui.card(h, "Pegasus: ovozli boshqaruv",
+            "Ilovani ovoz bilan boshqaring, matnni aytib yozdiring. Oflayn ishlaydi. Pastdagi mikrofon tugmasi har bo'limda bor.",
+            "M2", true) { h.open(PegasusScreen(h)) }, 10)
+
         col.addFull(Ui.label(h, "Sozlamalar", 13f, Palette.textDim), 24)
         val chips = LinearLayout(h).apply { orientation = LinearLayout.HORIZONTAL }
         chips.addView(Ui.chip(h, "Diagnostika", h.diagVisible) { h.diagVisible = it })
@@ -48,7 +52,7 @@ class HomeScreen(host: MainActivity) : Screen(host) {
 
         col.addFull(Ui.label(h, "Keyingi bosqichlar", 13f, Palette.textDim), 24)
         val next = listOf(
-            "Pegasus: ovozli boshqaruv" to "M2", "3D brauzer" to "M3", "Do'stlar markazi" to "M4",
+            "3D brauzer" to "M3", "Do'stlar markazi" to "M4",
             "Konter kamera" to "M5", "Shashka va shaxmat" to "M6", "Stol tennisi" to "M7",
             "Bolalar o'yinlari" to "M8", "Futbol AR" to "M9", "Mashina: Toshkent" to "M10",
         )

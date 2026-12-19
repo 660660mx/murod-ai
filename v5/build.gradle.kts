@@ -54,6 +54,9 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.5.3")
     implementation("androidx.camera:camera-view:1.5.3")
     implementation("com.google.mediapipe:tasks-vision:1.4.0")
+    // Oflayn o'zbekcha nutq (Vosk, Apache 2.0). Model ilovada bir marta yuklab olinadi.
+    implementation("net.java.dev.jna:jna:5.13.0@aar")
+    implementation("com.alphacephei:vosk-android:0.3.75@aar")
 }
 
 /** Google MediaPipe modellari (Apache 2.0) build paytida yuklanadi va SHA-256 bilan tekshiriladi. */

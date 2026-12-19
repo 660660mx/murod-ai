@@ -33,6 +33,18 @@ import uz.m1.v5.screens.HomeScreen
 import uz.m1.v5.screens.Screen
 import uz.m1.v5.track.TrackingEngine
 import uz.m1.v5.ui.dp
+import uz.m1.v5.kernel.voice.Command
+import uz.m1.v5.kernel.voice.Intent as VIntent
+import uz.m1.v5.kernel.voice.Replies
+import uz.m1.v5.screens.ClickTestScreen
+import uz.m1.v5.screens.LabScreen
+import uz.m1.v5.screens.ParallaxScreen
+import uz.m1.v5.screens.PegasusScreen
+import uz.m1.v5.voice.Pegasus
+import uz.m1.v5.voice.PegasusOrb
+import android.media.AudioManager
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
 
 /**
  * Yagona oyna. Bo'limlar ([Screen]) stek bo'lib almashadi; kamera va modellar faqat
@@ -46,6 +58,8 @@ class MainActivity : ComponentActivity(), Choreographer.FrameCallback {
     private lateinit var diag: DiagOverlay
     lateinit var hand: HandInput; private set
     private lateinit var engine: TrackingEngine
+    lateinit var pegasus: Pegasus; private set
+    private lateinit var orb: PegasusOrb
     private val governor = QualityGovernor()
     private val stack = ArrayList<Screen>()
     @Volatile private var current: Screen? = null
@@ -68,6 +82,23 @@ class MainActivity : ComponentActivity(), Choreographer.FrameCallback {
         current?.let { refreshScreen(it) }
     }
 
+    private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) pegasus.tap()
+        else Toast.makeText(this, "Mikrofon ruxsati berilmadi. Pegasus'siz ham ilova ishlaydi.", Toast.LENGTH_LONG).show()
+    }
+
+    val hasMic get() = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+    fun requestMic() {
+        if (hasMic) return
+        if (prefs.getBoolean("askedMic", false) && !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+            return
+        }
+        prefs.edit().putBoolean("askedMic", true).apply()
+        askMic.launch(Manifest.permission.RECORD_AUDIO)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -86,6 +117,9 @@ class MainActivity : ComponentActivity(), Choreographer.FrameCallback {
         root.addView(content, match())
         root.addView(cursor, match())
         root.addView(diag, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END))
+        pegasus = Pegasus(this)
+        orb = PegasusOrb(this, pegasus)
+        // Orb kontent ichida: qo'l kursori bilan ham bosiladi.
         setContentView(root)
 
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
@@ -93,7 +127,9 @@ class MainActivity : ComponentActivity(), Choreographer.FrameCallback {
             safeInsets.set(b.left, b.top, b.right, b.bottom)
             (diag.layoutParams as FrameLayout.LayoutParams).setMargins(0, b.top + dp(8), b.right + dp(8), 0)
             diag.requestLayout()
-            for (i in 0 until content.childCount) applyPad(content.getChildAt(i))
+            (orb.layoutParams as? FrameLayout.LayoutParams)?.setMargins(0, 0, b.right + dp(16), b.bottom + dp(16))
+            orb.requestLayout()
+            for (i in 0 until content.childCount) content.getChildAt(i).takeIf { it !== orb }?.let { applyPad(it) }
             insets
         }
 
@@ -132,6 +168,11 @@ class MainActivity : ComponentActivity(), Choreographer.FrameCallback {
         val v = s.createView()
         content.addView(v, match())
         applyPad(v)
+        // Pegasus tugmasi har bo'limda eng ustida (kontent ichida, qo'l bilan ham bosiladi).
+        (orb.parent as? ViewGroup)?.removeView(orb)
+        content.addView(orb, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
+            setMargins(0, 0, safeInsets.right + dp(16), safeInsets.bottom + dp(16))
+        })
         s.onShown()
         applyTracking()
     }
@@ -226,16 +267,65 @@ class MainActivity : ComponentActivity(), Choreographer.FrameCallback {
         Diag.uiJank.pause()
         Choreographer.getInstance().postFrameCallback(this)
         applyTracking()
+        pegasus.resumeAll()
     }
 
     override fun onPause() {
         resumed = false
+        pegasus.pauseAll()
         Choreographer.getInstance().removeFrameCallback(this)
         applyTracking()
         super.onPause()
     }
 
+    // ---------- Ovozli buyruqlar ----------
+
+    /** Pegasus buyrug'ini bajaradi. @return javob matni; null = bu bosqichda hali yo'q. */
+    fun execute(c: Command): String? {
+        current?.onCommand(c)?.let { return it }
+        val audio = getSystemService(AUDIO_SERVICE) as AudioManager
+        return when (c.intent) {
+            VIntent.HOME -> { while (back()) Unit; Replies.forIntent(c.intent) }
+            VIntent.BACK -> if (back()) Replies.forIntent(c.intent) else "Bosh sahifadasiz."
+            VIntent.OPEN_LAB -> { open(LabScreen(this)); Replies.forIntent(c.intent) }
+            VIntent.OPEN_CLICK_TEST -> { open(ClickTestScreen(this)); Replies.forIntent(c.intent) }
+            VIntent.OPEN_PARALLAX -> { open(ParallaxScreen(this)); Replies.forIntent(c.intent) }
+            VIntent.OPEN_PEGASUS -> { if (current !is PegasusScreen) open(PegasusScreen(this)); Replies.forIntent(c.intent) }
+            VIntent.HAND_ON -> { globalHand = true; if (!hasCamera) requestCamera(); refreshCurrent(); Replies.forIntent(c.intent) }
+            VIntent.HAND_OFF -> { globalHand = false; refreshCurrent(); Replies.forIntent(c.intent) }
+            VIntent.DIAG_SHOW -> { diagVisible = true; Replies.forIntent(c.intent) }
+            VIntent.DIAG_HIDE -> { diagVisible = false; Replies.forIntent(c.intent) }
+            VIntent.TIME -> Replies.time()
+            VIntent.DATE -> Replies.date()
+            VIntent.HELP, VIntent.WHO, VIntent.STOP -> Replies.forIntent(c.intent)
+            VIntent.DICTATE_START -> if (textField() == null) "Avval yozish maydonini oching: \"buyruqlar ro'yxati\" deng."
+                else { pegasus.startDictation(); Replies.forIntent(c.intent) }
+            VIntent.DICTATE_STOP -> { pegasus.stopDictation(); Replies.forIntent(c.intent) }
+            VIntent.TYPE -> if (insertText(c.text + " ")) "Yozdim." else "Yozish maydoni yo'q."
+            VIntent.CLEAR -> textField()?.let { it.setText(""); Replies.forIntent(c.intent) } ?: "Yozish maydoni yo'q."
+            VIntent.ENTER -> textField()?.let { it.onEditorAction(EditorInfo.IME_ACTION_DONE); "Yuborildi." } ?: "Yozish maydoni yo'q."
+            VIntent.VOLUME_UP -> { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI); Replies.forIntent(c.intent) }
+            VIntent.VOLUME_DOWN -> { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI); Replies.forIntent(c.intent) }
+            VIntent.MUTE -> { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, AudioManager.FLAG_SHOW_UI); Replies.forIntent(c.intent) }
+            else -> null
+        }
+    }
+
+    private fun refreshCurrent() { current?.let { if (it is uz.m1.v5.screens.HomeScreen) refreshScreen(it) } }
+
+    private fun textField(): EditText? = (content.findFocus() as? EditText) ?: current?.textTarget
+
+    /** Kursor turgan joyga matn qo'shadi. */
+    fun insertText(s: String): Boolean {
+        val f = textField() ?: return false
+        val start = f.selectionStart.coerceAtLeast(0)
+        val end = f.selectionEnd.coerceAtLeast(0)
+        f.text.replace(minOf(start, end), maxOf(start, end), s)
+        return true
+    }
+
     override fun onDestroy() {
+        pegasus.release()
         engine.release()
         super.onDestroy()
     }

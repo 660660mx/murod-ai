@@ -26,6 +26,14 @@ abstract class Screen(protected val host: MainActivity) {
     open fun onHidden() {}
     /** Kuzatuv oqimidan: tez bo'lsin, asosiy oqimni kutmasin. */
     open fun onFrame(frame: TrackFrame) {}
+    /**
+     * Ovozli buyruqni bo'limning o'zi bajarishi (masalan brauzer "pastga", deraza "markazla").
+     * @return javob matni yoki null (umumiy ishlovchiga o'tadi).
+     */
+    open fun onCommand(c: uz.m1.v5.kernel.voice.Command): String? = null
+    /** Diktovka va "... deb yoz" matni shu maydonga yoziladi (bo'lsa). */
+    open val textTarget: android.widget.EditText? get() = null
+
     /** Asosiy oqimdan, har ekran kadrida. */
     open fun onVsync(nowMs: Long) {}
 }

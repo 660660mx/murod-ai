@@ -32,6 +32,8 @@ object Diag {
     @Volatile var tier = "yuqori"
     @Volatile var droppedFrames = 0
     @Volatile var lastError: String? = null
+    @Volatile var voice = "o'chiq"
+    @Volatile var voiceMs = 0
 
     @Volatile var thermalStatus = 0; private set
     @Volatile var batteryTempC = Float.NaN; private set
