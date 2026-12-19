@@ -58,6 +58,21 @@ object Mat {
     fun cameraUp(view: FloatArray) = Vec3(view[1], view[5], view[9])
     fun cameraRight(view: FloatArray) = Vec3(view[0], view[4], view[8])
 
+    /** Ko'rish matritsasi: [eye] dan [target] ga qarab. */
+    fun lookAt(eye: Vec3, target: Vec3, up: Vec3 = Vec3(0f, 1f, 0f)): FloatArray {
+        fun norm(v: Vec3): Vec3 { val l = v.length(); return if (l < 1e-6f) v else v * (1f / l) }
+        fun cross(a: Vec3, b: Vec3) = Vec3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x)
+        val zb = norm(eye - target)
+        val xr = norm(cross(up, zb))
+        val yu = cross(zb, xr)
+        val v = FloatArray(16)
+        v[0] = xr.x; v[4] = xr.y; v[8] = xr.z
+        v[1] = yu.x; v[5] = yu.y; v[9] = yu.z
+        v[2] = zb.x; v[6] = zb.y; v[10] = zb.z
+        v[12] = -xr.dot(eye); v[13] = -yu.dot(eye); v[14] = -zb.dot(eye); v[15] = 1f
+        return v
+    }
+
     /** Gorizontal yo'nalish burchagi (radian): 0 = −Z (oldinga), musbat = chapga burilish. */
     fun yawOf(dir: Vec3) = atan2(-dir.x, -dir.z)
 

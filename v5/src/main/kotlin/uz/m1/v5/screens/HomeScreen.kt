@@ -64,7 +64,7 @@ class HomeScreen(host: MainActivity) : Screen(host) {
         col.addFull(Ui.label(h, "Keyingi bosqichlar", 13f, Palette.textDim), 24)
         val next = listOf(
 
-            "Stol tennisi" to "M7",
+            
             "Bolalar o'yinlari" to "M8", "Futbol AR" to "M9", "Mashina: Toshkent" to "M10",
         )
         for ((name, stage) in next) col.addFull(Ui.card(h, name, "Keyingi bosqichda qo'shiladi.", stage, false) {}, 8)
