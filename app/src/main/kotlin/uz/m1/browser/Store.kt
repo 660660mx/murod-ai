@@ -116,6 +116,8 @@ class Prefs(context: Context) {
     /** AIRTE X: kamera tasviri uslubi (Reality.styles). */
     /** Qurish maydonida qurilgan narsa. */
     var built: String get() = p.getString("built", "") ?: ""; set(v) = p.edit().putString("built", v).apply()
+    /** Konter AR belgisidagi shaxsiy kod (bir marta yaratiladi). */
+    val tagCode: String get() = p.getString("tagCode", null) ?: (1..6).map { "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".random() }.joinToString("").also { p.edit().putString("tagCode", it).apply() }
     var look: Int get() = p.getInt("look", 0); set(v) = p.edit().putInt("look", v).apply()
     var keyboardPage: Int get() = p.getInt("kb", 0).coerceIn(0, 3); set(v) = p.edit().putInt("kb", v).apply()
     /** Klaviatura eslab qolgan so'zlar, faqat telefonda. */

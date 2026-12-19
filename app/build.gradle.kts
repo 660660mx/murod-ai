@@ -15,7 +15,7 @@ android {
         minSdk = 28
         targetSdk = 36
         versionCode = (System.getenv("BUILD_NUMBER") ?: "1").toInt()
-        versionName = "4.3.0"
+        versionName = "4.4.0"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
@@ -52,6 +52,7 @@ dependencies {
     implementation("com.google.mediapipe:tasks-vision:1.4.0")
     implementation("com.google.ar:core:1.58.0")
     implementation("com.google.android.gms:play-services-nearby:19.3.0")
+    implementation("com.google.zxing:core:3.5.3")
 }
 
 /** Google MediaPipe modellari build paytida yuklanadi va nazorat yig'indisi bilan tekshiriladi. */

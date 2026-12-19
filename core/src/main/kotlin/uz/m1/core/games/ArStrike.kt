@@ -26,6 +26,43 @@ class ArStrike(def: GameDef) : StageGame(def) {
     private class Spark(val p: Vec3, val v: Vec3, var t: Float, val c: FloatArray)
     private class Cover(val p: Vec3, val s: Vec3, val yaw: Float, val c: FloatArray)
 
+    // ---------- Real do'stlar bilan jamoaviy o'yin ----------
+    /** Kamerada topilgan o'yinchi belgisi: [code] — belgidagi shaxsiy kod, quti — ekranning 0..1 ulushida. */
+    class Seen(val code: String, val x0: Float, val y0: Float, val x1: Float, val y1: Float)
+    /** Ilova har kadrda beradi (belgi tanish). Eski natija 0,4 soniyadan keyin hisobga olinmaydi. */
+    @Volatile var seen: List<Seen> = emptyList(); @Volatile var seenAt = 0L
+    /** ARCore topgan haqiqiy pol balandligi (metr) yoki null. */
+    @Volatile var floorHint: Float? = null
+    /** Shu o'yinchining belgisidagi kod. */
+    var myCode = "M1"
+    private val pvp get() = netSeats.size >= 2
+    private val me get() = netSeats.getOrNull(mySeat) ?: -1
+    fun team(id: Int) = netSeats.indexOf(id).coerceAtLeast(0) % 2
+    private var energy = 3; private var frozen = 0f; private var scoreA = 0; private var scoreB = 0; private var tagged: Seen? = null; private var tagT = 0f
+    val teams get() = scoreA to scoreB
+    override val live get() = if (pvp) "$myCode,$energy,${if (frozen > 0) 1 else 0}" else null
+    /**
+     * Tegishni faqat nishonga olingan o'yinchining o'z telefoni qabul qiladi (energiya, muzlash), so'ng hammaga "muzladi" deb aytadi.
+     * Shu bois hisob hamma telefonda bir xil. O'z jamoangizdagilarga o'q o'tmaydi.
+     */
+    override fun receive(from: Int, data: String) { if (pvp) event(data) }
+    private fun event(data: String) {
+        val f = data.split('|'); val a = f.getOrNull(1)?.toIntOrNull() ?: return; val b = f.getOrNull(2)?.toIntOrNull() ?: return
+        when (f[0]) {
+            "t" -> if (a == me && frozen <= 0f && team(b) != team(me) && state == State.PLAY) { energy--; hurt = 1f; play(Sound.WOOD); if (energy <= 0) { frozen = 4f; energy = 3; play(Sound.LOSE); val m = "f|$me|$b"; send?.invoke(m); event(m) } }
+            "f" -> { if (team(b) == 0) scoreA++ else scoreB++; if (b == me) { add(100); play(Sound.PIN) }; val mine = if (team(me) == 0) scoreA else scoreB; val their = if (team(me) == 0) scoreB else scoreA; if (mine >= WIN_TAGS) win(300 + (mine - their) * 30) else if (their >= WIN_TAGS) lose() }
+        }
+    }
+    /** Nishon belgisi ustidami: belgi ko'krakda, shuning uchun quti tana tomon kengaytiriladi. */
+    private fun target(): Seen? { if (System.currentTimeMillis() - seenAt > 400) return null
+        return seen.firstOrNull { val w = it.x1 - it.x0; val h = it.y1 - it.y0; .5f in (it.x0 - w * .8f)..(it.x1 + w * .8f) && .5f in (it.y0 - h * 1.2f)..(it.y1 + h * 3f) } }
+    private fun victim(code: String): Int? = rivals.entries.firstOrNull { it.value.data.substringBefore(',') == code }?.key
+    private fun pvpShoot() {
+        gap = .22f; muzzle = 1f; play(Sound.STONE); val s = target() ?: return; val v = victim(s.code) ?: return
+        if (team(v) == team(me)) { tagged = s; tagT = .5f; return } // sherik — o'q o'tmaydi
+        tagged = s; tagT = .5f; val m = "t|$v|$me"; send?.invoke(m); play(Sound.PIN)
+    }
+
     override val worldLocked = true
     override val place get() = Place.ROOM
     /** ARCore bo'lsa — haqiqiy pol; bo'lmasa virtual xona poli (0). */
@@ -48,14 +85,15 @@ class ArStrike(def: GameDef) : StageGame(def) {
     val stats get() = "hp=${hp.toInt()} kills=$kills/$need foes=${foes.size}"
 
     override fun build() {
+        energy = 3; frozen = 0f; scoreA = 0; scoreB = 0
         foes.clear(); bolts.clear(); sparks.clear(); covers.clear(); home = null; hp = 100f; kills = 0; spawned = 0; spawnIn = 2.5f; yaw = 0f; pitch = 0f; left = 120f + stage * 30
-        total = need + if (stage == 4) 1 else 0
+        total = need + if (stage == 4) 1 else 0; if (pvp) left = 300f
         goal = "Telefonni aylantirib qarang: raqiblar har tomondan chiqadi"
     }
 
     /** O'yin maydoni foydalanuvchining birinchi turgan joyi atrofida quriladi: polga pana qutilar va to'siqlar. */
     private fun setup(at: Pose) {
-        val h = at.pos; home = h; floor = h.y - EYE
+        val h = at.pos; home = h; floor = floorHint ?: (h.y - EYE)
         for (k in 0 until 7) { val a = k / 7f * 2 * PI.toFloat() + rnd.nextFloat() * .5f; val d = 2.6f + rnd.nextFloat() * 2.6f; val big = rnd.nextBoolean()
             covers += Cover(Vec3(h.x + sin(a) * d, floor, h.z - cos(a) * d), if (big) Vec3(1.3f, .95f, .55f) else Vec3(.75f, .75f, .75f), a + rnd.nextFloat(), if (big) rgb(.24f, .27f, .20f) else rgb(.42f, .30f, .16f)) }
     }
@@ -71,7 +109,12 @@ class ArStrike(def: GameDef) : StageGame(def) {
         val fwd = if (!tracking && c.on && c.ray != null) c.ray!!.dir else eye.rot.rotate(Vec3(0f, 0f, -1f)); var ray = Ray(eye.pos, fwd); aimDir = fwd
         aimed = foes.filter { it.mode != Mode.DIE && it.mode != Mode.SPAWN }.minByOrNull { angle(fwd, chest(it) - eye.pos) }?.takeIf { angle(fwd, chest(it) - eye.pos) < .055f }
         aimed?.let { ray = Ray(eye.pos, (chest(it) - eye.pos).normalized()) }
+        floorHint?.let { fh -> if (abs(fh - floor) > .05f) { val d = fh - floor; floor = fh; for (k in covers.indices) covers[k] = Cover(covers[k].p + Vec3(0f, d, 0f), covers[k].s, covers[k].yaw, covers[k].c); for (fo in foes) fo.p = fo.p + Vec3(0f, d, 0f) } }
         val fire = c.press || c.act && gap < -.05f || i.pointers.any { it.hand == null && it.pressed }
+        if (pvp) { frozen = max(0f, frozen - dt); tagT -= dt; if (fire && gap <= 0f && frozen <= 0f) pvpShoot()
+            val mine = if (team(me) == 0) scoreA else scoreB; val their = if (team(me) == 0) scoreB else scoreA
+            goal = if (frozen > 0) "Muzlatildingiz: %.1f s — panaga yashiring".format(frozen) else "Jamoangiz $mine : $their · energiya $energy/3 · $WIN_TAGS ga birinchi"
+            return }
         if (fire && gap <= 0f) shoot(ray)
         // Raqiblar
         spawnIn -= dt
@@ -84,7 +127,7 @@ class ArStrike(def: GameDef) : StageGame(def) {
         goal = "Raqib $kills / $total · jon ${hp.toInt()}" + if (!tracking) " · qo‘lni chetga — burilish" else " · yuring, egiling, chap bering"
         if (kills >= total) win(200 + hp.toInt() * 2 + left.toInt())
     }
-    override fun timeUp() { if (kills >= total) win(200) else lose() }
+    override fun timeUp() { if (pvp) { val mine = if (team(me) == 0) scoreA else scoreB; val their = if (team(me) == 0) scoreB else scoreA; if (mine > their) win(200) else lose(); return }; if (kills >= total) win(200) else lose() }
     private fun angle(a: Vec3, b: Vec3) = kotlin.math.acos(a.dot(b.normalized()).coerceIn(-1f, 1f))
     private fun chest(f: Foe) = f.p + Vec3(0f, if (f.boss) 1.6f else 1.15f, 0f)
 
@@ -181,6 +224,11 @@ class ArStrike(def: GameDef) : StageGame(def) {
         for (b in bolts) { ball(b.p, .13f, PINK, glow = 5f); limb(b.p, b.p - b.v.normalized() * .35f, .03f, PINK, glow = 4f) }
         for (s in sparks) { val u = .35f - s.t; ball(s.p + s.v * u + Vec3(0f, -3f * u * u, 0f), .03f, s.c, glow = 3f) }
         tracer?.let { (a, b) -> if (tracerT > 0) limb(a, b, .006f, CYAN, glow = 6f) }
+        if (pvp && System.currentTimeMillis() - seenAt < 400) for (sn in seen) { val v = victim(sn.code); val friend = v != null && team(v) == team(me); val col = if (v == null) GOLD else if (friend) BLUE else RED
+            val corners = listOf(sn.x0 to sn.y0, sn.x1 to sn.y0, sn.x1 to sn.y1, sn.x0 to sn.y1).map { (x, y) -> i.view.ray(x * i.view.width, y * i.view.height).at(1f) }
+            for (k in 0..3) limb(corners[k], corners[(k + 1) % 4], .004f, col, glow = 4f)
+            val rd = v?.let { rivals[it]?.data?.split(',') }; if (rd != null) text((if (friend) "Sherik" else "Raqib") + " ⚡" + rd.getOrElse(1) { "?" } + if (rd.getOrNull(2) == "1") " ❄" else "", (corners[0] + corners[1]) * .5f + eye.rot.rotate(Vec3(0f, .03f, 0f)), .014f, col, eye.rot, 1.2f) }
+        if (pvp && frozen > 0) box(eye.apply(Vec3(0f, 0f, -.35f)), Vec3(.6f, 1.1f, .001f), rgb(.3f, .6f, 1f), eye.rot, glow = .25f)
         // Qurol va nishon belgisi: kameraga bog'langan.
         val e = eye; val q = e.rot
         draw(Kit.GUN, Pose(e.apply(Vec3(.085f, -.105f + muzzle * .004f, -.36f + muzzle * .015f)), q * axisY(.06f)), rgb(.12f, .13f, .15f), .75f, .3f, 0f, Vec3(.5f, .5f, .5f))
@@ -197,6 +245,7 @@ class ArStrike(def: GameDef) : StageGame(def) {
     }
 
     companion object {
+        const val WIN_TAGS = 10
         const val ROGUE = "Skeleton_Rogue"; const val WARRIOR = "Skeleton_Warrior"; const val EYE = 1.4f
         /** Ilova o'rnatadi: model fayllarini o'qish (assets). */
         @Volatile var loader: ((String) -> ByteArray)? = null

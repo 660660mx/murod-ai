@@ -324,8 +324,17 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
         scan.capture(cam, f.meta.focal, f.aspect, { u, v -> d.at(u, v) }, { u, v -> img.getPixel((u * w).toInt().coerceIn(0, w - 1), (v * h).toInt().coerceIn(0, h - 1)) and 0xFFFFFF })
     }
 
+    /** Konter AR: haqiqiy pol va o'yinchi belgilarini o'yinga uzatish. */
+    private val markers by lazy { MarkerEye() }
+    private fun arGame(f: HandFrame) {
+        val g = gameView?.game as? uz.m1.core.games.ArStrike ?: return
+        g.floorHint = ar?.floorY
+        if (g.netSeats.size >= 2 && !f.mirrored) markers.look(f.image, width, height, android.os.SystemClock.uptimeMillis()) { l -> g.seen = l; g.seenAt = System.currentTimeMillis() }
+    }
+
     private fun onHands(f: HandFrame) {
         if (scanning) scanFrame(f)
+        arGame(f)
         lastFrame = f
         tracked = f.hands
         handLatency += (f.latencyMs - handLatency) * .2f
@@ -1139,6 +1148,7 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
     internal fun openGame(make: () -> uz.m1.core.games.Game) {
         closeSheet(); palmMenu.visibility = GONE; keyboard.close()
         val made = make()
+        (made as? uz.m1.core.games.ArStrike)?.myCode = prefs.tagCode
         // Haqiqiy dunyoga qotirilgan o'yin (Konter AR) xona rejimida, orqa kamera va ARCore bilan o'ynaladi.
         if (made.worldLocked) { if (mode != SpaceMode.WORLD) setMode(SpaceMode.WORLD) } else if (mode == SpaceMode.WORLD) setMode(SpaceMode.SCREEN)
         val g = GameView(this, made); gameView = g; easyHands(); engine.expectTwo = true; assist.forget()

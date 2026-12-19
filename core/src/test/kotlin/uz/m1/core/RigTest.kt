@@ -31,3 +31,21 @@ class ArStrikeTest {
         assertEquals("birinchi bosqich yutiladi", StageGame.State.WON, w[0]); assertTrue(w.count { it == StageGame.State.WON } >= 3)
     }
 }
+
+class ArPvpTest {
+    @Test fun `real oyinchilar - belgiga tegish, muzlash, jamoa hisobi ikki telefonda bir xil`() {
+        val d = Catalog.all.first { it.name == "Konter AR" }
+        val a = d.make(d).also { it.netSeats = listOf(1, 2); it.mySeat = 0; it.reset() } as ArStrike; val b = d.make(d).also { it.netSeats = listOf(1, 2); it.mySeat = 1; it.reset() } as ArStrike
+        a.myCode = "AAA111"; b.myCode = "BBB222"; a.send = { b.receive(1, it) }; b.send = { a.receive(2, it) }
+        a.rivals[2] = StageGame.Rival(2, "B"); b.rivals[1] = StageGame.Rival(1, "A")
+        val ra = Robot(a, 1); val rb = Robot(b, 2); var n = 0
+        while (a.state == StageGame.State.PLAY && n++ < 60 * 200) {
+            a.rivals[2]!!.data = b.live!!; b.rivals[1]!!.data = a.live!!
+            a.seen = listOf(ArStrike.Seen("BBB222", .45f, .40f, .55f, .48f)); a.seenAt = System.currentTimeMillis()
+            if (n % 600 == 0) b.seen = listOf(ArStrike.Seen("ZZZ999", .4f, .4f, .6f, .6f)) // begona belgi: hech kimga tegmaydi
+            ra.x = .5f; ra.y = .5f; ra.down = n % 16 < 8; ra.goSteady(); rb.x = .5f; rb.y = .5f; rb.down = n % 20 < 10; rb.goSteady()
+        }
+        assertEquals(StageGame.State.WON, a.state); assertEquals(StageGame.State.LOST, b.state); assertEquals(a.teams, b.teams); assertEquals(ArStrike.WIN_TAGS, a.teams.first); assertEquals(0, a.teams.second)
+        println("pvp: ${a.teams} ${n / 60} s")
+    }
+}

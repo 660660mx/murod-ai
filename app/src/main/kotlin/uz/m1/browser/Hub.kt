@@ -84,6 +84,7 @@ internal fun SpaceScreen.gamesSheet(genre: Genre? = null, net: Net? = null, quer
 private fun SheetBuilder.classic(q: String) { for ((i, g) in Games.all.withIndex()) if (q.isBlank() || g.first.contains(q.trim(), true)) row(g.first, Games.hints[i]) { s.leaveGame(); s.openGame(g.second) } }
 
 internal fun SpaceScreen.gameSheet(d: GameDef): Unit = openSheet(d.name, { gamesSheet(d.genre) }, full = true) {
+    if (d.make(d) is uz.m1.core.games.ArStrike) row("🎯  Mening belgim", "Do‘stlar bilan o‘ynash uchun: chop eting va ko‘krakka taqing") { markerSheet { gameSheet(d) } }
     val e = log.of(d.id); var stage = (4 downTo 0).firstOrNull { log.unlocked(d.id, it) && e.stars[it] == 0 } ?: 0; stage = (0..4).firstOrNull { e.stars[it] == 0 && log.unlocked(d.id, it) } ?: 4
     tiles(listOf(d.icon to d.name), { d.genre.title }, { TINT[d.genre.ordinal] }, 1) { openStage(d, stage) }
     text(d.about, 16f, Palette.text)
@@ -190,3 +191,19 @@ internal fun SpaceScreen.helpSheet(d: GameDef): Unit = openSheet(d.name, tall = 
 
 /** Qo'l bilan o'ynaladigan 3D o'yinni ro'yxatdagi tartib raqami bilan ochadi (0 — Qurish maydoni). */
 internal fun SpaceScreen.openClassic(i: Int) { leaveGame(); openGame(Games.all[i].second) }
+
+
+/** Konter AR o'yinchi belgisi: chop etib ko'krakka taqiladi yoki ikkinchi telefonda ko'rsatiladi. */
+internal fun SpaceScreen.markerSheet(back: () -> Unit): Unit = openSheet("Mening belgim", back, full = true) {
+    val code = prefs.tagCode; val bmp = Marker.bitmap(code, 900)
+    text("Do‘stlar bilan Konter AR uchun: shu belgini A4 qog‘ozga butun bet qilib chop eting va ko‘krakka yopishtiring (yoki planshet/ikkinchi telefonda ochib taqing). Raqib kamerasi faqat shu belgini taniydi — belgisi yo‘q odamga o‘q tegmaydi.")
+    box.addView(android.widget.ImageView(act).apply { setImageBitmap(bmp); adjustViewBounds = true; setPadding(act.dp(16), act.dp(8), act.dp(16), act.dp(8)) }, LinearLayout.LayoutParams(MATCH, WRAP))
+    text("Kod: $code · 3–4 metrgacha o‘qiladi. Yorug‘ joyda, belgi buklanmasin.", 15f, Palette.amber)
+    button("📤  Chop etish uchun yuborish (PNG)") {
+        Thread({ runCatching {
+            val dir = java.io.File(act.cacheDir, "share").apply { mkdirs() }; val f = java.io.File(dir, "3D-M1-belgi-$code.png"); f.outputStream().use { Marker.bitmap(code, 2048).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            val u = androidx.core.content.FileProvider.getUriForFile(act, "uz.m1.browser.files", f)
+            post { runCatching { act.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("image/png").putExtra(android.content.Intent.EXTRA_STREAM, u).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION), "Belgini yuborish")) } }
+        } }, "M1-Marker-share").start()
+    }
+}

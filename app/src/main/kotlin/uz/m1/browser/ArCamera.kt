@@ -53,6 +53,9 @@ class ArCamera(
 
     /** Asosiy oqim o'qiydigan so'nggi holat. */
     @Volatile var pose: Pose? = null; private set
+    /** ARCore topgan eng past gorizontal tekislik (pol), metr; topilmagan bo'lsa null. */
+    @Volatile var floorY: Float? = null; private set
+    private var planeTick = 0
     @Volatile var fovY = 1f; private set
     @Volatile var tracking = false; private set
     @Volatile var anchored: Map<Int, Pose> = emptyMap(); private set
@@ -94,6 +97,10 @@ class ArCamera(
         if (g != geometry) { s.setDisplayGeometry(g.first, w, h); geometry = g; uv = null }
         val f = s.update()
         if (f.timestamp == 0L) return
+        if (++planeTick % 30 == 0) runCatching {
+            val camY = pose?.pos?.y ?: return@runCatching
+            floorY = s.getAllTrackables(com.google.ar.core.Plane::class.java).filter { it.trackingState == TrackingState.TRACKING && it.subsumedBy == null && it.type == com.google.ar.core.Plane.Type.HORIZONTAL_UPWARD_FACING && it.centerPose.ty() < camY - .5f }.minOfOrNull { it.centerPose.ty() } ?: floorY
+        }
         if (uv == null || f.hasDisplayGeometryChanged()) {
             val out = FloatArray(8)
             f.transformCoordinates2d(Coordinates2d.OPENGL_NORMALIZED_DEVICE_COORDINATES, floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f), Coordinates2d.TEXTURE_NORMALIZED, out)

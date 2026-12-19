@@ -26,9 +26,28 @@ Skeletlar KayKit Skeletons to'plamidan olingan: Kay Lousberg (kaylousberg.com), 
 (`app/src/main/assets/models/LICENSE-KayKit.txt`).
 Animatsiyalar o'yin ochilganda kadrlarga pishiriladi (taxminan 77 kadr, 19 MB).
 
+## 2-bosqich: real do'stlar bilan, jamoa bo'lib (bajarildi)
+- **O'yinga kirish:** Konter AR → Do'stlar bilan. 2–6 kishi kiradi va avtomatik ikki jamoaga bo'linadi.
+  Ulanish serversiz: yaqindagilar Bluetooth orqali, uzoqdagilar kod orqali.
+- **Belgi:** har o'yinchida o'z belgisi bor (Konter AR → **Mening belgim**). Bu shaxsiy kodli katta QR.
+  Uni A4 qog'ozga butun bet qilib chop etib ko'krakka yopishtirasiz yoki ikkinchi telefonda ko'rsatasiz.
+- **Tanish:** kamera belgini sekundiga taxminan 8 marta qidiradi (ZXing, internetsiz).
+  - Belgi atrofida ramka chiqadi: qizil — raqib, ko'k — sherik. Ramka ustida raqibning energiyasi ko'rinadi.
+  - Nishon belgi yoki tana ustida turganda o'q uzsangiz, tegish o'sha o'yinchining telefoniga boradi.
+- **Qoidalar:**
+  - Raqib belgisiga 3 marta tegsangiz, u 4 soniya muzlaydi: o'q uza olmaydi, ekrani ko'kka bo'yaladi.
+  - 10 ta muzlatgan jamoa yutadi. Vaqt 5 daqiqa.
+  - Sherikka o'q o'tmaydi.
+  - **Belgisiz odamga o'q hech qachon tegmaydi.**
+- **Hisob:** tegishni faqat nishonga olingan o'yinchining o'z telefoni qabul qiladi va hammaga xabar beradi, shuning uchun hisob hamma telefonda bir xil.
+- **Haqiqiy pol:** ARCore polni topsa, panalar va raqiblar haqiqiy polga tushadi.
+
+Sinov: ikki "telefon" butun jamoaviy o'yinni o'ynadi — hisob 10:0 ikkalasida bir xil chiqdi, begona belgi hech kimga tegmadi.
+
+Cheklov:
+- QR belgi taxminan 3–4 metrgacha o'qiladi. Qorong'ida, juda qiya burchakda yoki belgi buklansa, o'qilmaydi.
+- Har telefon o'z xonasini alohida ko'radi. Skelet raqiblar bilan hamkorlikdagi rejim (hammaga bitta umumiy dushman) Google Cloud Anchors kalitini talab qiladi, shuning uchun hozircha qo'shilmagan.
+
 ## Keyingi bosqichlar
-2. **Real do'stlar bilan:** kiyimdagi chop etilgan belgini kamera taniydi va tegish o'sha o'yinchining telefoniga boradi.
-   Belgisiz odamga o'q tegmaydi.
-   Jamoalar 2×2 yoki 3×3 bo'lib, serversiz ulanadi.
-3. Haqiqiy pol va devorlarni (ARCore tekisliklari) topish va panalarni ularga moslash. Ovozlar va effektlar.
+3. Ovoz effektlari, granata va qurol tanlash.
 4. Futbol shu tizimda: maydon xonangizda.
