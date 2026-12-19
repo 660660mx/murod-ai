@@ -137,3 +137,20 @@ class CarTest {
         e.weather = Environment.Weather.RAIN; ok(e.surface == Surface.WET && e.fog > Environment().fog)
     }
 }
+
+class TriangulateTest {
+    @Test fun roofsCoverArea() {
+        var bad = 0; var n = 0
+        for (b in CarTest.city.buildings.take(20000)) {
+            val t = Triangulate.ear(b.xs, b.zs); n++
+            var area = 0f
+            for (i in 0 until b.xs.size) { val j = (i + 1) % b.xs.size; area += b.xs[i] * b.zs[j] - b.xs[j] * b.zs[i] }
+            area = kotlin.math.abs(area) / 2
+            var ta = 0f
+            for (k in t.indices step 3) { val a = t[k]; val c = t[k + 1]; val d = t[k + 2]; ta += kotlin.math.abs((b.xs[c] - b.xs[a]) * (b.zs[d] - b.zs[a]) - (b.zs[c] - b.zs[a]) * (b.xs[d] - b.xs[a])) / 2 }
+            if (t.size != (b.xs.size - 2) * 3 || kotlin.math.abs(ta - area) > area * 0.02f + 0.5f) bad++
+        }
+        println("Tomlar: $n binodan $bad tasida xato")
+        Assert.assertTrue(bad < n / 200)
+    }
+}

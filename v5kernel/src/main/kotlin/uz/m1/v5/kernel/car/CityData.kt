@@ -100,6 +100,11 @@ class CityData(
         for (c in cz(z0)..cz(z1)) for (r in cx(x0)..cx(x1)) for (i in bCells[c * gw + r]) out += i
     }
 
+    /** Shu to'rtburchak ichidagi yo'llar (takrorsiz). */
+    fun roadsIn(x0: Float, z0: Float, x1: Float, z1: Float, out: MutableSet<Int>) {
+        for (c in cz(z0)..cz(z1)) for (r in cx(x0)..cx(x1)) for (code in rCells[c * gw + r]) out += code ushr 12
+    }
+
     /** Eng yaqin yo'l nuqtasi: (masofa, yo'l, kesma, t). */
     data class RoadHit(val dist: Float, val road: Int, val seg: Int, val t: Float, val x: Float, val z: Float)
 

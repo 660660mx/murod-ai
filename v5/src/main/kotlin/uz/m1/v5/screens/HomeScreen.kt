@@ -61,11 +61,6 @@ class HomeScreen(host: MainActivity) : Screen(host) {
             "Qo'l bilan boshqarish: kaftingizni kameraga ko'rsating, kursor paydo bo'ladi. Bosh va ko'rsatkich barmoqni chimchilang — bosiladi. Chimchilab tortsangiz — suriladi.",
             13f, Palette.textDim), 8)
 
-        col.addFull(Ui.label(h, "Keyingi bosqichlar", 13f, Palette.textDim), 24)
-        val next = listOf(
-            "Mashina: Toshkent" to "M10",
-        )
-        for ((name, stage) in next) col.addFull(Ui.card(h, name, "Keyingi bosqichda qo'shiladi.", stage, false) {}, 8)
 
         return ScrollView(h).apply { isVerticalScrollBarEnabled = false; addView(col) }
     }
