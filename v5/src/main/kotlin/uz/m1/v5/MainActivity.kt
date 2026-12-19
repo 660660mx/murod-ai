@@ -65,6 +65,8 @@ class MainActivity : ComponentActivity(), Choreographer.FrameCallback {
     @Volatile private var current: Screen? = null
     private var lastGovernor = 0L
     private var resumed = false
+    /** Ilova hozir ekranda (orqa fonda emas). */
+    val isActive get() = resumed
 
     /** Bosh menyudagi "qo'l bilan boshqarish" (bo'lim o'zi qo'l so'ramasa ham). */
     var globalHand = false
@@ -158,6 +160,7 @@ class MainActivity : ComponentActivity(), Choreographer.FrameCallback {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { if (!back()) finish() }
         })
+        uz.m1.v5.games.BoardScreen.register()
         uz.m1.v5.net.NetHub.init(this)
         uz.m1.v5.net.NetHub.start()
         open(HomeScreen(this))
@@ -350,6 +353,7 @@ class MainActivity : ComponentActivity(), Choreographer.FrameCallback {
             VIntent.GAMES -> { open(uz.m1.v5.screens.GamesScreen(this)); "O'yinlar." }
             VIntent.OPEN_GAME -> { open(uz.m1.v5.screens.GameStartScreen(this, c.text)); "${uz.m1.v5.net.GameNames.of(c.text)}: qanday o'ynaymiz?" }
             VIntent.FRIENDS -> { open(uz.m1.v5.screens.FriendsScreen(this)); "Do'stlar." }
+            VIntent.UNDO, VIntent.RESTART, VIntent.RESIGN, VIntent.HINT -> "Bu buyruq shaxmat yoki shashka o'yini ichida ishlaydi."
             VIntent.OPEN_BROWSER -> { open(uz.m1.v5.browser.BrowserScreen(this)); "Brauzer ochildi." }
             in BROWSER_INTENTS -> { open(uz.m1.v5.browser.BrowserScreen(this, c)); "Brauzer ochilmoqda." }
             else -> null

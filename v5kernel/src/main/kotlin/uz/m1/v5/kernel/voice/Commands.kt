@@ -16,6 +16,8 @@ enum class Intent {
     PAUSE, PLAY, SEEK_FORWARD, SEEK_BACK, NEXT, PREVIOUS, FULLSCREEN,
     // O'yinlar va do'stlar (M4+)
     GAMES, OPEN_GAME, FRIENDS, INVITE,
+    // Taxta o'yinlari (M6)
+    UNDO, RESTART, RESIGN, HINT,
     UNKNOWN,
 }
 
@@ -128,6 +130,12 @@ class CommandParser {
         r(Intent.OPEN_GAME, "och|o'yna|boshla|kir|=o'ynaymiz", slot = Slot.GAME),
         r(Intent.FRIENDS, "do'st|=dost", none = "chaqir|taklif"),
         r(Intent.INVITE, "chaqir|taklif", slot = Slot.REST),
+        r(Intent.UNDO, "yurish|xato", "qaytar|bekor|orqaga|ortga"),
+        r(Intent.RESTART, "qaytadan|yangidan|boshidan", "boshla|o'yna|o'yin"),
+        r(Intent.RESTART, "yangi", "o'yin|partiya", none = "oyna|varaq|sahifa"),
+        r(Intent.RESIGN, "taslim"),
+        r(Intent.HINT, "maslahat"),
+        r(Intent.HINT, "qanday|qaysi", "yuray|yurish|yursam"),
     )
 
     /** Har bir buyruq so'zlari: qolgan so'zlardan matn ajratilganda tashlab yuboriladi. */
