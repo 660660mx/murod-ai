@@ -161,6 +161,7 @@ class MainActivity : ComponentActivity(), Choreographer.FrameCallback {
             override fun handleOnBackPressed() { if (!back()) finish() }
         })
         uz.m1.v5.games.BoardScreen.register()
+        uz.m1.v5.konter.KonterScreen.register()
         uz.m1.v5.net.NetHub.init(this)
         uz.m1.v5.net.NetHub.start()
         open(HomeScreen(this))
@@ -310,11 +311,13 @@ class MainActivity : ComponentActivity(), Choreographer.FrameCallback {
         Diag.uiJank.pause()
         Choreographer.getInstance().postFrameCallback(this)
         applyTracking()
+        current?.onResumeScreen()
         pegasus.resumeAll()
     }
 
     override fun onPause() {
         resumed = false
+        current?.onPauseScreen()
         pegasus.pauseAll()
         Choreographer.getInstance().removeFrameCallback(this)
         applyTracking()

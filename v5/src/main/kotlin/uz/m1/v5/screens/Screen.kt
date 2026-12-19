@@ -36,4 +36,8 @@ abstract class Screen(protected val host: MainActivity) {
 
     /** Asosiy oqimdan, har ekran kadrida. */
     open fun onVsync(nowMs: Long) {}
+
+    /** Ilova orqa fonga ketdi / qaytdi (bo'lim ochiq turganda). Kamerani o'zi boshqaradigan bo'limlar uchun. */
+    open fun onPauseScreen() {}
+    open fun onResumeScreen() {}
 }

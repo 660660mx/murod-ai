@@ -102,7 +102,8 @@ class TrackingEngine(
     }
 
     fun stop() {
-        provider?.unbindAll()
+        // Faqat o'zimiz ulagan bo'lsak: kamerani o'zi boshqaradigan bo'lim (Konter) ulanishini buzmaslik uchun.
+        if (bound) provider?.unbindAll()
         bound = false
         active = emptySet()
         Diag.camera = "—"; Diag.models = "o'chiq"

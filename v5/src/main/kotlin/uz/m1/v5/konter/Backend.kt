@@ -1,0 +1,34 @@
+package uz.m1.v5.konter
+
+import android.graphics.Bitmap
+import android.view.View
+import uz.m1.v5.kernel.Vec3
+import uz.m1.v5.kernel.konter.Axes
+
+/** Bitta kadrda kamera holati: o'qlar va real joy (metr, +Y yuqori). */
+class PoseSample {
+    @Volatile var axes: Axes = Axes(Vec3(1f, 0f, 0f), Vec3(0f, 1f, 0f), Vec3(0f, 0f, 1f))
+    @Volatile var real: Vec3 = Vec3.ZERO
+    @Volatile var ok = false
+}
+
+/** Tasvirdagi normallashgan nuqta (tik holatdagi bitmap) → ekran pikseli. */
+fun interface ImageMapper { fun map(u: Float, v: Float, out: FloatArray) }
+
+/**
+ * Konter uchun kamera manbasi: ARCore (haqiqiy yurish, 6 erkinlik darajasi) yoki sensorlar (giroskop + qadam).
+ */
+interface KonterBackend {
+    val name: String
+    val view: View
+    /** Ko'z balandligi real o'lchanadimi (cho'kish ham sezildi). */
+    val realEye: Boolean
+    val pose: PoseSample
+    var status: String
+    /** Odamlarni topish uchun kichik kadr (har ~150 ms). Asosiy oqimda emas. */
+    var onBitmap: ((Bitmap, ImageMapper) -> Unit)?
+    fun projection(w: Int, h: Int): FloatArray
+    fun resume()
+    fun pause()
+    fun release()
+}

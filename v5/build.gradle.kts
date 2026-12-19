@@ -62,6 +62,8 @@ dependencies {
     // Nearby eski fragment versiyasini olib keladi; ruxsat so'rash oynasi uchun yangisi kerak.
     implementation("androidx.fragment:fragment:1.8.9")
     implementation("com.google.zxing:core:3.5.3")
+    // Konter kamera: haqiqiy yurish (6 erkinlik darajasi). Qo'llamaydigan telefonda sensor rejimi ishlaydi.
+    implementation("com.google.ar:core:1.58.0")
 }
 
 /** Google MediaPipe modellari (Apache 2.0) build paytida yuklanadi va SHA-256 bilan tekshiriladi. */
