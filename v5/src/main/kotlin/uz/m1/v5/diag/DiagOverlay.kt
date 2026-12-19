@@ -81,6 +81,7 @@ class DiagOverlay(context: Context) : View(context) {
         lines += Palette.textDim to "Model ${Diag.models}"
         lines += Palette.textDim to "Kamera ${Diag.camera}  sifat ${Diag.tier}"
         lines += Palette.textDim to "Ovoz ${Diag.voice.take(34)}  ${Diag.voiceMs} ms"
+        lines += Palette.textDim to "Tarmoq ${Diag.net.take(40)}"
         Diag.lastError?.let { lines += Palette.bad to "Xato: ${it.take(40)}" }
     }
 

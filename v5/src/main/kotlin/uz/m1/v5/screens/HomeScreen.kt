@@ -41,6 +41,13 @@ class HomeScreen(host: MainActivity) : Screen(host) {
             "Oynalar atrofingizda fazoda turadi: qo'l bilan ushlab joylashtiring. Video va musiqani kaft ishorasi va ovoz bilan boshqaring.",
             "M3", true) { h.open(uz.m1.v5.browser.BrowserScreen(h)) }, 10)
 
+        col.addFull(Ui.card(h, "Do'stlar markazi",
+            "Do'st qo'shish (QR, havola, yaqindagilar), kim onlayn, guruhlar, taklif, reyting va yutuqlar. Server shart emas.",
+            "M4", true) { h.open(FriendsScreen(h)) }, 10)
+        col.addFull(Ui.card(h, "O'yinlar",
+            "Har o'yin: bot bilan, do'st bilan, o'yinchi topish yoki xona ochib ulashish.",
+            "M4+", true) { h.open(GamesScreen(h)) }, 10)
+
         col.addFull(Ui.label(h, "Sozlamalar", 13f, Palette.textDim), 24)
         val chips = LinearLayout(h).apply { orientation = LinearLayout.HORIZONTAL }
         chips.addView(Ui.chip(h, "Diagnostika", h.diagVisible) { h.diagVisible = it })
@@ -56,7 +63,7 @@ class HomeScreen(host: MainActivity) : Screen(host) {
 
         col.addFull(Ui.label(h, "Keyingi bosqichlar", 13f, Palette.textDim), 24)
         val next = listOf(
-            "Do'stlar markazi" to "M4",
+
             "Konter kamera" to "M5", "Shashka va shaxmat" to "M6", "Stol tennisi" to "M7",
             "Bolalar o'yinlari" to "M8", "Futbol AR" to "M9", "Mashina: Toshkent" to "M10",
         )

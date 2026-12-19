@@ -57,6 +57,11 @@ dependencies {
     // Oflayn o'zbekcha nutq (Vosk, Apache 2.0). Model ilovada bir marta yuklab olinadi.
     implementation("net.java.dev.jna:jna:5.13.0@aar")
     implementation("com.alphacephei:vosk-android:0.3.75@aar")
+    // Yaqindagi o'yinchilar (Bluetooth/Wi-Fi) va QR.
+    implementation("com.google.android.gms:play-services-nearby:19.3.0")
+    // Nearby eski fragment versiyasini olib keladi; ruxsat so'rash oynasi uchun yangisi kerak.
+    implementation("androidx.fragment:fragment:1.8.9")
+    implementation("com.google.zxing:core:3.5.3")
 }
 
 /** Google MediaPipe modellari (Apache 2.0) build paytida yuklanadi va SHA-256 bilan tekshiriladi. */

@@ -76,6 +76,23 @@ class MainActivity : ComponentActivity(), Choreographer.FrameCallback {
     val safeInsets = android.graphics.Rect()
     private val prefs by lazy { getSharedPreferences("v5", MODE_PRIVATE) }
 
+    private var permsDone: ((Boolean) -> Unit)? = null
+    private val askPerms = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        permsDone?.invoke(r.values.all { it }); permsDone = null
+    }
+
+    /** Bir nechta ruxsatni so'rash; hammasi bor bo'lsa darhol true. */
+    fun requestPerms(perms: Array<String>, done: (Boolean) -> Unit) {
+        val missing = perms.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
+        if (missing.isEmpty()) { done(true); return }
+        permsDone = done
+        askPerms.launch(missing.toTypedArray())
+    }
+
+    fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
+
+    fun isInStack(s: Screen) = stack.contains(s)
+
     private val askCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) applyTracking()
         else Toast.makeText(this, "Kamera ruxsati berilmadi. Ilova kamerasiz ishlayveradi.", Toast.LENGTH_LONG).show()
@@ -141,7 +158,30 @@ class MainActivity : ComponentActivity(), Choreographer.FrameCallback {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() { if (!back()) finish() }
         })
+        uz.m1.v5.net.NetHub.init(this)
+        uz.m1.v5.net.NetHub.start()
         open(HomeScreen(this))
+        handleLink(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleLink(intent)
+    }
+
+    /** m1v5://f/ID?n=ISM — do'st qo'shish; m1v5://j/KOD?g=OYIN — xonaga kirish. */
+    private fun handleLink(i: Intent?) {
+        val u = i?.data ?: return
+        if (u.scheme != "m1v5") return
+        val seg = u.pathSegments.firstOrNull() ?: return
+        when (u.host) {
+            "f" -> if (uz.m1.v5.net.NetHub.addFriend(seg, u.getQueryParameter("n") ?: "Do'st")) toast("Do'st qo'shildi: ${u.getQueryParameter("n") ?: seg}")
+            "j" -> {
+                val code = uz.m1.v5.kernel.net.Topics.normalizeCode(seg)
+                open(uz.m1.v5.screens.RoomScreen(this, uz.m1.v5.net.Room(code, u.getQueryParameter("g") ?: "", isHost = false)))
+            }
+        }
+        i.data = null
     }
 
     private fun match() = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
@@ -307,6 +347,9 @@ class MainActivity : ComponentActivity(), Choreographer.FrameCallback {
             VIntent.VOLUME_UP -> { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI); Replies.forIntent(c.intent) }
             VIntent.VOLUME_DOWN -> { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI); Replies.forIntent(c.intent) }
             VIntent.MUTE -> { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, AudioManager.FLAG_SHOW_UI); Replies.forIntent(c.intent) }
+            VIntent.GAMES -> { open(uz.m1.v5.screens.GamesScreen(this)); "O'yinlar." }
+            VIntent.OPEN_GAME -> { open(uz.m1.v5.screens.GameStartScreen(this, c.text)); "${uz.m1.v5.net.GameNames.of(c.text)}: qanday o'ynaymiz?" }
+            VIntent.FRIENDS -> { open(uz.m1.v5.screens.FriendsScreen(this)); "Do'stlar." }
             VIntent.OPEN_BROWSER -> { open(uz.m1.v5.browser.BrowserScreen(this)); "Brauzer ochildi." }
             in BROWSER_INTENTS -> { open(uz.m1.v5.browser.BrowserScreen(this, c)); "Brauzer ochilmoqda." }
             else -> null
@@ -331,6 +374,7 @@ class MainActivity : ComponentActivity(), Choreographer.FrameCallback {
     }
 
     override fun onDestroy() {
+        if (isFinishing) uz.m1.v5.net.NetHub.stop()
         pegasus.release()
         engine.release()
         super.onDestroy()
