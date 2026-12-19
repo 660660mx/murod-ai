@@ -170,7 +170,7 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
     init {
         // Konter AR modellari: assets dan, birinchi kerak bo'lganda fon oqimida pishiriladi.
         uz.m1.core.games.ArStrike.loader = { n -> act.assets.open(n).use { it.readBytes() } }
-        Thread({ runCatching { uz.m1.core.games.Army.load(uz.m1.core.games.ArStrike.loader!!) } }, "M1-Army").apply { priority = Thread.MIN_PRIORITY; isDaemon = true; start() }
+        Thread({ runCatching { uz.m1.core.games.Army.load(uz.m1.core.games.ArStrike.loader!!); uz.m1.core.games.Army.ball.load(uz.m1.core.games.ArStrike.loader!!) } }, "M1-Army").apply { priority = Thread.MIN_PRIORITY; isDaemon = true; start() }
         if (!flat) background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor("#1B2430"), Color.parseColor("#0E1116"), Color.parseColor("#141B24")))
         for (v in if (flat) listOf(front) else listOf(rear, arBack, layer, panels, ink, front)) addView(v, LayoutParams(MATCH, MATCH))
         if (!flat) arBack.visibility = VISIBLE // muhit shu qatlamda chiziladi
@@ -327,6 +327,7 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
     /** Konter AR: haqiqiy pol va o'yinchi belgilarini o'yinga uzatish. */
     private val markers by lazy { MarkerEye() }
     private fun arGame(f: HandFrame) {
+        (gameView?.game as? uz.m1.core.games.ArFootball)?.floorHint = ar?.floorY
         val g = gameView?.game as? uz.m1.core.games.ArStrike ?: return
         g.floorHint = ar?.floorY
         if (g.netSeats.size >= 2 && !f.mirrored) markers.look(f.image, width, height, android.os.SystemClock.uptimeMillis()) { l -> g.seen = l; g.seenAt = System.currentTimeMillis() }

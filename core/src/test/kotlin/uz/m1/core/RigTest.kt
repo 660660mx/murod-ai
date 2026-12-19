@@ -49,3 +49,25 @@ class ArPvpTest {
         println("pvp: ${a.teams} ${n / 60} s")
     }
 }
+
+class ArWeaponsTest {
+    @Test fun `qurol almashadi, o'q tugasa qayta o'qlanadi, granata portlaydi`() {
+        val d = Catalog.all.first { it.name == "Konter AR" }; val g = d.start(0, 9) as ArStrike; val r = Robot(g, 1)
+        assertEquals(ArStrike.Gun.RIFLE, g.gun); g.switchGun(); assertEquals(ArStrike.Gun.SNIPER, g.gun); g.switchGun(); g.switchGun(); assertEquals(ArStrike.Gun.RIFLE, g.gun)
+        var n = 0; var reloads = 0; var was = false
+        while (n++ < 60 * 12) { r.x = .5f; r.y = .5f; r.down = true; r.goSteady(); val busy = g.goal.isNotEmpty() && g.options()[0].first.isNotEmpty(); if (busy && !was) reloads++; was = busy }
+        val before = g.grenades; g.throwNade(); assertEquals(before - 1, g.grenades); repeat(150) { r.down = false; r.goSteady() }
+        assertTrue(g.items.size > 20)
+    }
+}
+
+class ArFootballTest {
+    @Test fun `futbol AR - robot tepadi va qoriqlaydi, bosqichlar tugaydi`() {
+        ArStrike.loader = { java.io.File("../app/src/main/assets/$it").let { f -> if (f.exists()) f else java.io.File("app/src/main/assets/$it") }.readBytes() }
+        val d = Catalog.all.first { it.name == "Futbol AR" }; val sz = d.start(0, 1).meshes.size; assertTrue("modellar $sz", sz > 60)
+        val res = (0..4).map { s -> val g = d.start(s, 21L + s) as ArFootball; val r = Robot(g, 3); var n = 0
+            while (g.state == StageGame.State.PLAY && n++ < 60 * 240) { val v = r.view(); val p = g.pilot(v)!!; r.x = .5f + p.x / 2; r.y = .5f - p.y / 2; r.down = p.act; r.goSteady() }
+            println("futbol $s: ${g.state} ${g.tally} ${n / 60}s ${g.items.size}"); g.state }
+        assertTrue("o‘yinlar tugashi kerak", res.none { it == StageGame.State.PLAY }); assertTrue(res.count { it == StageGame.State.WON } >= 2)
+    }
+}

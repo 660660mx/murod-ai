@@ -32,7 +32,7 @@ class Item(val mesh: Int, val matrix: FloatArray, val color: FloatArray, val met
 /** O'yin o'zi chizadigan qo'l: raqibniki yoki ([owner] berilsa) foydalanuvchining rulni ushlagan qo'li. */
 class GhostHand(val points: List<Vec3>, val side: Side, val color: Vec3, val owner: Int? = null)
 
-enum class Sound { CLICK, WOOD, STONE, BALL, PIN, WIN, LOSE, TURN, WHOOSH, HORN, TICK, CRASH, BELT, GEAR }
+enum class Sound { CLICK, WOOD, STONE, BALL, PIN, WIN, LOSE, TURN, WHOOSH, HORN, TICK, CRASH, BELT, GEAR, GUN, SNIPER, SHOTGUN, RELOAD, BOOM, ZAP, HIT, FREEZE, EMPTY }
 /** Atrof ko'rinishi. */
 enum class Place { ROOM, ROAD, ALLEY, COURT, MOUNTAIN, CITY, SPACE, DUSK, CAVE, SWEET }
 

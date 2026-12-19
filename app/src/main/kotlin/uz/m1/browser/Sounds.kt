@@ -77,6 +77,16 @@ class Sounds {
         Sound.TICK -> wave(.07f) { s(980f, it) * exp(-it * 60) * .8f }
         Sound.CRASH -> wave(.7f) { t -> low += .25f * (noise() - low); (low * 1.6f + noise() * .4f) * exp(-t * 7) + s(70f, t) * exp(-t * 10) }
         Sound.BELT -> wave(.12f) { (s(1250f, it) * exp(-it * 90) + noise() * exp(-it * 200)) * .7f + if (it > .05f) s(820f, it) * exp(-(it - .05f) * 120) * .7f else 0f }
+        // Konter AR: qurollar va effektlar (hammasi telefonda sintez qilinadi, fayl yo'q).
+        Sound.GUN -> wave(.22f) { t -> low += .35f * (noise() - low); (noise() * exp(-t * 90) * .9f + low * exp(-t * 22) * 1.3f + s(95f - t * 120, t) * exp(-t * 30) * .9f).coerceIn(-1f, 1f) }
+        Sound.SNIPER -> wave(.75f) { t -> low += .12f * (noise() - low); (noise() * exp(-t * 60) + low * exp(-t * 6) * 2.2f + s(60f, t) * exp(-t * 9) * 1.1f).coerceIn(-1f, 1f) * .95f }
+        Sound.SHOTGUN -> wave(.45f) { t -> low += .22f * (noise() - low); (noise() * exp(-t * 40) * 1.1f + low * exp(-t * 11) * 1.8f + s(70f, t) * exp(-t * 16)).coerceIn(-1f, 1f) }
+        Sound.RELOAD -> wave(.42f) { t -> val a = if (t < .06f) s(2400f, t) * exp(-t * 120) else 0f; val d = t - .28f; a + (if (d > 0) (s(1700f, d) + noise() * .6f) * exp(-d * 90) else 0f) + noise() * exp(-t * 300) * .3f }
+        Sound.BOOM -> wave(1.3f) { t -> low += .08f * (noise() - low); (low * 3.2f * exp(-t * 3.5f) + noise() * exp(-t * 25) * .8f + s(42f, t) * exp(-t * 4) * 1.2f).coerceIn(-1f, 1f) }
+        Sound.ZAP -> wave(.3f) { t -> (s(1800f - t * 4800, t) * .6f + s(900f - t * 2000, t) * .4f) * exp(-t * 9) }
+        Sound.HIT -> wave(.12f) { t -> (s(180f - t * 400, t) * 1.2f + noise() * exp(-t * 80) * .6f) * exp(-t * 30) }
+        Sound.FREEZE -> wave(.8f) { t -> var v = 0f; for (k in 0..4) v += s(1400f + k * 610f + sin(t * 30) * 40, t) * .18f; v * exp(-t * 3.5f) + noise() * exp(-t * 12) * .15f }
+        Sound.EMPTY -> wave(.06f) { s(3100f, it) * exp(-it * 160) * .7f }
         Sound.GEAR -> wave(.13f) { (s(210f, it) + .4f * s(640f, it)) * exp(-it * 48) + noise() * exp(-it * 220) * .4f }
     } }
 

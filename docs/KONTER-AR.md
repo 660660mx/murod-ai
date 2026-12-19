@@ -48,6 +48,31 @@ Cheklov:
 - QR belgi taxminan 3–4 metrgacha o'qiladi. Qorong'ida, juda qiya burchakda yoki belgi buklansa, o'qilmaydi.
 - Har telefon o'z xonasini alohida ko'radi. Skelet raqiblar bilan hamkorlikdagi rejim (hammaga bitta umumiy dushman) Google Cloud Anchors kalitini talab qiladi, shuning uchun hozircha qo'shilmagan.
 
+## 3-bosqich: qurollar, granata, ovozlar (bajarildi)
+
+### Qurollar
+Ekranning pastki chap burchagiga bossangiz, qurol almashadi:
+
+| Qurol | Xususiyati | O'q soni |
+|---|---|---|
+| Avtomat | tez otadi | 30 |
+| Snayper | bitta o'q skeletni yiqitadi, nishon doirasi bor | 5 |
+| Drobovik | 7 ta sochma, yaqinda kuchli | 6 |
+
+- O'q tugasa, qurol o'zi qayta o'qlanadi. Ekranning pastki o'rtasiga bossangiz, qo'lda qayta o'qlaydi.
+- Ekranda qurol nomi va qolgan o'qlar soni ko'rinadi.
+
+### Granata
+- Ekranning pastki o'ng burchagiga bossangiz, granata yoy bo'ylab otiladi va 1,6 soniyada yoki polga tekkanda portlaydi.
+- Portlash 3 metr atrofdagi skeletlarni yiqitadi. Juda yaqin tursangiz, sizga ham tegadi.
+- Har bosqichda 3–5 ta granata beriladi.
+- Do'stlar bilan o'yinda granata yo'q: belgilar uchun portlash joyini aniqlab bo'lmaydi.
+
+### Ovozlar
+Telefonning o'zida yaratiladi, ilovada ovoz fayllari yo'q:
+- har qurolning o'z otish ovozi;
+- qayta o'qlash, o'q tugaganda "chiq" ovozi;
+- portlash, tegish va muzlash ovozlari.
+
 ## Keyingi bosqichlar
-3. Ovoz effektlari, granata va qurol tanlash.
-4. Futbol shu tizimda: maydon xonangizda.
+4. Futbol AR qo'shildi (`docs/FUTBOL-AR.md`).

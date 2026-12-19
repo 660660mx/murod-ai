@@ -65,4 +65,10 @@ class SessionTest {
         run(1, *l) { p[0].s.people.size == 3 }; p[0].s.start(); run(5, *l) { p.all { it.s.game != null } }
         assertTrue(run(400, *l) { p.all { it.last.isNotEmpty() } }); val st = p.map { it.bot!!.g.state }; assertTrue("bittadan ko‘p g‘olib bo‘lmasin: $st", st.count { it == StageGame.State.WON } <= 1)
     }
+    @Test fun `futbol AR yuzma-yuz - hisob ikki telefonda bir xil`() {
+        val a = Phone("Ali").link(); val b = Phone("Vali").link(); a.s.make(Catalog.all.first { it.name == "Futbol AR" }, 0, open = false); run(1, a, b) { a.s.room != null }; b.s.join(a.s.room!!.code)
+        run(1, a, b) { a.s.people.size == 2 }; a.s.start(); run(5, a, b) { a.s.game != null && b.s.game != null }
+        val done = run(900, a, b) { a.last.isNotEmpty() && b.last.isNotEmpty() }; val ga = a.bot!!.g as ArFootball; val gb = b.bot!!.g as ArFootball
+        assertTrue("tugamadi ${ga.tally} ${gb.tally}", done); assertEquals(ga.tally, gb.tally.second to gb.tally.first); println("futbol AR duel: ${ga.tally}")
+    }
 }

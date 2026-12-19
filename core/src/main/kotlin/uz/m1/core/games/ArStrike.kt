@@ -49,8 +49,8 @@ class ArStrike(def: GameDef) : StageGame(def) {
     private fun event(data: String) {
         val f = data.split('|'); val a = f.getOrNull(1)?.toIntOrNull() ?: return; val b = f.getOrNull(2)?.toIntOrNull() ?: return
         when (f[0]) {
-            "t" -> if (a == me && frozen <= 0f && team(b) != team(me) && state == State.PLAY) { energy--; hurt = 1f; play(Sound.WOOD); if (energy <= 0) { frozen = 4f; energy = 3; play(Sound.LOSE); val m = "f|$me|$b"; send?.invoke(m); event(m) } }
-            "f" -> { if (team(b) == 0) scoreA++ else scoreB++; if (b == me) { add(100); play(Sound.PIN) }; val mine = if (team(me) == 0) scoreA else scoreB; val their = if (team(me) == 0) scoreB else scoreA; if (mine >= WIN_TAGS) win(300 + (mine - their) * 30) else if (their >= WIN_TAGS) lose() }
+            "t" -> if (a == me && frozen <= 0f && team(b) != team(me) && state == State.PLAY) { energy--; hurt = 1f; play(Sound.WOOD); if (energy <= 0) { frozen = 4f; energy = 3; play(Sound.FREEZE); val m = "f|$me|$b"; send?.invoke(m); event(m) } }
+            "f" -> { if (team(b) == 0) scoreA++ else scoreB++; if (b == me) { add(100); play(Sound.ZAP) }; val mine = if (team(me) == 0) scoreA else scoreB; val their = if (team(me) == 0) scoreB else scoreA; if (mine >= WIN_TAGS) win(300 + (mine - their) * 30) else if (their >= WIN_TAGS) lose() }
         }
     }
     /** Nishon belgisi ustidami: belgi ko'krakda, shuning uchun quti tana tomon kengaytiriladi. */
@@ -58,10 +58,27 @@ class ArStrike(def: GameDef) : StageGame(def) {
         return seen.firstOrNull { val w = it.x1 - it.x0; val h = it.y1 - it.y0; .5f in (it.x0 - w * .8f)..(it.x1 + w * .8f) && .5f in (it.y0 - h * 1.2f)..(it.y1 + h * 3f) } }
     private fun victim(code: String): Int? = rivals.entries.firstOrNull { it.value.data.substringBefore(',') == code }?.key
     private fun pvpShoot() {
-        gap = .22f; muzzle = 1f; play(Sound.STONE); val s = target() ?: return; val v = victim(s.code) ?: return
+        gap = max(.22f, gun.rate); muzzle = 1f; play(gun.sound); val s = target() ?: return; val v = victim(s.code) ?: return
         if (team(v) == team(me)) { tagged = s; tagT = .5f; return } // sherik — o'q o'tmaydi
         tagged = s; tagT = .5f; val m = "t|$v|$me"; send?.invoke(m); play(Sound.PIN)
     }
+
+    // ---------- Qurollar ----------
+    /** [assist] — nishon o'zi yopishadigan burchak (radian), [spread] — sochma tarqalishi. */
+    enum class Gun(val title: String, val rate: Float, val body: Float, val head: Float, val mag: Int, val reload: Float, val pellets: Int, val spread: Float, val assist: Float, val sound: Sound) {
+        RIFLE("Avtomat", .12f, 22f, 45f, 30, 1.8f, 1, .012f, .055f, Sound.GUN),
+        SNIPER("Snayper", .95f, 95f, 200f, 5, 2.4f, 1, 0f, .02f, Sound.SNIPER),
+        SHOTGUN("Drobovik", .75f, 14f, 22f, 6, 2.2f, 7, .07f, .09f, Sound.SHOTGUN)
+    }
+    var gun = Gun.RIFLE; private set
+    private val ammo = IntArray(Gun.entries.size) { Gun.entries[it].mag }; private var reloading = 0f; var grenades = 3; private set
+    private class Nade(var p: Vec3, var v: Vec3, var t: Float)
+    private val nades = ArrayList<Nade>(); private var boom: Pair<Vec3, Float>? = null
+    fun switchGun() { gun = Gun.entries[(gun.ordinal + 1) % Gun.entries.size]; reloading = 0f; play(Sound.RELOAD) }
+    fun reload() { if (reloading <= 0f && ammo[gun.ordinal] < gun.mag) { reloading = gun.reload; play(Sound.RELOAD) } }
+    /** Granata: kamera qaragan tomonga yoy bo'ylab; 1,6 soniyada yoki yerga tekkanda portlaydi (3 m radius). */
+    fun throwNade() { if (grenades <= 0 || pvp) { play(Sound.EMPTY); return }; grenades--; val d = eye.rot.rotate(Vec3(0f, .35f, -1f)).normalized(); nades += Nade(eye.apply(Vec3(.05f, -.1f, -.3f)), d * 7.5f, 1.6f); play(Sound.WHOOSH) }
+    override fun options() = listOf("Qurol: ${gun.title}" to { switchGun() }, "Qayta o‘qlash" to { reload() }, "Granata ($grenades)" to { throwNade() })
 
     override val worldLocked = true
     override val place get() = Place.ROOM
@@ -85,7 +102,7 @@ class ArStrike(def: GameDef) : StageGame(def) {
     val stats get() = "hp=${hp.toInt()} kills=$kills/$need foes=${foes.size}"
 
     override fun build() {
-        energy = 3; frozen = 0f; scoreA = 0; scoreB = 0
+        energy = 3; frozen = 0f; scoreA = 0; scoreB = 0; Gun.entries.forEach { ammo[it.ordinal] = it.mag }; reloading = 0f; grenades = 3 + stage / 2; nades.clear(); boom = null
         foes.clear(); bolts.clear(); sparks.clear(); covers.clear(); home = null; hp = 100f; kills = 0; spawned = 0; spawnIn = 2.5f; yaw = 0f; pitch = 0f; left = 120f + stage * 30
         total = need + if (stage == 4) 1 else 0; if (pvp) left = 300f
         goal = "Telefonni aylantirib qarang: raqiblar har tomondan chiqadi"
@@ -107,15 +124,23 @@ class ArStrike(def: GameDef) : StageGame(def) {
         val h = home!!
         // Qurol: ekran markazi. Raqibga 3° yaqin bo'lsa nishon unga yopishadi.
         val fwd = if (!tracking && c.on && c.ray != null) c.ray!!.dir else eye.rot.rotate(Vec3(0f, 0f, -1f)); var ray = Ray(eye.pos, fwd); aimDir = fwd
-        aimed = foes.filter { it.mode != Mode.DIE && it.mode != Mode.SPAWN }.minByOrNull { angle(fwd, chest(it) - eye.pos) }?.takeIf { angle(fwd, chest(it) - eye.pos) < .055f }
+        aimed = foes.filter { it.mode != Mode.DIE && it.mode != Mode.SPAWN }.minByOrNull { angle(fwd, chest(it) - eye.pos) }?.takeIf { angle(fwd, chest(it) - eye.pos) < gun.assist }
         aimed?.let { ray = Ray(eye.pos, (chest(it) - eye.pos).normalized()) }
         floorHint?.let { fh -> if (abs(fh - floor) > .05f) { val d = fh - floor; floor = fh; for (k in covers.indices) covers[k] = Cover(covers[k].p + Vec3(0f, d, 0f), covers[k].s, covers[k].yaw, covers[k].c); for (fo in foes) fo.p = fo.p + Vec3(0f, d, 0f) } }
-        val fire = c.press || c.act && gap < -.05f || i.pointers.any { it.hand == null && it.pressed }
-        if (pvp) { frozen = max(0f, frozen - dt); tagT -= dt; if (fire && gap <= 0f && frozen <= 0f) pvpShoot()
+        var fire = c.press || c.act && gap < -.05f || i.pointers.any { it.hand == null && it.pressed }
+        for (p in i.pointers) if (p.hand == null && p.pressed) { val sp = spot(i.view, p.ray.at(1f)) ?: continue
+            if (sp.second < -.62f && sp.first < -.45f) { switchGun(); fire = false } else if (sp.second < -.62f && sp.first > .45f) { throwNade(); fire = false } else if (sp.second < -.62f && abs(sp.first) < .2f) { reload(); fire = false } }
+        if (reloading > 0f) { reloading -= dt; if (reloading <= 0f) ammo[gun.ordinal] = gun.mag; fire = false }
+        if (fire && gap <= 0f && ammo[gun.ordinal] <= 0) { play(Sound.EMPTY); reload(); fire = false }
+        if (pvp) { frozen = max(0f, frozen - dt); tagT -= dt; if (fire && gap <= 0f && frozen <= 0f) { ammo[gun.ordinal]--; pvpShoot() }
             val mine = if (team(me) == 0) scoreA else scoreB; val their = if (team(me) == 0) scoreB else scoreA
             goal = if (frozen > 0) "Muzlatildingiz: %.1f s — panaga yashiring".format(frozen) else "Jamoangiz $mine : $their · energiya $energy/3 · $WIN_TAGS ga birinchi"
             return }
-        if (fire && gap <= 0f) shoot(ray)
+        if (fire && gap <= 0f) { ammo[gun.ordinal]--; repeat(gun.pellets) { k -> shoot(if (k == 0 && gun.pellets == 1) ray else Ray(ray.from, (ray.dir + Vec3(rnd.nextFloat() - .5f, rnd.nextFloat() - .5f, rnd.nextFloat() - .5f) * (gun.spread * 2)).normalized()), k == 0) } }
+        if (ammo[gun.ordinal] <= 0 && reloading <= 0f) reload()
+        // Granatalar
+        for (n in nades) { n.v = n.v + Vec3(0f, -9.8f, 0f) * dt; n.p = n.p + n.v * dt; n.t -= dt; if (n.p.y < floor + .06f) { n.p = Vec3(n.p.x, floor + .06f, n.p.z); n.v = Vec3(n.v.x * .5f, -n.v.y * .35f, n.v.z * .5f) }; if (n.t <= 0f) explode(n.p) }
+        nades.removeAll { it.t <= 0f }; boom = boom?.let { (p, t) -> if (t - dt > 0) p to t - dt else null }
         // Raqiblar
         spawnIn -= dt
         if (spawned < total && spawnIn <= 0 && foes.count { it.mode != Mode.DIE } < 2 + min(stage, 2)) { spawn(h); spawnIn = 2.6f - stage * .3f }
@@ -170,8 +195,8 @@ class ArStrike(def: GameDef) : StageGame(def) {
     }
     private fun clipLen(f: Foe): Float { val k = lib()?.kinds?.get(f.kind)?.clips?.get(f.clip) ?: return 1f; return k.second / Army.FPS }
 
-    private fun shoot(ray: Ray) {
-        gap = .16f; muzzle = 1f; play(Sound.STONE)
+    private fun shoot(ray: Ray, first: Boolean = true) {
+        if (first) { gap = gun.rate; muzzle = 1f; play(gun.sound) }
         var best: Foe? = null; var bt = 40f; var head = false
         for (f in foes) { if (f.mode == Mode.DIE || f.mode == Mode.SPAWN) continue
             val tall = if (f.boss) 2.6f else 1.8f; val r = if (f.boss) .55f else .36f
@@ -185,7 +210,7 @@ class ArStrike(def: GameDef) : StageGame(def) {
         tracer = (eye.apply(Vec3(.08f, -.095f, -.47f))) to end; tracerT = .06f
         repeat(5) { sparks += Spark(end, Vec3(rnd.nextFloat() - .5f, rnd.nextFloat() * .8f, rnd.nextFloat() - .5f) * 2.4f, .35f, if (best != null) CYAN else GOLD) }
         val f = best ?: return
-        f.hp -= if (head) 45f else 22f; f.flash = 1f
+        val far = (bt / 12f).coerceIn(0f, .6f) * (if (gun == Gun.SHOTGUN) 1f else 0f); f.hp -= (if (head) gun.head else gun.body) * (1f - far); f.flash = 1f; play(Sound.HIT)
         if (f.hp <= 0) { f.mode = Mode.DIE; f.t = 0f; f.anim = 0f; kills++; add((if (head) 40 else 25) + if (f.boss) 300 else 0); play(Sound.CRASH) }
         else if (f.mode != Mode.ATTACK || f.kind == WARRIOR) { if (!f.boss) { f.mode = Mode.HIT; f.t = 0f; f.anim = 0f }; play(Sound.PIN) }
     }
@@ -196,7 +221,14 @@ class ArStrike(def: GameDef) : StageGame(def) {
         for (k in 0..2) { if (abs(dd[k]) < 1e-6f) { if (abs(oo[k]) > half[k]) return null; continue }; var a = (-half[k] - oo[k]) / dd[k]; var b = (half[k] - oo[k]) / dd[k]; if (a > b) { val s = a; a = b; b = s }; t0 = max(t0, a); t1 = min(t1, b); if (t0 > t1) return null }
         return t0
     }
-    private fun damage(d: Float) { if (state != State.PLAY) return; hp -= d; hurt = 1f; calm = 0f; play(Sound.WOOD); if (hp <= 0) { hp = 0f; lose() } }
+    private fun explode(p: Vec3) {
+        boom = p to .6f; play(Sound.BOOM)
+        repeat(26) { sparks += Spark(p, Vec3(rnd.nextFloat() - .5f, rnd.nextFloat() * .9f, rnd.nextFloat() - .5f) * 7f, .35f, if (it % 3 == 0) GOLD else ORANGE) }
+        for (f in foes) { if (f.mode == Mode.DIE) continue; val d = (f.p + Vec3(0f, .9f, 0f) - p).length(); if (d > 3f) continue
+            f.hp -= 140f * (1f - d / 3f) + 20f; f.flash = 1f; if (f.hp <= 0) { f.mode = Mode.DIE; f.t = 0f; f.anim = 0f; kills++; add(35) } else if (!f.boss) { f.mode = Mode.HIT; f.t = 0f; f.anim = 0f } }
+        if ((eye.pos - p).length() < 2.2f) damage(25f)
+    }
+    private fun damage(d: Float) { if (state != State.PLAY) return; hp -= d; hurt = 1f; calm = 0f; play(Sound.HIT); if (hp <= 0) { hp = 0f; lose() } }
 
     override fun pilot(v: View3): Pilot? {
         val f = foes.filter { it.mode != Mode.DIE && it.mode != Mode.SPAWN }.minByOrNull { (it.p - eye.pos).length() } ?: return Pilot(0f, 0f)
@@ -222,6 +254,8 @@ class ArStrike(def: GameDef) : StageGame(def) {
             if (f.mode == Mode.ATTACK && f.kind == ROGUE && f.t < .6f) ball(f.p + Vec3(sin(f.yaw) * .35f, 1.35f, cos(f.yaw) * .35f), .10f + f.t * .2f, PINK, glow = 4f)
         }
         for (b in bolts) { ball(b.p, .13f, PINK, glow = 5f); limb(b.p, b.p - b.v.normalized() * .35f, .03f, PINK, glow = 4f) }
+        for (n in nades) { ball(n.p, .045f, rgb(.2f, .28f, .15f), .3f, .6f); if ((n.t * 8).toInt() % 2 == 0) ball(n.p + Vec3(0f, .05f, 0f), .015f, RED, glow = 5f) }
+        boom?.let { (p, t) -> ball(p, 3.2f * (1f - t / .6f) + .3f, ORANGE, glow = 4f * t / .6f); put(Kit.RING, Vec3(p.x, floor + .03f, p.z), GOLD, Vec3(6f, 6f, 1f) * (1f - t / .6f), FLAT, glow = 3f) }
         for (s in sparks) { val u = .35f - s.t; ball(s.p + s.v * u + Vec3(0f, -3f * u * u, 0f), .03f, s.c, glow = 3f) }
         tracer?.let { (a, b) -> if (tracerT > 0) limb(a, b, .006f, CYAN, glow = 6f) }
         if (pvp && System.currentTimeMillis() - seenAt < 400) for (sn in seen) { val v = victim(sn.code); val friend = v != null && team(v) == team(me); val col = if (v == null) GOLD else if (friend) BLUE else RED
@@ -240,7 +274,13 @@ class ArStrike(def: GameDef) : StageGame(def) {
             val dir = Vec3(l.x, l.y * .3f, 0f).normalized(Vec3(1f, 0f, 0f)); box(e.apply(Vec3(dir.x * .17f, dir.y * .17f - .02f, -.6f)), Vec3(.022f, .022f, .002f), if (f.kind == WARRIOR) ORANGE else PINK, q * axisZ(atan2(dir.y, dir.x)), glow = 4f) }
         // Jon va hisob
         bar(e.apply(Vec3(0f, -.22f, -.7f)), .09f, .006f, hp / 100f, if (hp > 35) GREEN else RED, q)
-        text("$kills / $total", e.apply(Vec3(0f, .22f, -.7f)), .016f, INKW, q, .9f)
+        text(if (pvp) "" else "$kills / $total", e.apply(Vec3(0f, .22f, -.7f)), .016f, INKW, q, .9f)
+        // Qurol paneli: pastki chap — almashtirish, o'rta — qayta o'qlash, o'ng — granata.
+        val am = ammo[gun.ordinal]
+        text(if (reloading > 0f) "O‘qlanmoqda…" else "${gun.title}  $am/${gun.mag}", e.apply(Vec3(-.15f, -.26f, -.7f)), .013f, if (am <= gun.mag / 4) ORANGE else INKW, q, .8f)
+        text("O‘qlash", e.apply(Vec3(0f, -.26f, -.7f)), .011f, INKW, q, .6f)
+        if (!pvp) text("Granata $grenades", e.apply(Vec3(.15f, -.26f, -.7f)), .015f, if (grenades > 0) GOLD else DARK, q, .8f)
+        if (gun == Gun.SNIPER && tracking) for (k in 0 until 24) { val u = k / 24f * 2 * PI.toFloat(); box(e.apply(Vec3(cos(u) * .08f, sin(u) * .08f, -.7f)), Vec3(.022f, .002f, .001f), DARK, q * axisZ(u + PI.toFloat() / 2), glow = 0f) }
         if (hurt > 0) for (s in intArrayOf(-1, 1)) box(e.apply(Vec3(s * .19f, 0f, -.4f)), Vec3(.02f, .5f, .001f), RED, q, glow = hurt * 3)
     }
 
