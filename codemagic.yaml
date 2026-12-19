@@ -1,7 +1,8 @@
 workflows:
-  android-apk:
-    name: 3D M1 — Android APK
-    max_build_duration: 60
+  # 3D M1 v5: noldan qurilgan yangi ilova. 3d-m1 branchiga har push'da avtomatik yig'iladi.
+  v5-apk:
+    name: 3D M1 v5 — Android APK
+    max_build_duration: 45
     instance_type: mac_mini_m2
     environment:
       java: 17
@@ -10,6 +11,26 @@ workflows:
       branch_patterns:
         - pattern: 3d-m1
           include: true
+    scripts:
+      - name: Android SDK
+        script: echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+      - name: Kuzatuv yadrosi sinovlari
+        script: chmod +x gradlew && ./gradlew :v5kernel:test --console=plain
+      - name: APK
+        script: |
+          ./gradlew :v5:assembleDebug --stacktrace --console=plain
+          cp v5/build/outputs/apk/debug/v5-debug.apk "v5/build/outputs/apk/debug/3D-M1-v5-${BUILD_NUMBER:-1}.apk"
+    artifacts:
+      - v5/build/outputs/apk/debug/3D-M1-v5-*.apk
+      - v5kernel/build/reports/tests/**
+
+  # Eski ilova (4.x): endi avtomatik yig'ilmaydi, kerak bo'lsa Codemagic'da qo'lda ishga tushiriladi.
+  android-apk:
+    name: 3D M1 (eski 4.x) — Android APK
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      java: 17
     scripts:
       - name: Android SDK
         script: echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties

@@ -6,4 +6,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "3D-M1"
-include(":core", ":app")
+include(":core", ":app", ":v5kernel", ":v5")
