@@ -87,7 +87,9 @@ class HandInput(private val target: ViewGroup, private val cursorView: CursorVie
         val ox = origin[0]; val oy = origin[1]
         fun walk(v: View) {
             if (v.visibility != View.VISIBLE || v.alpha < 0.1f) return
-            if (v !== target && v.isClickable && v.isEnabled && v.width < target.width * 0.9f) {
+            // Katta maydonlar (sahifa, o'yin maydoni) magnit emas: kursor ularning markaziga tortilmasin.
+            val big = v.width.toLong() * v.height > target.width.toLong() * target.height / 5
+            if (v !== target && v.isClickable && v.isEnabled && !big) {
                 if (v.getGlobalVisibleRect(tmp)) {
                     out += Rect((tmp.left - ox).toFloat(), (tmp.top - oy).toFloat(), (tmp.right - ox).toFloat(), (tmp.bottom - oy).toFloat())
                 }

@@ -307,8 +307,14 @@ class MainActivity : ComponentActivity(), Choreographer.FrameCallback {
             VIntent.VOLUME_UP -> { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI); Replies.forIntent(c.intent) }
             VIntent.VOLUME_DOWN -> { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI); Replies.forIntent(c.intent) }
             VIntent.MUTE -> { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, AudioManager.FLAG_SHOW_UI); Replies.forIntent(c.intent) }
+            VIntent.OPEN_BROWSER -> { open(uz.m1.v5.browser.BrowserScreen(this)); "Brauzer ochildi." }
+            in BROWSER_INTENTS -> { open(uz.m1.v5.browser.BrowserScreen(this, c)); "Brauzer ochilmoqda." }
             else -> null
         }
+    }
+
+    private companion object {
+        val BROWSER_INTENTS = setOf(VIntent.SEARCH, VIntent.OPEN_SITE, VIntent.NEW_TAB)
     }
 
     private fun refreshCurrent() { current?.let { if (it is uz.m1.v5.screens.HomeScreen) refreshScreen(it) } }
