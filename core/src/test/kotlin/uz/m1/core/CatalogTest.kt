@@ -21,7 +21,7 @@ class Robot(val g: StageGame, seed: Long, val w: Float = 1080f, val h: Float = 2
 
 class CatalogTest {
     @Test fun `oyinlar, har birida besh bosqich va toliq malumot`() {
-        assertEquals(9, Catalog.all.size); assertEquals((1..9).toSet(), Catalog.all.map { it.id }.toSet()); assertEquals(9, Catalog.all.map { it.name }.toSet().size)
+        assertEquals(10, Catalog.all.size); assertEquals((1..10).toSet(), Catalog.all.map { it.id }.toSet()); assertEquals(10, Catalog.all.map { it.name }.toSet().size)
         for (d in Catalog.all) { assertEquals(d.name, 5, d.stages.size); assertTrue(d.about.length > 10 && d.control.length > 20 && d.rules.length > 8); for (s in listOf(d.name, d.about, d.rules, d.control) + d.stages) assertFalse("${d.name}: $s", s.contains("'")) }
         assertTrue(Catalog.find("shaxmat").any { it.id == 1 }); assertTrue(Catalog.find("matematika").any { it.id == 7 }); assertEquals(3, Catalog.find("", Genre.SHOOTER).size)
     }
@@ -45,5 +45,5 @@ class CatalogTest {
             if (s == 4) println("%3d %-26s %5d narsa  %.2f ms  %s %d ochko".format(d.id, d.name, most, t / 1e6 / n, g.state, g.points))
         }
     }
-    @Test fun `hamma oyinlar tasodifiy qolda buzilmaydi`() = run(1..9)
+    @Test fun `hamma oyinlar tasodifiy qolda buzilmaydi`() = run(1..10)
 }

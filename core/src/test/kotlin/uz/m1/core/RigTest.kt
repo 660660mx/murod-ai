@@ -71,3 +71,13 @@ class ArFootballTest {
         assertTrue("o‘yinlar tugashi kerak", res.none { it == StageGame.State.PLAY }); assertTrue(res.count { it == StageGame.State.WON } >= 2)
     }
 }
+
+class CityDriveTest {
+    @Test fun `shahar - modellar yuklanadi, taksi yuradi, yo'lovchi olinadi`() {
+        ArStrike.loader = { java.io.File("../app/src/main/assets/$it").let { f -> if (f.exists()) f else java.io.File("app/src/main/assets/$it") }.readBytes() }
+        val d = Catalog.all.first { it.name == "Shahar haydovchisi" }; val g = d.start(0, 17) as CityDrive; assertTrue(g.meshes.size > 50); val r = Robot(g, 2); var n = 0; var sx = 0f; var sy = 0f
+        while (g.state == StageGame.State.PLAY && n++ < 60 * 300) { val v = r.view(); val p = g.pilot(v)!!; sx += (p.x - sx) * .3f; sy += (p.y - sy) * .3f; r.x = .5f + sx / 2; r.y = .5f - sy / 2; r.down = p.act; r.goSteady() }
+        println("shahar: ${g.state} ${g.stats} ${n / 60}s ${g.items.size} narsa")
+        assertTrue(g.items.size in 30..2600)
+    }
+}

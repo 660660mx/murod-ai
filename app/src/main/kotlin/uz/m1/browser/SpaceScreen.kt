@@ -170,7 +170,7 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
     init {
         // Konter AR modellari: assets dan, birinchi kerak bo'lganda fon oqimida pishiriladi.
         uz.m1.core.games.ArStrike.loader = { n -> act.assets.open(n).use { it.readBytes() } }
-        Thread({ runCatching { uz.m1.core.games.Army.load(uz.m1.core.games.ArStrike.loader!!); uz.m1.core.games.Army.ball.load(uz.m1.core.games.ArStrike.loader!!) } }, "M1-Army").apply { priority = Thread.MIN_PRIORITY; isDaemon = true; start() }
+        Thread({ runCatching { uz.m1.core.games.Army.load(uz.m1.core.games.ArStrike.loader!!); uz.m1.core.games.Army.ball.load(uz.m1.core.games.ArStrike.loader!!); uz.m1.core.games.Garage.load(uz.m1.core.games.ArStrike.loader!!) } }, "M1-Army").apply { priority = Thread.MIN_PRIORITY; isDaemon = true; start() }
         if (!flat) background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor("#1B2430"), Color.parseColor("#0E1116"), Color.parseColor("#141B24")))
         for (v in if (flat) listOf(front) else listOf(rear, arBack, layer, panels, ink, front)) addView(v, LayoutParams(MATCH, MATCH))
         if (!flat) arBack.visibility = VISIBLE // muhit shu qatlamda chiziladi
@@ -1149,6 +1149,18 @@ class SpaceScreen(internal val host: SpaceHost, internal val prefs: Prefs, inter
     internal fun openGame(make: () -> uz.m1.core.games.Game) {
         closeSheet(); palmMenu.visibility = GONE; keyboard.close()
         val made = make()
+        // AR o'yin modellari hali pishmagan bo'lsa: ekranni qotirmasdan fonda tayyorlab, keyin ochamiz.
+        val read = uz.m1.core.games.ArStrike.loader!!
+        val prepare: (() -> Unit)? = when (made) {
+            is uz.m1.core.games.ArStrike -> if (uz.m1.core.games.Army.strike.lib == null) ({ uz.m1.core.games.Army.strike.load(read); Unit }) else null
+            is uz.m1.core.games.ArFootball -> if (uz.m1.core.games.Army.ball.lib == null) ({ uz.m1.core.games.Army.ball.load(read); Unit }) else null
+            is uz.m1.core.games.CityDrive -> if (uz.m1.core.games.Garage.lib == null) ({ uz.m1.core.games.Garage.load(read); Unit }) else null
+            else -> null
+        }
+        if (prepare != null) {
+            host.say("3D modellar tayyorlanmoqda…")
+            Thread({ runCatching { prepare() }; post { if (gameView == null) openGame { made } } }, "M1-Models").start(); return
+        }
         (made as? uz.m1.core.games.ArStrike)?.myCode = prefs.tagCode
         // Haqiqiy dunyoga qotirilgan o'yin (Konter AR) xona rejimida, orqa kamera va ARCore bilan o'ynaladi.
         if (made.worldLocked) { if (mode != SpaceMode.WORLD) setMode(SpaceMode.WORLD) } else if (mode == SpaceMode.WORLD) setMode(SpaceMode.SCREEN)

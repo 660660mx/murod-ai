@@ -85,11 +85,14 @@ class Rig(data: ByteArray) {
      */
     fun frame(clip: String?, t: Float, height: Float, hide: (String) -> Boolean = { false }): Shape {
         val g = pose(clips[clip], t); val jm = Array(joints.size) { Mat4.mul(g[joints[it]], inverse[it]) }
-        val v = ArrayList<Float>(16000); val ix = ArrayList<Int>(24000)
+        // Ibtidoiy massivlar: har kadrda minglab Float/Int qutilanmaydi — pishirish tez va xotira tejaladi.
+        var nv = 0; var ni0 = 0
+        for (n in nodes) { if (n.mesh < 0 || hide(n.name)) continue; for (p in meshes[n.mesh]) { nv += p.pos.size / 3; ni0 += p.idx.size } }
+        val arr = FloatArray(nv * 8); val ix = cachedIndex ?: IntArray(ni0); var o = 0; var io = 0; val fill = cachedIndex == null
         for ((ni, n) in nodes.withIndex()) {
             if (n.mesh < 0 || hide(n.name)) continue
             for (p in meshes[n.mesh]) {
-                val base = v.size / 8; val count = p.pos.size / 3
+                val base = o / 8; val count = p.pos.size / 3
                 for (i in 0 until count) {
                     var px = 0f; var py = 0f; var pz = 0f; var nx = 0f; var ny = 0f; var nz = 0f
                     val x = p.pos[i * 3]; val y = p.pos[i * 3 + 1]; val z = p.pos[i * 3 + 2]; val a = p.nor[i * 3]; val bb = p.nor[i * 3 + 1]; val c = p.nor[i * 3 + 2]
@@ -99,16 +102,18 @@ class Rig(data: ByteArray) {
                             nx += w * (m[0] * a + m[4] * bb + m[8] * c); ny += w * (m[1] * a + m[5] * bb + m[9] * c); nz += w * (m[2] * a + m[6] * bb + m[10] * c) }
                     } else { val m = g[ni]; px = m[0] * x + m[4] * y + m[8] * z + m[12]; py = m[1] * x + m[5] * y + m[9] * z + m[13]; pz = m[2] * x + m[6] * y + m[10] * z + m[14]; nx = m[0] * a + m[4] * bb + m[8] * c; ny = m[1] * a + m[5] * bb + m[9] * c; nz = m[2] * a + m[6] * bb + m[10] * c }
                     val l = kotlin.math.sqrt(nx * nx + ny * ny + nz * nz).coerceAtLeast(1e-6f)
-                    v += px; v += py; v += pz; v += nx / l; v += ny / l; v += nz / l; v += p.uv?.get(i * 2) ?: 0f; v += p.uv?.get(i * 2 + 1) ?: 0f
+                    arr[o] = px; arr[o + 1] = py; arr[o + 2] = pz; arr[o + 3] = nx / l; arr[o + 4] = ny / l; arr[o + 5] = nz / l; arr[o + 6] = p.uv?.get(i * 2) ?: 0f; arr[o + 7] = p.uv?.get(i * 2 + 1) ?: 0f; o += 8
                 }
-                for (k in p.idx) ix += base + k
+                if (fill) for (k in p.idx) ix[io++] = base + k
             }
         }
-        val arr = v.toFloatArray(); val scale = height / restHeight
+        val scale = height / restHeight
         // glTF oldi +z; o'yinlarimizda qahramon −z ga qaraydi: 180° burish.
         for (i in 0 until arr.size / 8) { val o = i * 8; arr[o] = -arr[o] * scale; arr[o + 1] = arr[o + 1] * scale; arr[o + 2] = -arr[o + 2] * scale; arr[o + 3] = -arr[o + 3]; arr[o + 5] = -arr[o + 5] }
-        return Shape(arr, ix.toIntArray(), listOf(ZERO), height * .25f)
+        return Shape(arr, ix, listOf(ZERO), height * .25f)
     }
+    /** Animatsiyasiz model, berilgan masshtabda (masalan shahar bloklari va mashinalar). */
+    fun model(scale: Float): Shape = frame(null, 0f, restHeight * scale)
     /** Dam olish holatidagi bo'y (animatsiyasiz). */
     val restHeight: Float by lazy { val s = frameRaw(); var top = 0f; for (i in 0 until s.size / 8) top = maxOf(top, s[i * 8 + 1]); top.coerceAtLeast(.01f) }
     private fun frameRaw(): FloatArray { val g = pose(null, 0f); val out = ArrayList<Float>(); for ((ni, n) in nodes.withIndex()) { if (n.mesh < 0) continue; for (p in meshes[n.mesh]) for (i in 0 until p.pos.size / 3) { val m = g[ni]; out += 0f; out += m[1] * p.pos[i * 3] + m[5] * p.pos[i * 3 + 1] + m[9] * p.pos[i * 3 + 2] + m[13]; repeat(6) { out += 0f } } }; return out.toFloatArray() }
@@ -116,6 +121,9 @@ class Rig(data: ByteArray) {
     /** Animatsiyani [fps] tezlikda kadrlarga pishiradi. */
     fun bake(clip: String, fps: Float, height: Float, hide: (String) -> Boolean = { false }): List<Shape> {
         val c = clips[clip] ?: return listOf(frame(null, 0f, height, hide)); val n = (c.length * fps).toInt().coerceIn(1, 24)
-        return List(n) { frame(clip, c.length * it / n, height, hide) }
+        // Hamma kadrlarda uchlar tartibi bir xil: indekslar massivi bitta, umumiy.
+        val first = frame(clip, 0f, height, hide); cachedIndex = first.indices
+        try { return listOf(first) + List(n - 1) { frame(clip, c.length * (it + 1) / n, height, hide) } } finally { cachedIndex = null }
     }
+    private var cachedIndex: IntArray? = null
 }

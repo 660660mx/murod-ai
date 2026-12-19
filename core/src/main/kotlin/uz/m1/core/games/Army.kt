@@ -27,7 +27,7 @@ class Squad(private val plan: Map<String, List<String>>, private val base: Int) 
 }
 
 object Army {
-    const val BASE = 100; const val FPS = 10f
+    const val BASE = 100; const val FPS = 15f
     /** Konter AR: yuruvchi, sehr otuvchi va mushtlashuvchi skeletlar. */
     val strike = Squad(mapOf(
         "Skeleton_Rogue" to listOf("Walking_A", "Spellcast_Shoot", "Hit_A", "Death_A", "Running_Strafe_Left"),
