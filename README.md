@@ -1,5 +1,7 @@
 # 3D M1
 
+> **v5 (noldan qayta qurilmoqda):** `v5` ilova va `v5kernel` yadro moduli. Talablar: `docs/v5/SPEC.md`, reja: `docs/v5/PLAN.md`, holat: `docs/v5/M0-M1.md`. Codemagic: **3D M1 v5 — Android APK**.
+
 Qo‘l bilan boshqariladigan fazoviy brauzer. Android 9 va undan yuqori, OpenGL ES 3.
 
 ## APK yasash (Codemagic)
