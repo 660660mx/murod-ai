@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.view.View
+import uz.m1.v5.kernel.konter.KMode
 import uz.m1.v5.kernel.konter.KonterGame
 import uz.m1.v5.kernel.konter.Mat
 import uz.m1.v5.kernel.konter.Team
@@ -35,6 +36,11 @@ class HudView(ctx: Context) : View(ctx) {
     var scoped = false
     var status = ""
     var safeTop = 0; var safeBottom = 0
+    var mode = KMode.BOMB
+    /** Kameradagi haqiqiy odamlar (ekran koordinatasida): kiyim belgisi rangida ramka va egasining ismi. */
+    var persons: List<Person> = emptyList()
+    /** Yo'riqnoma (birinchi o'yinda): boshqaruv qanday ishlaydi. */
+    var hint: String? = null
 
     private val d = resources.displayMetrics.density
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -88,22 +94,46 @@ class HudView(ctx: Context) : View(ctx) {
         }
         if (hurt.isNotEmpty() && now - hurt.last().second < 250) { p.color = 0x33FF0000; c.drawRect(0f, 0f, w, h, p) }
 
-        // Yuqori: hisob va vaqt
+        // Haqiqiy odamlar (kiyim belgisi)
+        for (pp in persons) {
+            s.strokeWidth = 3 * d
+            s.color = pp.marker?.rgb ?: 0x66FFFFFF
+            c.drawRoundRect(pp.left, pp.top, pp.right, pp.bottom, 12 * d, 12 * d, s)
+            pp.marker?.let { m ->
+                val owner = g.actors.values.firstOrNull { it.marker == m && it.id != me }
+                if (owner != null) {
+                    t.textAlign = Paint.Align.CENTER; t.textSize = 14 * d; t.color = m.rgb
+                    c.drawText(owner.name + if (!owner.alive) " ✝" else "", (pp.left + pp.right) / 2, pp.top - 6 * d, t)
+                }
+            }
+        }
+
+        // Yuqori: hisob va vaqt (rejimga qarab)
         val top = safeTop + 10 * d
         t.textAlign = Paint.Align.CENTER
         t.textSize = 22 * d
         val left = if (g.bombPlanted) g.bombLeft else g.phaseLeft
-        val time = "%d:%02d".format(left.toInt() / 60, left.toInt() % 60)
+        val time = "%d:%02d".format(left.toInt().coerceAtLeast(0) / 60, left.toInt().coerceAtLeast(0) % 60)
         p.color = 0x99000000.toInt()
         c.drawRoundRect(cx - 110 * d, top, cx + 110 * d, top + 46 * d, 14 * d, 14 * d, p)
-        t.color = 0xFFFFB74D.toInt(); c.drawText("${g.scoreT}", cx - 80 * d, top + 32 * d, t)
-        t.color = 0xFF64B5F6.toInt(); c.drawText("${g.scoreCT}", cx + 80 * d, top + 32 * d, t)
-        t.color = if (g.bombPlanted) 0xFFFF5252.toInt() else Color.WHITE
-        c.drawText(if (g.phase == KonterGame.Phase.BUY) "Xarid $time" else if (g.bombPlanted) "💣 $time" else time, cx, top + 32 * d, t)
-        // Tirik o'yinchilar soni
-        t.textSize = 12 * d; t.color = 0xCCFFFFFF.toInt()
         val tAlive = g.actors.values.count { it.team == Team.T && it.alive }; val ctAlive = g.actors.values.count { it.team == Team.CT && it.alive }
-        c.drawText("Hujum: $tAlive  ·  Raund ${g.round}  ·  Himoya: $ctAlive", cx, top + 62 * d, t)
+        when (mode) {
+            KMode.SURVIVAL -> {
+                t.color = Color.WHITE
+                c.drawText(if (g.phaseLeft > 0f) "Dam ${g.phaseLeft.toInt()} s" else "${g.round}-to'lqin", cx, top + 32 * d, t)
+                t.textSize = 12 * d; t.color = 0xCCFFFFFF.toInt()
+                val enemies = g.actors.values.count { it.team != g.homeTeam && it.alive }
+                c.drawText("Dushman: $enemies  ·  Yengilgan to'lqin: ${g.scoreCT}  ·  O'ldirgan: ${a.kills}", cx, top + 62 * d, t)
+            }
+            else -> {
+                t.color = 0xFFFFB74D.toInt(); c.drawText("${g.scoreT}", cx - 80 * d, top + 32 * d, t)
+                t.color = 0xFF64B5F6.toInt(); c.drawText("${g.scoreCT}", cx + 80 * d, top + 32 * d, t)
+                t.color = if (g.bombPlanted) 0xFFFF5252.toInt() else Color.WHITE
+                c.drawText(if (g.phase == KonterGame.Phase.BUY) (if (mode == KMode.TDM) "Tayyor $time" else "Xarid $time") else if (g.bombPlanted) "💣 $time" else time, cx, top + 32 * d, t)
+                t.textSize = 12 * d; t.color = 0xCCFFFFFF.toInt()
+                c.drawText(if (mode == KMode.TDM) "Hujum ${g.scoreT}  ·  ${g.killsToWin} gacha  ·  Himoya ${g.scoreCT}" else "Hujum: $tAlive  ·  Raund ${g.round}  ·  Himoya: $ctAlive", cx, top + 62 * d, t)
+            }
+        }
 
         // Radar (chap yuqori)
         val rr = 52 * d; val rx = 14 * d + rr; val ry = top + rr
@@ -119,7 +149,7 @@ class HudView(ctx: Context) : View(ctx) {
             val l = hypot(px, pz); if (l > rr - 4 * d) { px *= (rr - 4 * d) / l; pz *= (rr - 4 * d) / l }
             p.color = col; c.drawCircle(rx + px, ry + pz, size, p)
         }
-        for (st in g.map.sites) { radar(st.x, st.z, 0x88FFC24B.toInt(), 6 * d) }
+        if (mode == KMode.BOMB) for (st in g.map.sites) { radar(st.x, st.z, 0x88FFC24B.toInt(), 6 * d) }
         if (g.bombPlanted && ((now / 300) % 2 == 0L)) radar(g.bombX, g.bombZ, 0xFFFF1744.toInt(), 4 * d)
         val eye = uz.m1.v5.kernel.Vec3(a.x, a.eye, a.z)
         for (o in g.actors.values) if (o.alive && o.id != me) {
@@ -132,7 +162,7 @@ class HudView(ctx: Context) : View(ctx) {
         feed.removeAll { now - it.at > 6000 }
         t.textAlign = Paint.Align.RIGHT; t.textSize = 13 * d
         feed.takeLast(5).forEachIndexed { i, f ->
-            val y = top + 18 * d + i * 22 * d
+            val y = top + 70 * d + i * 22 * d
             t.color = f.color
             c.drawText(f.text, w - 14 * d, y, t)
         }
@@ -148,7 +178,7 @@ class HudView(ctx: Context) : View(ctx) {
         t.textAlign = Paint.Align.CENTER; t.textSize = 16 * d; t.color = Color.WHITE
         val reloading = a.reloading(g.t)
         c.drawText(if (reloading) "Qayta o'qlanmoqda…" else "${a.current.label}  ${a.ammo()} / ${a.reserve[a.current.ordinal]}" + if (a.grenades > 0) "  · granata" else "", cx, by - 40 * d, t)
-        if (a.hasBomb) { t.color = 0xFFFF8A65.toInt(); c.drawText("Sizda bomba bor — A yoki B nuqtaga boring", cx, by - 62 * d, t) }
+        if (a.hasBomb && mode == KMode.BOMB) { t.color = 0xFFFF8A65.toInt(); c.drawText("Sizda bomba bor — A yoki B nuqtaga boring", cx, by - 62 * d, t) }
 
         // Bomba qo'yish/zararsizlantirish chizig'i
         if (progress >= 0f) {
@@ -163,7 +193,17 @@ class HudView(ctx: Context) : View(ctx) {
             t.textSize = 24 * d; t.color = Color.WHITE
             c.drawText(msg, cx, cy - 90 * d, t)
         } else if (!a.alive && g.phase == KonterGame.Phase.LIVE) {
-            t.textSize = 20 * d; t.color = 0xFFFF8A80.toInt(); c.drawText("Siz halok bo'ldingiz — keyingi raundni kuting", cx, cy - 90 * d, t)
+            t.textSize = 20 * d; t.color = 0xFFFF8A80.toInt()
+            val msgDead = when {
+                mode == KMode.TDM && a.respawnAt > 0f -> "Qayta tug'ilish: ${(a.respawnAt - g.t).coerceAtLeast(0f).toInt() + 1} s"
+                mode == KMode.SURVIVAL -> "Siz halok bo'ldingiz — ittifoqchilar to'lqinni yengsa qaytasiz"
+                else -> "Siz halok bo'ldingiz — keyingi raundni kuting"
+            }
+            c.drawText(msgDead, cx, cy - 90 * d, t)
+        }
+        hint?.let { hs ->
+            t.textSize = 14 * d; t.color = 0xEEFFFFFF.toInt()
+            hs.split('\n').forEachIndexed { i, line -> c.drawText(line, cx, cy + 110 * d + i * 20 * d, t) }
         }
         if (status.isNotEmpty()) { t.textSize = 12 * d; t.color = 0xAAFFFFFF.toInt(); c.drawText(status, cx, h - safeBottom - 6 * d, t) }
         postInvalidateOnAnimation()

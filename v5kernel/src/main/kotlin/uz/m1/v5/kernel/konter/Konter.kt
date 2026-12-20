@@ -33,7 +33,12 @@ class Actor(val id: String, var name: String, val team: Team, val bot: Boolean) 
     var holding = false
     var speed = 0f
     internal var recoil = 0f
-    internal var lastShotAt = -10f
+    /** Oxirgi o'q vaqti (o'yin soati): renderda olov va qaytish (tepki) animatsiyasi uchun. */
+    var lastShotAt = -10f; internal set
+    /** O'lgan vaqt (yiqilish animatsiyasi) va qayta tug'ilish vaqti (jamoaviy jang, omon qolish). */
+    var diedAt = -10f; internal set
+    var respawnAt = -1f; internal set
+    var protectUntil = 0f; internal set
     internal val brain = BotBrain()
 
     val headY get() = if (crouch) 1.0f else 1.62f
@@ -59,9 +64,19 @@ sealed class KEvent {
 
 class Grenade(var x: Float, var y: Float, var z: Float, var vx: Float, var vy: Float, var vz: Float, val owner: String, var fuse: Float = 1.6f)
 
+/** O'yin rejimlari. */
+enum class KMode(val label: String, val about: String) {
+    BOMB("Bomba", "Raundlar: hujumchilar bombani qo'yadi, himoyachilar to'xtatadi. Pul va xarid."),
+    TDM("Jamoaviy jang", "O'lganlar 3 s da qayta tug'iladi. 25 ta o'ldirgan jamoa yutadi."),
+    SURVIVAL("Omon qolish", "Dushmanlar to'lqin-to'lqin bostirib keladi, har to'lqin kuchliroq. Qancha chidaysiz?"),
+}
+
 /**
- * Konter kamera o'yini (R-401): bomba rejimi, ikki jamoa, iqtisod, qurollar, granata, botlar.
+ * Konter kamera o'yini (R-401): bomba rejimi, jamoaviy jang, omon qolish; iqtisod, qurollar, granata, botlar.
  * [authority] — hakam telefon (bot va zararni shu hisoblaydi); qolganlar holatni [applySnapshot] bilan oladi.
+ *
+ * Botlar: ko'radi (ko'rish burchagi, to'siqlar), eshitadi (o'q 30 m, yugurish 7 m), jamoasiga xabar beradi
+ * (dushman qayerda ko'rilganini), panaga yashirinadi, o'qlaganda chekinadi, granata otadi, tiqilib qolsa yo'lni almashtiradi.
  */
 class KonterGame(
     val map: MapDef = MapDef.YARD,
@@ -69,6 +84,7 @@ class KonterGame(
     val roundsToWin: Int = 8,
     val authority: Boolean = true,
     private val rnd: Random = Random.Default,
+    val mode: KMode = KMode.BOMB,
 ) {
     enum class Phase { WAIT, BUY, LIVE, POST, OVER }
 
@@ -91,6 +107,15 @@ class KonterGame(
     private var lossStreak = mutableMapOf(Team.T to 0, Team.CT to 0)
     private var targetSite = 0
     private var beepAcc = 0f
+    /** Jamoaviy jangda g'alaba uchun o'ldirishlar soni; omon qolishda hozirgi to'lqin ([round]). */
+    var killsToWin = 25
+    var matchLeft = 0f; private set
+    private var waveToSpawn = 0
+    private var restLeft = 0f
+    private val callouts = ArrayList<Callout>()
+    private class Callout(val at: Float, val team: Team, val x: Float, val z: Float)
+    /** Statistika (sinovlar uchun): botning tiqilib qolib yo'l almashtirgan marta. */
+    var unstuckCount = 0; private set
 
     companion object {
         const val BUY_S = 12f
@@ -123,7 +148,74 @@ class KonterGame(
     fun startMatch() {
         scoreT = 0; scoreCT = 0; round = 0
         actors.values.forEach { it.money = 800; it.kills = 0; it.deaths = 0; it.damageDealt = 0; it.headshots = 0; it.primary = null; it.armor = 0 }
-        startRound()
+        when (mode) {
+            KMode.BOMB -> startRound()
+            KMode.TDM -> {
+                matchLeft = 6 * 60f
+                for (a in actors.values) { a.money = 0; respawn(a, protect = false) }
+                phase = Phase.BUY; phaseLeft = 5f
+                events += KEvent.RoundStart
+            }
+            KMode.SURVIVAL -> {
+                // Hamma odam va ittifoqchi botlar himoyachi; dushmanlar to'lqin bilan keladi.
+                actors.values.removeAll { it.bot && it.team != homeTeam }
+                for (a in actors.values) respawn(a, protect = false)
+                phase = Phase.BUY; phaseLeft = 6f
+                startWave(1)
+                events += KEvent.RoundStart
+            }
+        }
+    }
+
+    /** Qayta tug'ilish: o'z tomonidagi spawn'da, to'liq jon, qurol va o'q bilan. */
+    private fun respawn(a: Actor, protect: Boolean = true) {
+        val list = spawnsFor(a.team)
+        val free = list.filter { (x, z) -> actors.values.none { it !== a && it.alive && hypot(it.x - x, it.z - z) < 0.8f } }
+        val (sx, sz) = (free.ifEmpty { list })[rnd.nextInt((free.ifEmpty { list }).size)]
+        a.x = sx; a.z = sz
+        a.alive = true; a.hp = 100; a.armor = 100; a.crouch = false; a.respawnAt = -1f
+        a.yaw = if (a.team == homeTeam) 0f else PI.toFloat()
+        if (a.primary == null) a.primary = if (a.bot) (if (rnd.nextFloat() < 0.65f) Gun.RIFLE else Gun.SMG) else Gun.RIFLE
+        a.give(Gun.PISTOL); a.primary?.let { a.give(it) }
+        a.current = a.primary ?: Gun.PISTOL
+        a.reloadUntil = 0f; a.hasBomb = false
+        if (a.bot) a.grenades = 1
+        a.protectUntil = if (protect) t + 1.5f else 0f
+        a.brain.reset()
+    }
+
+    private fun startWave(n: Int) {
+        round = n
+        waveToSpawn = 2 + n + n / 2
+        restLeft = 0f
+        events += KEvent.Message("$n-to'lqin: $waveToSpawn ta dushman")
+    }
+
+    private val enemyTeam get() = homeTeam.other
+    private var enemySeq = 0
+
+    /** Omon qolish: dushmanni uzoq tomondagi eshiklardan birida paydo qiladi (bir vaqtda 8 tagacha). */
+    private fun spawnEnemy() {
+        val dead = actors.values.firstOrNull { it.bot && it.team == enemyTeam && !it.alive && t - it.diedAt > 1.5f }
+        val a = dead ?: add(Actor("e${enemySeq++}", BOT_NAMES[(enemySeq + 3) % BOT_NAMES.size], enemyTeam, true))
+        a.primary = when {
+            round <= 2 -> if (rnd.nextFloat() < 0.6f) null else Gun.SMG
+            round <= 5 -> if (rnd.nextFloat() < 0.5f) Gun.SMG else Gun.RIFLE
+            else -> if (rnd.nextFloat() < 0.15f) Gun.SNIPER else Gun.RIFLE
+        }
+        respawn(a, protect = false)
+        a.armor = if (round >= 4) 100 else 0
+        a.grenades = if (round >= 3 && rnd.nextFloat() < 0.4f) 1 else 0
+        waveToSpawn--
+    }
+
+    /** Jamoa bo'yicha alohida bot darajasi (masalan ittifoqchilar kuchli, dushmanlar oson). */
+    val teamLevel = HashMap<Team, Int>()
+
+    /** Omon qolishda bot darajasi to'lqin bilan o'sadi. */
+    private fun levelOf(b: Actor): Int = when {
+        mode == KMode.SURVIVAL && b.team == enemyTeam -> (1 + (round - 1) / 3).coerceIn(1, 3)
+        else -> (teamLevel[b.team] ?: botLevel).coerceIn(1, 3)
     }
 
     private fun spawnsFor(team: Team) = if (team == homeTeam) map.homeSpawns else map.farSpawns
@@ -164,13 +256,80 @@ class KonterGame(
             Phase.BUY -> { phaseLeft -= dt; if (phaseLeft <= 0) { phase = Phase.LIVE; phaseLeft = ROUND_S } }
             Phase.LIVE -> {
                 phaseLeft -= dt
-                for (a in actors.values) if (a.bot && a.alive) botThink(a, dt)
-                for (a in actors.values) if (a.remote && a.holding && a.alive) { if (a.team == Team.T) plant(a.id, dt) else defuse(a.id, dt) }
+                deliverCallouts()
+                for (a in actors.values.toList()) if (a.bot && a.alive) botThink(a, dt)
                 updateGrenades(dt)
-                updateBomb(dt)
-                checkRoundEnd()
+                when (mode) {
+                    KMode.BOMB -> {
+                        for (a in actors.values) if (a.remote && a.holding && a.alive) { if (a.team == Team.T) plant(a.id, dt) else defuse(a.id, dt) }
+                        updateBomb(dt)
+                        checkRoundEnd()
+                    }
+                    KMode.TDM -> updateTdm(dt)
+                    KMode.SURVIVAL -> updateSurvival(dt)
+                }
             }
             Phase.POST -> { phaseLeft -= dt; updateGrenades(dt); if (phaseLeft <= 0) startRound() }
+        }
+    }
+
+    private fun updateTdm(dt: Float) {
+        matchLeft -= dt
+        phaseLeft = matchLeft
+        for (a in actors.values) if (!a.alive && a.respawnAt in 0f..t) respawn(a)
+        if (scoreT >= killsToWin || scoreCT >= killsToWin || matchLeft <= 0) {
+            phase = Phase.OVER
+            events += KEvent.MatchEnd(if (scoreT > scoreCT) Team.T else Team.CT)
+        }
+    }
+
+    private fun updateSurvival(dt: Float) {
+        val humansAlive = actors.values.any { !it.bot && it.team == homeTeam && it.alive }
+        if (!humansAlive && actors.values.any { !it.bot && it.team == homeTeam }) {
+            phase = Phase.OVER
+            events += KEvent.Message("Siz ${round - 1} ta to'lqinga chidadingiz")
+            events += KEvent.MatchEnd(enemyTeam)
+            return
+        }
+        val alive = actors.values.count { it.team == enemyTeam && it.alive }
+        if (waveToSpawn > 0 && alive < 8) { spawnTimer -= dt; if (spawnTimer <= 0) { spawnEnemy(); spawnTimer = 1.2f } }
+        if (waveToSpawn == 0 && alive == 0) {
+            if (restLeft <= 0f) {
+                restLeft = 6f
+                scoreCT = round
+                events += KEvent.Message("${round}-to'lqin yengildi! 6 s dam")
+                // Dam: o'lgan ittifoqchilar qaytadi, o'q to'ldiriladi.
+                for (a in actors.values) if (a.team == homeTeam) { if (!a.alive) respawn(a) else { a.give(Gun.PISTOL); a.primary?.let { a.give(it) }; a.hp = 100 } }
+            } else {
+                restLeft -= dt
+                if (restLeft <= 0f) { restLeft = 0f; startWave(round + 1) }
+            }
+        }
+        phaseLeft = restLeft
+    }
+    private var spawnTimer = 0f
+
+    private fun deliverCallouts() {
+        if (callouts.isEmpty()) return
+        val it = callouts.iterator()
+        while (it.hasNext()) {
+            val c = it.next()
+            if (t < c.at) continue
+            it.remove()
+            for (b in actors.values) if (b.bot && b.alive && b.team == c.team && b.brain.target == null && t - b.brain.lastSeenAt > 1f) {
+                b.brain.lastSeenX = c.x; b.brain.lastSeenZ = c.z; b.brain.lastSeenAt = t - 0.5f
+            }
+        }
+    }
+
+    /** Eshitish: o'q ovozi 30 m, yugurish 7 m — dushman botlar o'sha joyni bilib oladi. */
+    private fun heard(src: Actor, radius: Float) {
+        for (b in actors.values) {
+            if (!b.bot || !b.alive || b.team == src.team || b.brain.target != null) continue
+            if (hypot(b.x - src.x, b.z - src.z) > radius) continue
+            b.brain.lastSeenX = src.x + (rnd.nextFloat() - 0.5f) * 1.5f
+            b.brain.lastSeenZ = src.z + (rnd.nextFloat() - 0.5f) * 1.5f
+            b.brain.lastSeenAt = t
         }
     }
 
@@ -265,6 +424,7 @@ class KonterGame(
         a.nextShot = t + a.current.interval
         a.recoil = if (t - a.lastShotAt < 0.35f) min(a.recoil + 0.35f, 3.5f) else 0f
         a.lastShotAt = t
+        if (authority) heard(a, 30f)
         if (a.ammo() == 0) reload(a.id)
     }
 
@@ -315,6 +475,7 @@ class KonterGame(
     private fun damage(v: Actor, amount0: Int, attacker: Actor?, weapon: String, head: Boolean, fx: Float, fz: Float,
                        armorPen: Float = 0.5f, ignoreArmor: Boolean = false) {
         if (!v.alive || amount0 <= 0) return
+        if (t < v.protectUntil) return
         var amount = amount0
         if (!ignoreArmor && v.armor > 0) {
             val absorbed = (amount * (1 - armorPen)).toInt()
@@ -327,7 +488,11 @@ class KonterGame(
         events += KEvent.Damage(v.id, attacker?.id ?: "", amount, head, fx, fz)
         v.brain.hurtBy = attacker?.id; v.brain.hurtAt = t
         if (v.hp <= 0) {
-            v.alive = false; v.deaths++
+            v.alive = false; v.deaths++; v.diedAt = t
+            if (mode == KMode.TDM) {
+                v.respawnAt = t + 3f
+                if (attacker != null && attacker.team != v.team) { if (attacker.team == Team.T) scoreT++ else scoreCT++ }
+            }
             if (v.hasBomb) { v.hasBomb = false; actors.values.firstOrNull { it.team == Team.T && it.alive }?.hasBomb = true }
             if (attacker != null && attacker !== v) {
                 if (attacker.team != v.team) {
@@ -482,10 +647,10 @@ class KonterGame(
     private val headChance = floatArrayOf(0.06f, 0.06f, 0.14f, 0.26f)
     private val turnRate = floatArrayOf(2.5f, 2.5f, 4f, 6.5f)
 
-    private fun lvl() = botLevel.coerceIn(1, 3)
 
     internal fun botThink(b: Actor, dt: Float) {
         val br = b.brain
+        val lv = levelOf(b)
         val eye = Vec3(b.x, b.headY - 0.08f, b.z)
         // Sezish: har 0.15 s.
         br.senseAcc -= dt
@@ -499,13 +664,22 @@ class KonterGame(
                     (d < 40f) && (ang < 1.1f || d < 4f || br.hurtBy == e.id && t - br.hurtAt < 2f) && visible(eye, e)
                 }
                 .minByOrNull { hypot(it.x - b.x, it.z - b.z) }?.id
-            if (br.target != null && br.target != prev) br.reactAt = t + reaction[lvl()] * (0.8f + rnd.nextFloat() * 0.4f)
+            if (br.target != null && br.target != prev) {
+                br.reactAt = t + reaction[lv] * (0.8f + rnd.nextFloat() * 0.4f)
+                // Jamoaga xabar: "dushman shu yerda" (0.6 s kechikish bilan).
+                actors[br.target!!]?.let { e -> callouts += Callout(t + 0.6f, b.team, e.x, e.z) }
+            }
             br.target?.let { id -> actors[id]?.let { br.lastSeenX = it.x; br.lastSeenZ = it.z; br.lastSeenAt = t } }
+            if (br.target == null) {
+                // Qadam tovushi: yaqinda yugurayotgan dushman.
+                actors.values.firstOrNull { e -> e.alive && e.team != b.team && e.speed > 2.2f && hypot(e.x - b.x, e.z - b.z) < 7f }
+                    ?.let { e -> br.lastSeenX = e.x; br.lastSeenZ = e.z; br.lastSeenAt = t }
+            }
         }
         val target = br.target?.let { actors[it] }?.takeIf { it.alive }
         if (target != null) {
             val want = atan2(-(target.x - b.x), -(target.z - b.z))
-            b.yaw = turnTowards(b.yaw, want, turnRate[lvl()] * dt)
+            b.yaw = turnTowards(b.yaw, want, turnRate[lv] * dt)
             val dist = hypot(target.x - b.x, target.z - b.z)
             if (b.ammo() == 0 && b.current != Gun.PISTOL && b.mag[Gun.PISTOL.ordinal] > 0 && dist < 8) b.current = Gun.PISTOL
             if (b.ammo() == 0) reload(b.id)
@@ -530,12 +704,21 @@ class KonterGame(
             return
         }
         b.crouch = false
-        // Maqsad: bomba vaziyati, oxirgi ko'rilgan joy yoki nuqtani himoya qilish.
+        // Granata: dushman yaqinda ko'rilgan, lekin hozir pana ortida — o'sha joyga otamiz.
+        if (authority && b.grenades > 0 && lv >= 2 && t - br.lastSeenAt in 0.8f..5f) {
+            val d = hypot(br.lastSeenX - b.x, br.lastSeenZ - b.z)
+            val eye = Vec3(b.x, b.headY - 0.08f, b.z)
+            if (d in 5f..16f && !los(eye, Vec3(br.lastSeenX, 1.2f, br.lastSeenZ))) { botGrenade(b, br.lastSeenX, br.lastSeenZ); return }
+        }
+        // Maqsad: rejimga qarab.
         val goal: Pair<Float, Float> = when {
-            b.team == Team.T && !bombPlanted -> map.sites[targetSite].let { it.x to it.z }
-            b.team == Team.T && bombPlanted -> guardPoint(b, bombX, bombZ)
-            b.team == Team.CT && bombPlanted -> bombX to bombZ
+            mode == KMode.BOMB && b.team == Team.T && !bombPlanted -> map.sites[targetSite].let { it.x to it.z }
+            mode == KMode.BOMB && b.team == Team.T && bombPlanted -> guardPoint(b, bombX, bombZ)
+            mode == KMode.BOMB && b.team == Team.CT && bombPlanted -> bombX to bombZ
             t - br.lastSeenAt < 4f -> br.lastSeenX to br.lastSeenZ
+            mode == KMode.SURVIVAL && b.team == enemyTeam -> huntHuman(b)
+            mode == KMode.SURVIVAL -> followHuman(b)
+            mode == KMode.TDM -> patrol(b)
             else -> map.sites[b.id.hashCode().mod(map.sites.size)].let { guardPoint(b, it.x, it.z) }
         }
         val near = hypot(b.x - goal.first, b.z - goal.second)
@@ -544,6 +727,48 @@ class KonterGame(
         if (near > 0.4f) moveTo(b, goal.first, goal.second, dt, run = false)
         // Atrofga qarash.
         if (b.speed < 0.2f) b.yaw += sin(t * 0.7f + b.id.hashCode()) * dt * 0.8f
+    }
+
+    /** Omon qolish: dushman bot eng yaqin tirik odamning taxminiy joyiga boradi (har 3 s yangilanadi). */
+    private fun huntHuman(b: Actor): Pair<Float, Float> {
+        val br = b.brain
+        if (t - br.huntAt > 3f) {
+            val h = actors.values.filter { it.team != b.team && it.alive }.minByOrNull { hypot(it.x - b.x, it.z - b.z) }
+            if (h != null) { br.huntX = h.x + (rnd.nextFloat() - 0.5f) * 3f; br.huntZ = h.z + (rnd.nextFloat() - 0.5f) * 3f }
+            br.huntAt = t
+        }
+        return br.huntX to br.huntZ
+    }
+
+    /** Ittifoqchi bot: eng yaqin odam yonida, biroz oldinda turadi. */
+    private fun followHuman(b: Actor): Pair<Float, Float> {
+        val h = actors.values.filter { !it.bot && it.team == b.team && it.alive }.minByOrNull { hypot(it.x - b.x, it.z - b.z) } ?: return b.x to b.z
+        val side = if (b.id.hashCode() % 2 == 0) 1.4f else -1.4f
+        return (h.x + side) to (h.z - 1.2f)
+    }
+
+    /** Jamoaviy jang: xaritadagi nuqtalarni aylanib, dushman tomonga siljiydi. */
+    private fun patrol(b: Actor): Pair<Float, Float> {
+        val br = b.brain
+        if (t - br.huntAt > 8f || hypot(br.huntX - b.x, br.huntZ - b.z) < 1f) {
+            val pts = map.sites.map { it.x to it.z } + listOf(spawnsFor(b.team.other)[0], ((map.minX + map.maxX) / 2) to ((map.minZ + map.maxZ) / 2))
+            val p = pts[rnd.nextInt(pts.size)]
+            br.huntX = p.first + (rnd.nextFloat() - 0.5f) * 2f; br.huntZ = p.second + (rnd.nextFloat() - 0.5f) * 2f
+            br.huntAt = t
+        }
+        return br.huntX to br.huntZ
+    }
+
+    /** Bot granatasi: 11 m/s tezlik bilan [x,z] ga tushadigan burchakni hisoblaydi. */
+    private fun botGrenade(b: Actor, x: Float, z: Float) {
+        val dx = x - b.x; val dz = z - b.z
+        val d = hypot(dx, dz).coerceAtLeast(0.1f)
+        val v = 11f
+        val sin2 = (d * 9.8f / (v * v)).coerceIn(0f, 1f)
+        val ang = 0.5f * kotlin.math.asin(sin2) + 0.05f
+        // throwGrenade yo'nalishga 0.25 yuqori qo'shadi — shuni hisobga olib tik qismini kamaytiramiz.
+        val dir = Geo.norm(Vec3(dx / d * cos(ang), sin(ang) - 0.25f, dz / d * cos(ang)))
+        if (throwGrenade(b.id, Vec3(b.x, b.headY, b.z), dir)) b.brain.lastSeenAt = t - 5f
     }
 
     private fun guardPoint(b: Actor, x: Float, z: Float): Pair<Float, Float> {
@@ -557,7 +782,8 @@ class KonterGame(
         val g = b.current
         // Masofa: qurol aniqligi chegarasida tez pasayadi (to'pponcha 40 m, avtomat 70 m).
         val far = (dist / (g.range * 0.8f)).coerceIn(0f, 1f)
-        var p = baseAcc[lvl()] * (1f - far * 0.85f)
+        val lv = levelOf(b)
+        var p = baseAcc[lv] * (1f - far * 0.85f)
         if (target.speed > 0.8f) p *= 0.75f
         if (b.speed > 0.8f) p *= 0.75f
         if (b.recoil > 1.5f) p *= 0.7f
@@ -566,7 +792,7 @@ class KonterGame(
         val bodyVis = los(eye, Vec3(target.x, target.bodyTop - 0.3f, target.z))
         if (!bodyVis) p *= 0.6f  // faqat bosh ko'rinadi
         val hit = rnd.nextFloat() < p
-        val head = hit && headVis && (!bodyVis || rnd.nextFloat() < headChance[lvl()] * (1f - far))
+        val head = hit && headVis && (!bodyVis || rnd.nextFloat() < headChance[lv] * (1f - far))
         val miss = if (hit) 0f else (rnd.nextFloat() - 0.5f) * 1.6f
         val endY = if (head) target.headY else 1.1f + miss * 0.3f
         events += KEvent.Shot(b.id, g, b.x, b.z, target.x + miss * cos(b.yaw), endY, target.z - miss * sin(b.yaw))
@@ -584,6 +810,15 @@ class KonterGame(
 
     private fun moveTo(b: Actor, x: Float, z: Float, dt: Float, run: Boolean) {
         val br = b.brain
+        if (br.progAt == 0f) { br.progAt = t; br.progX = b.x; br.progZ = b.z }
+        // Tiqilib qolish: 2 s da 0.4 m dan kam siljigan bo'lsa — yon tomondagi erkin nuqta orqali aylanib o'tadi.
+        if (hypot(b.x - br.progX, b.z - br.progZ) > 0.4f) { br.progX = b.x; br.progZ = b.z; br.progAt = t }
+        else if (t - br.progAt > 2f && hypot(b.x - x, b.z - z) > 0.8f) {
+            br.progAt = t; unstuckCount++
+            val a = rnd.nextFloat() * 2 * PI.toFloat()
+            val ex = b.x + cos(a) * 2f; val ez = b.z + sin(a) * 2f
+            if (!map.blocked(ex, ez)) { br.path = listOf(ex to ez) + nav.path(ex, ez, x, z); br.goalX = x; br.goalZ = z; br.pathAt = t; br.pathIdx = 0 }
+        }
         if (br.path.isEmpty() || hypot(br.goalX - x, br.goalZ - z) > 1f || t - br.pathAt > 2f) {
             br.path = nav.path(b.x, b.z, x, z); br.goalX = x; br.goalZ = z; br.pathAt = t; br.pathIdx = 0
         }
@@ -712,6 +947,8 @@ class BotBrain {
     var path: List<Pair<Float, Float>> = emptyList()
     var pathIdx = 0
     var goalX = 0f; var goalZ = 0f; var pathAt = -10f
+    var progX = 0f; var progZ = 0f; var progAt = 0f
+    var huntX = 0f; var huntZ = 0f; var huntAt = -10f
 
-    fun reset() { target = null; path = emptyList(); hurtBy = null; lastSeenAt = -10f }
+    fun reset() { target = null; path = emptyList(); hurtBy = null; lastSeenAt = -10f; huntAt = -10f; progAt = 0f }
 }

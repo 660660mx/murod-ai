@@ -10,7 +10,13 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.hardware.camera2.CameraCharacteristics
 import android.util.Size
+import android.graphics.PixelFormat
+import android.opengl.GLSurfaceView
 import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.opengles.GL10
 import androidx.camera.camera2.interop.Camera2CameraInfo
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
@@ -35,7 +41,7 @@ import kotlin.math.tan
  * ARCore bo'lmagan telefonlar uchun: orqa kamera tasviri, burilish — aylanish sensori, yurish — qadamlar.
  * Har qadam ~0.7 m oldinga (qarash tomoniga) silliq suriladi.
  */
-class SensorBackend(private val ctx: Context, private val owner: LifecycleOwner) : KonterBackend, SensorEventListener {
+class SensorBackend(private val ctx: Context, private val owner: LifecycleOwner, private val r3d: KonterGl? = null) : KonterBackend, SensorEventListener {
     override val name = "Sensor rejimi"
     override val realEye = false
     override val pose = PoseSample()
@@ -48,7 +54,29 @@ class SensorBackend(private val ctx: Context, private val owner: LifecycleOwner)
         implementationMode = PreviewView.ImplementationMode.PERFORMANCE
         scaleType = PreviewView.ScaleType.FILL_CENTER
     }
-    override val view: View get() = preview
+    /** O'yin dunyosi kamera tasviri ustida alohida shaffof GL sirtda (kamera CameraX'da). */
+    private val glOverlay: GLSurfaceView? = r3d?.let { r ->
+        r.overlay = true
+        GLSurfaceView(ctx).apply {
+            setEGLContextClientVersion(3)
+            setEGLConfigChooser(8, 8, 8, 8, 16, 0)
+            holder.setFormat(PixelFormat.TRANSLUCENT)
+            setZOrderMediaOverlay(true)
+            preserveEGLContextOnPause = true
+            setRenderer(object : GLSurfaceView.Renderer {
+                private var sw = 1; private var sh = 1
+                override fun onSurfaceCreated(g: GL10?, c: EGLConfig?) { r.onSurfaceCreated() }
+                override fun onSurfaceChanged(g: GL10?, w: Int, h: Int) { sw = w; sh = h; r.onSurfaceChanged(w, h) }
+                override fun onDrawFrame(g: GL10?) { r.draw(if (pose.ok) pose.axes else null, projection(sw, sh)) }
+            })
+            renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
+        }
+    }
+    private val container = FrameLayout(ctx).apply {
+        addView(preview, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        glOverlay?.let { addView(it, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)) }
+    }
+    override val view: View get() = container
 
     private val sm = ctx.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val rot = sm.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR) ?: sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
@@ -63,17 +91,30 @@ class SensorBackend(private val ctx: Context, private val owner: LifecycleOwner)
     private var lastGrab = 0L
     @Volatile private var lastAxes: Axes? = null
     var stepLength = 0.7f
+    @Volatile private var zoom = 1f
+    private var camera: androidx.camera.core.Camera? = null
+    override fun setZoom(z: Float) {
+        zoom = z.coerceIn(1f, 4f)
+        camera?.let { cam ->
+            val st = cam.cameraInfo.zoomState.value
+            val zr = zoom.coerceIn(st?.minZoomRatio ?: 1f, st?.maxZoomRatio ?: 1f)
+            zoom = zr
+            cam.cameraControl.setZoomRatio(zr)
+        }
+    }
 
     override fun projection(w: Int, h: Int): FloatArray {
         val imgAspect = 3f / 4f
         val viewAspect = w.toFloat() / h
         val f = if (viewAspect < imgAspect) vfov
             else Math.toDegrees(2 * atan(tan(Math.toRadians(vfov / 2.0)) * imgAspect / viewAspect)).toFloat()
-        return Mat.perspective(f, viewAspect)
+        val fz = if (zoom > 1.01f) Math.toDegrees(2 * atan(tan(Math.toRadians(f / 2.0)) / zoom)).toFloat() else f
+        return Mat.perspective(fz, viewAspect)
     }
 
     @SuppressLint("UnsafeOptInUsageError")
     override fun resume() {
+        glOverlay?.onResume()
         rot?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
         acc?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
         if (rot == null) status = "Aylanish sensori yo'q: burilish sezilmaydi"
@@ -108,6 +149,7 @@ class SensorBackend(private val ctx: Context, private val owner: LifecycleOwner)
             }
             try {
                 val cam = p.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, pv, an)
+                camera = cam
                 runCatching {
                     val info = Camera2CameraInfo.from(cam.cameraInfo)
                     val size = info.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE)
@@ -120,6 +162,7 @@ class SensorBackend(private val ctx: Context, private val owner: LifecycleOwner)
     }
 
     override fun pause() {
+        glOverlay?.onPause()
         sm.unregisterListener(this)
         provider?.unbindAll()
     }

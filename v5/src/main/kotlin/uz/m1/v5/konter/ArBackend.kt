@@ -15,6 +15,7 @@ import com.google.ar.core.TrackingFailureReason
 import com.google.ar.core.TrackingState
 import uz.m1.v5.kernel.Vec3
 import uz.m1.v5.kernel.konter.Axes
+import uz.m1.v5.kernel.konter.RoomScan
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -23,9 +24,15 @@ import javax.microedition.khronos.opengles.GL10
 
 /**
  * ARCore: telefon fazoda qayerda turganini santimetr aniqlikda biladi — real yursangiz, o'yinda ham yurasiz.
- * Fon (kamera tasviri) GL bilan chiziladi; o'yin dunyosi ustidan Canvas bilan.
+ * Fon (kamera tasviri) GL bilan chiziladi; [r3d] berilsa o'yin dunyosi shu kadrning o'zida, eng yangi kamera holati bilan
+ * 3D chiziladi (kechikish yo'q). [depth] — ARCore chuqurligi: haqiqiy narsalar virtual narsalarni to'sadi.
  */
-class ArBackend(private val activity: Activity, private val findFloor: Boolean = false) : KonterBackend, GLSurfaceView.Renderer {
+class ArBackend(
+    private val activity: Activity,
+    private val findFloor: Boolean = false,
+    private val r3d: KonterGl? = null,
+    private val depth: Boolean = false,
+) : KonterBackend, GLSurfaceView.Renderer {
     override val name = "ARCore"
     override val realEye = true
     override val pose = PoseSample()
@@ -38,7 +45,7 @@ class ArBackend(private val activity: Activity, private val findFloor: Boolean =
 
     private val gl = GLSurfaceView(activity).apply {
         preserveEGLContextOnPause = true
-        setEGLContextClientVersion(2)
+        setEGLContextClientVersion(if (r3d != null) 3 else 2)
         setEGLConfigChooser(8, 8, 8, 8, 16, 0)
         setRenderer(this@ArBackend)
         renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
@@ -46,6 +53,18 @@ class ArBackend(private val activity: Activity, private val findFloor: Boolean =
     override val view: View get() = gl
 
     private var session: Session? = null
+    private var config: Config? = null
+    /** Chuqurlik shu telefonda bormi (sessiya ochilgandan keyin ma'lum). */
+    @Volatile var depthSupported = false; private set
+    @Volatile var depthOn = false; private set
+    /** Xonani skanerlash: pol va devor tekisliklari (har 0.4 s yangilanadi). */
+    @Volatile var scanning = false
+        set(v) { field = v; reconfigure() }
+    @Volatile var planes: List<RoomScan.Plane> = emptyList(); private set
+    /** Skanerda topilgan tekisliklar uchburchaklari (real dunyo, x,y,z), chizish uchun. */
+    @Volatile var planeTris: FloatArray = FloatArray(0); private set
+    private var lastPlanes = 0L
+    private val depthA = FloatArray(4); private val depthB = FloatArray(2)
     private val proj = FloatArray(16)
     private val viewM = FloatArray(16)
     @Volatile private var projReady = false
@@ -61,7 +80,11 @@ class ArBackend(private val activity: Activity, private val findFloor: Boolean =
         fun supported(a: Activity): Boolean = runCatching { ArCoreApk.getInstance().checkAvailability(a).isSupported }.getOrDefault(false)
     }
 
-    override fun projection(w: Int, h: Int): FloatArray = synchronized(proj) { proj.copyOf() }
+    override fun projection(w: Int, h: Int): FloatArray = synchronized(proj) { proj.copyOf() }.also { it[0] *= zoom; it[5] *= zoom }
+    @Volatile private var zoom = 1f
+    override fun setZoom(z: Float) { zoom = z.coerceIn(1f, 4f) }
+    private val uvZoom: FloatBuffer = floatBuf(FloatArray(8))
+    private val projZ = FloatArray(16)
     fun hasProjection() = projReady
 
     override fun resume() {
@@ -71,9 +94,9 @@ class ArBackend(private val activity: Activity, private val findFloor: Boolean =
                     val c = Config(s)
                     c.focusMode = Config.FocusMode.AUTO
                     c.updateMode = Config.UpdateMode.LATEST_CAMERA_IMAGE
-                    c.planeFindingMode = if (findFloor) Config.PlaneFindingMode.HORIZONTAL else Config.PlaneFindingMode.DISABLED
-                    c.lightEstimationMode = Config.LightEstimationMode.DISABLED
-                    s.configure(c)
+                    depthSupported = s.isDepthModeSupported(Config.DepthMode.AUTOMATIC)
+                    config = c
+                    applyConfig(s, c)
                 }
             } catch (e: Exception) { status = "ARCore ochilmadi: ${e.javaClass.simpleName}"; return }
         }
@@ -81,9 +104,53 @@ class ArBackend(private val activity: Activity, private val findFloor: Boolean =
         gl.onResume()
     }
 
+    private fun applyConfig(s: Session, c: Config) {
+        c.planeFindingMode = when {
+            scanning -> Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL
+            findFloor -> Config.PlaneFindingMode.HORIZONTAL
+            else -> Config.PlaneFindingMode.DISABLED
+        }
+        c.lightEstimationMode = if (r3d != null) Config.LightEstimationMode.AMBIENT_INTENSITY else Config.LightEstimationMode.DISABLED
+        depthOn = depth && depthSupported && r3d != null
+        c.depthMode = if (depthOn) Config.DepthMode.AUTOMATIC else Config.DepthMode.DISABLED
+        runCatching { s.configure(c) }.onFailure { depthOn = false }
+    }
+
+    private fun reconfigure() {
+        val s = session ?: return
+        val c = config ?: return
+        gl.queueEvent { applyConfig(s, c) }
+    }
+
     override fun pause() { gl.onPause(); session?.pause() }
 
     override fun release() { pause(); session?.close(); session = null }
+
+    /** Skanerlangan tekisliklar: real dunyo ko'pburchaklari (RoomScan uchun) va chizish uchun uchburchaklar. */
+    private fun collectPlanes(s: Session) {
+        val list = ArrayList<RoomScan.Plane>()
+        val tris = ArrayList<Float>()
+        val tmp = FloatArray(3)
+        for (pl in s.getAllTrackables(com.google.ar.core.Plane::class.java)) {
+            if (pl.trackingState != TrackingState.TRACKING || pl.subsumedBy != null) continue
+            val poly = pl.polygon ?: continue
+            val n = poly.limit() / 2
+            if (n < 3) continue
+            val cp = pl.centerPose
+            val xz = FloatArray(n * 2); val ys = FloatArray(n)
+            for (i in 0 until n) {
+                cp.transformPoint(floatArrayOf(poly.get(i * 2), 0f, poly.get(i * 2 + 1)), 0, tmp, 0)
+                xz[i * 2] = tmp[0]; xz[i * 2 + 1] = tmp[2]; ys[i] = tmp[1]
+            }
+            val vertical = pl.type == com.google.ar.core.Plane.Type.VERTICAL
+            if (pl.type == com.google.ar.core.Plane.Type.HORIZONTAL_DOWNWARD_FACING) continue
+            list += RoomScan.Plane(vertical, cp.ty(), xz)
+            // Yelpig'ich uchburchaklar (ARCore ko'pburchagi qavariq).
+            for (i in 1 until n - 1) for (k in intArrayOf(0, i, i + 1)) { tris += xz[k * 2]; tris += ys[k] + 0.01f; tris += xz[k * 2 + 1] }
+        }
+        planes = list
+        planeTris = tris.toFloatArray()
+    }
 
     // ---------- GL ----------
 
@@ -108,6 +175,7 @@ class ArBackend(private val activity: Activity, private val findFloor: Boolean =
             "#extension GL_OES_EGL_image_external : require\nprecision mediump float; varying vec2 v_Tex; uniform samplerExternalOES s; void main(){ gl_FragColor=texture2D(s,v_Tex); }",
         )
         aPos = GLES20.glGetAttribLocation(program, "a_Pos"); aTex = GLES20.glGetAttribLocation(program, "a_Tex")
+        r3d?.onSurfaceCreated()
     }
 
     private fun link(vs: String, fs: String): Int {
@@ -124,23 +192,38 @@ class ArBackend(private val activity: Activity, private val findFloor: Boolean =
         @Suppress("DEPRECATION")
         val rot = activity.windowManager.defaultDisplay?.rotation ?: Surface.ROTATION_0
         session?.setDisplayGeometry(rot, width, height)
+        r3d?.onSurfaceChanged(width, height)
     }
 
     override fun onDrawFrame(g: GL10?) {
-        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         val s = session ?: return
         val frame = try { s.setCameraTextureName(tex); s.update() } catch (e: Exception) { status = "ARCore: ${e.javaClass.simpleName}"; return }
         if (frame.hasDisplayGeometryChanged()) {
             quad.position(0); uv.position(0)
             frame.transformCoordinates2d(Coordinates2d.OPENGL_NORMALIZED_DEVICE_COORDINATES, quad, Coordinates2d.TEXTURE_NORMALIZED, uv)
             quad.position(0); uv.position(0)
+            // Ekran NDC → chuqurlik teksturasi (kamera teksturasi bilan bir xil yo'nalishda): afin o'zgartirish.
+            val o = FloatArray(6)
+            frame.transformCoordinates2d(Coordinates2d.OPENGL_NORMALIZED_DEVICE_COORDINATES, floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f), Coordinates2d.TEXTURE_NORMALIZED, o)
+            depthA[0] = o[2] - o[0]; depthA[1] = o[4] - o[0]; depthA[2] = o[3] - o[1]; depthA[3] = o[5] - o[1]
+            depthB[0] = o[0]; depthB[1] = o[1]
         }
         if (frame.timestamp == 0L) return
         // Fon
         GLES20.glUseProgram(program)
         GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, tex)
         GLES20.glVertexAttribPointer(aPos, 2, GLES20.GL_FLOAT, false, 0, quad)
-        GLES20.glVertexAttribPointer(aTex, 2, GLES20.GL_FLOAT, false, 0, uv)
+        val z = zoom
+        if (z > 1.01f) {
+            // Kattalashtirish: tekstura koordinatalarini markazga qisamiz (burilishdan qat'i nazar to'g'ri).
+            var mx = 0f; var my = 0f
+            for (i in 0 until 4) { mx += uv.get(i * 2); my += uv.get(i * 2 + 1) }
+            mx /= 4; my /= 4
+            for (i in 0 until 4) { uvZoom.put(i * 2, mx + (uv.get(i * 2) - mx) / z); uvZoom.put(i * 2 + 1, my + (uv.get(i * 2 + 1) - my) / z) }
+            uvZoom.position(0)
+        }
+        GLES20.glVertexAttribPointer(aTex, 2, GLES20.GL_FLOAT, false, 0, if (z > 1.01f) uvZoom else uv)
         GLES20.glEnableVertexAttribArray(aPos); GLES20.glEnableVertexAttribArray(aTex)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
 
@@ -153,7 +236,7 @@ class ArBackend(private val activity: Activity, private val findFloor: Boolean =
             pose.axes = Axes.fromView(viewM)
             pose.real = Vec3(p.tx(), p.ty(), p.tz())
             pose.ok = true
-            status = "ARCore: yuring — o'yinda ham yurasiz"
+            status = if (depthOn) "ARCore + chuqurlik: haqiqiy narsalar to'sadi" else "ARCore: yuring — o'yinda ham yurasiz"
         } else {
             pose.ok = false
             status = when (cam.trackingFailureReason) {
@@ -163,8 +246,27 @@ class ArBackend(private val activity: Activity, private val findFloor: Boolean =
                 else -> "Kamerani atrofga sekin aylantiring…"
             }
         }
-        // Pol: kameradan kamida 0.5 m pastdagi eng katta gorizontal tekislik.
         val now = System.currentTimeMillis()
+        // 3D o'yin dunyosi: yorug'lik, chuqurlik, keyin sahna.
+        r3d?.let { r ->
+            runCatching {
+                val le = frame.lightEstimate
+                if (le.state == com.google.ar.core.LightEstimate.State.VALID) r.envLight = r.envLight * 0.9f + 0.1f * (le.pixelIntensity / 0.45f).coerceIn(0.35f, 1.6f)
+            }
+            if (depthOn && pose.ok) {
+                try {
+                    frame.acquireDepthImage16Bits().use { img ->
+                        val p0 = img.planes[0]
+                        r.uploadDepth(img.width, img.height, p0.buffer, p0.rowStride, depthA, depthB)
+                    }
+                } catch (_: Exception) { /* hali tayyor emas */ }
+            }
+            synchronized(proj) { System.arraycopy(proj, 0, projZ, 0, 16) }
+            projZ[0] *= zoom; projZ[5] *= zoom
+            r.draw(if (pose.ok) pose.axes else null, projZ)
+        }
+        if (scanning && now - lastPlanes > 400) { lastPlanes = now; collectPlanes(s) }
+        // Pol: kameradan kamida 0.5 m pastdagi eng katta gorizontal tekislik.
         if (findFloor && pose.ok && now - lastPlaneScan > 500) {
             lastPlaneScan = now
             var best: com.google.ar.core.Plane? = null

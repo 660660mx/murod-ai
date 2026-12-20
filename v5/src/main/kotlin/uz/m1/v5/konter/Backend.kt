@@ -33,6 +33,8 @@ interface KonterBackend {
     /** Topilgan pol balandligi (real dunyo Y), topilmagan bo'lsa null. */
     val floorY: Float? get() = null
     fun projection(w: Int, h: Int): FloatArray
+    /** Optik nishon (snayper): kamera tasviri va o'yin dunyosi birga kattalashadi. */
+    fun setZoom(z: Float) {}
     fun resume()
     fun pause()
     fun release()

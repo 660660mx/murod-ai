@@ -25,8 +25,13 @@ enum class Gun(
     val interval get() = 60f / rpm
 }
 
-/** To'siq (yashik yoki devor): yerdan [h] metr balandlikda. */
-data class Box(val x0: Float, val z0: Float, val x1: Float, val z1: Float, val h: Float) {
+/**
+ * To'siq: yerdan [h] metr balandlikda.
+ * [kind]: CRATE — yog'och yashik, WALL — beton devor, METAL — temir konteyner,
+ * REAL — xonangizning haqiqiy devori (ARCore topgan): chizilmaydi, lekin o'q, ko'rish va botlarni to'sadi.
+ */
+data class Box(val x0: Float, val z0: Float, val x1: Float, val z1: Float, val h: Float, val kind: Kind = Kind.CRATE) {
+    enum class Kind { CRATE, WALL, METAL, REAL }
     val cx get() = (x0 + x1) / 2
     val cz get() = (z0 + z1) / 2
     fun contains(x: Float, z: Float, pad: Float = 0f) = x > x0 - pad && x < x1 + pad && z > z0 - pad && z < z1 + pad
@@ -55,8 +60,8 @@ class MapDef(
             boxes = listOf(
                 Box(-9.5f, -14.5f, -8f, -13f, 1.1f), Box(-6f, -11f, -4.8f, -9.8f, 1.1f),     // A
                 Box(8f, -14.5f, 9.5f, -13f, 1.1f), Box(4.8f, -11f, 6f, -9.8f, 1.1f),         // B
-                Box(-4.5f, -14f, 4.5f, -13f, 2.2f),                                           // o'rta devor
-                Box(-14f, -18f, -4.5f, -17.2f, 2.2f), Box(4.5f, -18f, 14f, -17.2f, 2.2f),    // uzoq tomon devori (o'rtada o'tish)
+                Box(-4.5f, -14f, 4.5f, -13f, 2.2f, Box.Kind.WALL),                                           // o'rta devor
+                Box(-14f, -18f, -4.5f, -17.2f, 2.2f, Box.Kind.WALL), Box(4.5f, -18f, 14f, -17.2f, 2.2f, Box.Kind.WALL),    // uzoq tomon devori (o'rtada o'tish)
                 Box(-3.5f, -6f, -2.3f, -4.8f, 1.1f), Box(2.3f, -6f, 3.5f, -4.8f, 1.1f),      // uy oldi
                 Box(-4f, -20f, -2.6f, -18.6f, 1.1f), Box(2.6f, -20f, 4f, -18.6f, 1.1f),      // uzoq tomon
                 Box(-12f, -7f, -10.8f, -5.8f, 1.1f), Box(10.8f, -7f, 12f, -5.8f, 1.1f),
@@ -117,6 +122,7 @@ object Geo {
 
 /** Yer bo'yicha yo'l topish: 0.5 m katakli A*. Botlar to'siqlarni aylanib o'tadi. */
 class NavGrid(private val map: MapDef, private val cell: Float = 0.5f) {
+    private companion object { val DIRS = listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1) }
     private val w = ((map.maxX - map.minX) / cell).toInt() + 1
     private val h = ((map.maxZ - map.minZ) / cell).toInt() + 1
     private val free = BooleanArray(w * h) { i -> !map.blocked(map.minX + (i % w) * cell, map.minZ + (i / w) * cell, 0.45f) }
@@ -136,6 +142,29 @@ class NavGrid(private val map: MapDef, private val cell: Float = 0.5f) {
         }
         return i
     }
+
+    /** Ikki nuqta orasida yurib o'tsa bo'ladigan yo'l bormi (xaritani tekshirish uchun). */
+    fun reachable(fx: Float, fz: Float, tx: Float, tz: Float): Boolean {
+        val s = nearestFree(idx(fx, fz)); val g = nearestFree(idx(tx, tz))
+        if (!free[s] || !free[g]) return false
+        val seen = BooleanArray(w * h); val q = ArrayDeque<Int>()
+        q.add(s); seen[s] = true
+        while (q.isNotEmpty()) {
+            val c = q.removeFirst()
+            if (c == g) return true
+            val cx = c % w; val cz = c / w
+            for ((dx, dz) in DIRS) {
+                val x = cx + dx; val z = cz + dz
+                if (x !in 0 until w || z !in 0 until h) continue
+                val n = z * w + x
+                if (free[n] && !seen[n]) { seen[n] = true; q.add(n) }
+            }
+        }
+        return false
+    }
+
+    /** Erkin kataklar ulushi (xarita qanchalik ochiq). */
+    val openRatio get() = free.count { it }.toFloat() / free.size
 
     fun path(fx: Float, fz: Float, tx: Float, tz: Float): List<Pair<Float, Float>> {
         val s = nearestFree(idx(fx, fz)); val g = nearestFree(idx(tx, tz))
