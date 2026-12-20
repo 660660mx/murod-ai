@@ -32,6 +32,35 @@ class HandInput(private val target: ViewGroup, private val cursorView: CursorVie
             if (!v) main.post { flush(pointer.reset()); cursorView.hide() }
         }
 
+    /** Ekranda qo'l tasvirini chizish (bo'lim o'zi qo'lni chizsa o'chiriladi). */
+    var showHand = true
+
+    private val handPts = FloatArray(42)
+    private var lastPalmPx = 0f
+
+    /**
+     * Kuzatilgan qo'lni ekranga joylaydi: langar nuqtasi (bosh va ko'rsatkich barmoq orasi) kursorga
+     * tushadi, shakl esa kamera kadridagi kabi (eni va bo'yi bir xil masshtabda, qiyshaymaydi).
+     */
+    private fun handPoints(cursor: uz.m1.v5.kernel.Vec2): FloatArray? {
+        val h = pointer.lastHand ?: return null
+        val pose = pointer.lastPose ?: return null
+        val cfg = pointer.cursor.config
+        val aspect = pointer.lastAspect
+        // Kadrdagi 1 birlik bo'y = aspect birlik en. Ekranga o'tkazishda kursor maydonining
+        // eni bo'yicha masshtab olinadi va 0.6 ga kichraytiriladi: qo'l ekranni to'sib qo'ymasin.
+        val k = target.width / ((cfg.regionRight - cfg.regionLeft) * aspect) * 0.6f
+        val ax = pose.anchor.x * aspect; val ay = pose.anchor.y
+        for (i in 0 until 21) {
+            val v = h.image[i]
+            handPts[i * 2] = cursor.x + (v.x * aspect - ax) * k
+            handPts[i * 2 + 1] = cursor.y + (v.y - ay) * k
+        }
+        val dx = handPts[5 * 2] - handPts[17 * 2]; val dy = handPts[5 * 2 + 1] - handPts[17 * 2 + 1]
+        lastPalmPx = kotlin.math.sqrt(dx * dx + dy * dy)
+        return handPts
+    }
+
     /** Oxirgi marta qo'l bilan bosilgan vaqt (sinov ekrani qo'l va barmoq bosishini ajratadi). */
     @Volatile var lastHandClickAt = 0L; private set
 
@@ -56,6 +85,7 @@ class HandInput(private val target: ViewGroup, private val cursorView: CursorVie
         val enter = pointer.pinch.config.enter
         val approach = pointer.pinch.config.approach
         val progress = if (pose == null) 0f else ((approach - pose.pinch) / (approach - enter)).coerceIn(0f, 1f)
+        cursorView.showHand(if (p != null && showHand) handPoints(p) else null, lastPalmPx)
         cursorView.show(p, progress, pointer.isDown)
         if (nowMs - lastTargets > 200) { lastTargets = nowMs; collectTargets() }
     }

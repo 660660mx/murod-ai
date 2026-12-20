@@ -186,10 +186,14 @@ class HeadTest {
     }
 
     @Test fun landmarkFallbackDistance() {
-        // Ko'zlar orasi kadr kengligining 0.18 qismi ≈ 39 sm.
+        // Ko'zlar orasi kadr kengligining 0.18 qismi, tik old kamera (~53°) ≈ 50 sm.
         val e = HeadAnalysis.eyeFromLandmarks(Vec2(0.41f, 0.5f), Vec2(0.59f, 0.5f))
-        assertEquals(39.4f, e.z, 1f)
+        assertEquals(50f, e.z, 1f)
         assertEquals(0f, e.x, 0.01f)
+        // Ko'zgu kadrda yuz o'ngga va yuqoriga siljisa, ko'z ham o'ngga (+x) va yuqoriga (+y).
+        val m = HeadAnalysis.eyeFromLandmarks(Vec2(0.51f, 0.4f), Vec2(0.69f, 0.4f))
+        assertTrue(m.x > 4f && m.y > 4f)
+        assertEquals(50f, m.z, 1f)
     }
 
     @Test fun frustumShiftsOppositeToEye() {

@@ -16,6 +16,8 @@ abstract class Screen(protected val host: MainActivity) {
     open val handCursor: Boolean get() = Feature.HAND in features
     /** Kamera tasviri fonda ko'rinsinmi. */
     open val wantsPreview: Boolean get() = false
+    /** Qo'l kursori yonida kuzatilgan qo'l tasviri chizilsinmi (bo'lim o'zi chizsa false). */
+    open val showHandSkin: Boolean get() = true
 
     /** true: ko'rinish butun ekranni egallaydi, tizim chiziqlari ostiga ham; bo'lim [onInsets] bilan o'zi moslaydi. */
     open val edgeToEdge: Boolean get() = false

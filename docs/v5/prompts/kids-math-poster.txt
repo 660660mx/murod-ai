@@ -1,0 +1,113 @@
+Create one ultra-detailed, premium-quality 3D educational game infographic poster for a product called "VIRTUAL MATH WORLD 3D".
+
+FORMAT:
+
+- One single image.
+- Landscape 16:9 composition.
+- Ultra-high resolution.
+- 20 clearly separated game panels.
+- Exactly 5 rows and 4 columns.
+- Every panel must have its own unique scene.
+- Number every game from 01 to 20.
+- Use readable Uzbek Latin labels.
+- Do not merge panels.
+- Do not repeat game concepts.
+- Keep the overall poster visually organized and professional.
+
+MAIN HEADER:
+"VIRTUAL MATH WORLD 3D"
+Subtitle: "Haqiqiy dunyoda matematik sarguzasht"
+
+VISUAL STYLE:
+Premium realistic 3D game art, immersive augmented reality, photorealistic room-scale environments, colorful child-friendly design, realistic lighting, detailed materials, high-quality shadows, spatial depth, beautiful 3D mathematical objects, cinematic but educational presentation.
+
+SHOW THESE EXACT 20 GAME SCENES:
+
+01 — SONLARNI OVLASH
+A child-friendly 3D environment with floating colorful numbers placed around a realistic room.
+
+02 — SONLAR KO‘PRIGI
+A beautiful bridge made of numbered tiles, with a missing number that the player must find.
+
+03 — KATTA VA KICHIK
+Two giant 3D numbers of different sizes with visual comparison indicators.
+
+04 — SONLAR QURUVCHISI
+A construction area where colorful blocks combine to create large numbers.
+
+05 — QO‘SHISH SHAHARCHASI
+A miniature 3D town with groups of objects combining into a total number.
+
+06 — AYIRISH MAYDONI
+A realistic interactive scene showing objects being removed and the remaining quantity.
+
+07 — KO‘PAYTIRISH MINORALARI
+Several colorful towers with equal groups of objects on each floor.
+
+08 — BO‘LISH LABORATORIYASI
+A futuristic educational laboratory dividing objects into equal groups.
+
+09 — SHAKLLAR OVCHISI
+A colorful 3D environment containing circles, triangles, squares and other geometric shapes.
+
+10 — 3D SHAKLLAR FABRIKASI
+A creative factory with cubes, spheres, cylinders and cones.
+
+11 — SIMMETRIYA OYNASI
+A magical symmetrical environment with a clear symmetry axis and matching shapes.
+
+12 — GEOMETRIK QURUVCHI
+A 3D construction scene where geometric pieces form complex objects.
+
+13 — MANTIQIY LABIRINT
+A beautiful mathematical maze with several numbered paths and answer gates.
+
+14 — KETMA-KETLIKNI DAVOM ETTIR
+A scene with colorful number and shape sequences and one missing element.
+
+15 — XATONI TOP
+An interactive mathematical scene containing one incorrect arrangement to identify.
+
+16 — MATEMATIK DETEKTIV
+A detective-themed educational environment with clues, numbers, symbols and logical connections.
+
+17 — O‘LCHOV USTAXONASI
+A realistic 3D measurement workshop with virtual rulers, length indicators and measuring tools.
+
+18 — VAQT SAYOHATI
+A beautiful time-themed environment with large interactive clocks and rotating hands.
+
+19 — VIRTUAL DO‘KON
+A miniature realistic shop with educational products, virtual prices and mathematical calculation boards.
+
+20 — MATEMATIK QURILISH MAYDONI
+A large 3D construction environment with buildings, geometric structures and measurement tasks.
+
+ADDITIONAL VISUAL STRIP:
+At the bottom, show these five main worlds:
+
+1. SONLAR OLAMI
+2. AMALLAR SHAHRI
+3. GEOMETRIYA OLAMI
+4. MANTIQ LABIRINTI
+5. HAYOTIY MATEMATIKA
+
+SHOW THE CORE TECHNOLOGY VISUALLY:
+
+- Real-world AR placement.
+- 3D spatial numbers.
+- Interactive virtual objects.
+- Movement-based answers.
+- Voice interaction.
+- AI mathematics tutor.
+- Adaptive difficulty.
+- Safe stationary mode.
+- Offline learning.
+- Parent progress dashboard.
+
+COMPOSITION:
+The 20 panels must be visually independent, with clear spacing and distinct backgrounds. Use small but readable Uzbek titles. Show a consistent game design language across all panels while making every mini-game immediately recognizable.
+
+The final image must look like a professional game-development concept board prepared for a premium international educational technology product.
+
+Do not create multiple separate images. Create exactly one unified infographic poster containing all 20 individual game concepts.

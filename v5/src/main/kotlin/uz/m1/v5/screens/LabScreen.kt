@@ -13,10 +13,10 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import uz.m1.v5.MainActivity
 import uz.m1.v5.kernel.BodyAnalysis
+import uz.m1.v5.kernel.FaceDetailAnalysis
+import uz.m1.v5.kernel.PersonReader
 import uz.m1.v5.kernel.Feature
-import uz.m1.v5.kernel.HandAnalysis
 import uz.m1.v5.kernel.HandIdx
-import uz.m1.v5.kernel.HandShape
 import uz.m1.v5.kernel.HeadAnalysis
 import uz.m1.v5.kernel.PoseIdx
 import uz.m1.v5.kernel.Side
@@ -38,6 +38,7 @@ class LabScreen(host: MainActivity) : Screen(host) {
     override val features: Set<Feature> get() = enabled.toSet()
     override val wantsPreview = true
     override val edgeToEdge = true
+    override val showHandSkin = false
 
     private val latest = AtomicReference<TrackFrame?>(null)
     private var skeleton: SkeletonView? = null
@@ -109,16 +110,20 @@ class LabScreen(host: MainActivity) : Screen(host) {
 
     private fun describe(f: TrackFrame, now: Long): String = buildString {
         if (now - f.timeMs > 600) { append("Kuzatuv kutilmoqda…"); return@buildString }
-        val names = arrayOf("bosh", "ko'r", "o'rt", "nom", "jim")
+        // Hozir nima qilyapti — eng yuqorida, oddiy so'zlar bilan.
+        val acts = PersonReader.describe(f)
+        appendLine(if (acts.isEmpty()) "Holat: tinch" else "Holat: " + acts.take(4).joinToString(", "))
+        val names = arrayOf("bosh", "ko'rs", "o'rta", "nom", "jim")
         if (Feature.HAND in enabled) {
             if (f.hands.isEmpty()) appendLine("Qo'l: ko'rinmayapti — kaftni kameraga ko'rsating")
             for (side in listOf(Side.LEFT, Side.RIGHT)) {
                 val hnd = f.hand(side) ?: continue
-                val p = HandAnalysis.analyze(hnd)
+                val r = PersonReader.hand(hnd, f.aspect)
                 val sideName = if (side == Side.LEFT) "Chap" else "O'ng"
-                appendLine("$sideName qo'l ${(p.score * 100).toInt()}% · ${shapeName(p.shape)} · chimchi ${"%.2f".format(p.pinch)}")
-                append("  ")
-                for (i in 0..4) append("${names[i]} ${bar(p.curls[i])} ")
+                appendLine("$sideName qo'l ${(hnd.score * 100).toInt()}% · ${r.gesture.uz} · ${r.fingers} barmoq · " +
+                    (if (r.palmToCamera) "kaft" else "orqa") + " · ${r.tiltDeg.toInt()}°")
+                append("  bukilish:")
+                for (i in 0..4) append(" ${names[i]} ${pct(r.curls[i])}")
                 appendLine()
             }
         }
@@ -127,35 +132,29 @@ class LabScreen(host: MainActivity) : Screen(host) {
             if (face == null) appendLine("Yuz: ko'rinmayapti")
             else {
                 val hd = HeadAnalysis.analyze(face)
+                val d = FaceDetailAnalysis.analyze(face)
                 appendLine("Bosh: burilish ${hd.yaw.toInt()}° · egilish ${hd.pitch.toInt()}° · yonga ${hd.roll.toInt()}° · ${hd.eye.z.toInt()} sm")
-                appendLine("Ko'z: qarash ${"%+.2f".format(hd.gazeX)},${"%+.2f".format(hd.gazeY)} · yumish ${pct(hd.blinkLeft)}/${pct(hd.blinkRight)}")
-                appendLine("Og'iz ${pct(hd.mouthOpen)} · tabassum ${pct(hd.smile)} · qosh ${pct(hd.browUp)}")
+                appendLine("Qosh: chap ${pct(d.browUpLeft)} · o'ng ${pct(d.browUpRight)} · o'rta ${pct(d.browInnerUp)} · tushgan ${pct((d.browDownLeft + d.browDownRight) / 2)}")
+                appendLine("Ko'z: yumuq ${pct(d.blinkLeft)}/${pct(d.blinkRight)} · katta ${pct(d.eyeWideLeft)}/${pct(d.eyeWideRight)} · qarash ${"%+.1f".format(d.gazeX)},${"%+.1f".format(d.gazeY)}")
+                appendLine("Og'iz: ochiq ${pct(d.jawOpen)} · tabassum ${pct(d.smile)} · cho'chchaygan ${pct(d.pucker)} · lunj ${pct(d.cheekPuff)}")
+                appendLine("Tish ${pct(d.teethVisible)} · til ${pct(d.tongueOut)} (taxmin) · burun ${pct(d.noseSneer)}")
             }
         }
         if (Feature.POSE in enabled) {
             val pose = f.pose
             if (pose == null) appendLine("Tana: ko'rinmayapti — biroz uzoqlashing")
             else {
-                val b = BodyAnalysis.analyze(pose)
-                appendLine("Tana: yuqori ${pct(b.upperVisible)} · pastki ${pct(b.lowerVisible)}")
-                append("  tirsak ${b.leftElbowDeg.toInt()}°/${b.rightElbowDeg.toInt()}° · tizza ${b.leftKneeDeg.toInt()}°/${b.rightKneeDeg.toInt()}°")
+                val b = BodyAnalysis.analyze(pose, f.aspect)
+                appendLine("Tana: yuqori ${pct(b.upperVisible)} · pastki ${pct(b.lowerVisible)} · oyoq panjalari ${pct(b.feetVisible)}")
+                appendLine("  yelka qiyaligi ${b.shoulderTilt.toInt()}° · qisish ${pct(b.shrug)} · egilish ${b.torsoLean.toInt()}° · ta'zim ${pct(b.bendForward)}")
+                appendLine("  tirsak ${b.leftElbowDeg.toInt()}°/${b.rightElbowDeg.toInt()}° · son ${b.leftHipDeg.toInt()}°/${b.rightHipDeg.toInt()}° · tizza ${b.leftKneeDeg.toInt()}°/${b.rightKneeDeg.toInt()}°")
+                append("  cho'kkalash ${pct(b.squat)} · oyoq orasi ${"%.1f".format(b.stance)} · panja ${b.leftFootDir.toInt()}°/${b.rightFootDir.toInt()}°")
             }
         }
     }.trimEnd()
 
     private fun pct(v: Float) = "${(v * 100).toInt()}%"
-    private fun bar(v: Float): String {
-        val n = (v * 4 + 0.5f).toInt().coerceIn(0, 4)
-        return "▮".repeat(n) + "▯".repeat(4 - n)
-    }
 
-    private fun shapeName(s: HandShape) = when (s) {
-        HandShape.OPEN -> "ochiq kaft"
-        HandShape.FIST -> "musht"
-        HandShape.POINT -> "ko'rsatish"
-        HandShape.PINCH -> "chimchilash"
-        HandShape.UNKNOWN -> "—"
-    }
 }
 
 /**
@@ -170,13 +169,20 @@ class SkeletonView(context: Context) : View(context) {
     private var pts = FloatArray(0)
 
     private var sx = 1f; private var sy = 1f; private var ox = 0f; private var oy = 0f
+    private var fitAspect = 0f
 
-    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
-        // Kamera kadri tik holatda 3:4.
-        val scale = maxOf(w / 3f, h / 4f)
-        sx = 3f * scale; sy = 4f * scale
+    /** Kamera ko'rinishi (FILL_CENTER) bilan bir xil joylash: kadr ekranni to'liq qoplaydi, ortiqchasi kesiladi. */
+    private fun fit(aspect: Float) {
+        if (aspect == fitAspect && sx > 1f) return
+        fitAspect = aspect
+        val w = width.toFloat(); val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return
+        val scale = maxOf(w / aspect, h)
+        sx = aspect * scale; sy = scale
         ox = (w - sx) / 2f; oy = (h - sy) / 2f
     }
+
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { fitAspect = 0f }
 
     private fun x(v: Float) = ox + v * sx
     private fun y(v: Float) = oy + v * sy
@@ -184,6 +190,7 @@ class SkeletonView(context: Context) : View(context) {
     override fun onDraw(c: Canvas) {
         val f = frame ?: return
         if (SystemClock.uptimeMillis() - f.timeMs > 600) return
+        fit(f.aspect)
         f.pose?.let { p ->
             bone.color = Palette.body; joint.color = Palette.body
             for ((a, b) in PoseIdx.BONES) {

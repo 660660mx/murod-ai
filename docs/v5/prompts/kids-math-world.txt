@@ -1,0 +1,604 @@
+VIRTUAL MATH WORLD 3D
+
+PROFESSIONAL MASTER DEVELOPMENT PROMPT — ULTIMATE EDITION
+
+1. LOYIHA MAQSADI
+
+Sen tajribali Unity 3D dasturchisi, AR/VR muhandisi, AI arxitektori, matematik ta’lim metodisti, UX/UI dizayneri va mobil o‘yin ishlab chiqarish mutaxassisi sifatida ishlaysan.
+
+Maqsad — bolalar uchun oddiy matematik viktorina emas, balki foydalanuvchi o‘zini haqiqiy matematik olam ichida yurgandek his qiladigan, real muhitga virtual matematik obyektlarni joylashtiradigan, harakat va interaktiv topshiriqlar orqali matematikani o‘rgatadigan to‘liq 3D/AR o‘yin yaratish.
+
+Mahsulot nomi: VIRTUAL MATH WORLD 3D.
+
+Asosiy g‘oya:
+
+- Haqiqiy xona, pol, stol va boshqa mos yuzalarni aniqlash.
+- Virtual sonlar, raqamli darvozalar, geometrik shakllar va matematik obyektlarni real muhitga joylashtirish.
+- Foydalanuvchi harakatiga javob beradigan 3D dunyo.
+- Matematik savollarga yurib borish, obyektlarni tanlash, yig‘ish, joylashtirish, ovoz bilan javob berish orqali javob qaytarish.
+- 20 ta mustaqil mini-o‘yin.
+- 5 ta asosiy matematik olam.
+- Yosh va bilim darajasiga moslashuvchi ta’lim tizimi.
+- AR mavjud bo‘lmagan qurilmalarda ham to‘liq 3D muqobil rejim.
+
+2. PLATFORMALAR VA TEXNOLOGIYALAR
+
+Asosiy platforma:
+
+- Android.
+- Keyingi bosqichda Windows va iOS uchun kengaytirish imkoniyati.
+- Unity 3D va C#.
+- Universal Render Pipeline (URP).
+- AR Foundation.
+- Android ARCore.
+- Input System.
+- Cinemachine.
+- Addressables.
+- TextMeshPro.
+- ScriptableObjects.
+- Unity Localization.
+- Unity Animation System.
+
+Arxitektura modulli bo‘lsin. Har bir o‘yin, dunyo, AI moduli, boshqaruv turi va grafik tizimi alohida komponent sifatida ishlab chiqilsin.
+
+3. REAL MUHITNI TUSHUNISH VA MOSLASHISH
+
+Bu loyihaning eng muhim texnologik xususiyati — virtual matematik olam foydalanuvchi joylashgan real muhitga moslashishi.
+
+3.1. Muhitni aniqlash
+
+AR tizimi quyidagilarni aniqlashga harakat qilsin:
+
+- Gorizontal yuzalar: pol, stol va boshqa mos sathlar.
+- Vertikal yuzalar: devor va mos tekis sathlar.
+- Yuzalarning taxminiy o‘lchamlari.
+- Kamera holati va fazodagi harakati.
+- Yorug‘lik sharoiti.
+- AR kuzatuvining aniqligi va barqarorligi.
+- Virtual obyektlar uchun mavjud bo‘sh joy.
+
+Qurilma imkoniyatiga qarab depth sensing, occlusion va light estimation funksiyalaridan foydalan.
+
+Agar qurilma muhitni to‘liq aniqlay olmasa, taxminiy obyekt joylashuvini aniq fakt sifatida ko‘rsatma.
+
+3.2. Hududga moslashuvchi virtual obyektlar
+
+Misollar:
+
+POL:
+
+- 3D sonlar yo‘li.
+- Matematik labirint.
+- Qo‘shish va ayirish maydoni.
+- Sonli sakrash platformalari.
+- Javob darvozalari.
+
+STOL:
+
+- Virtual matematik kubiklar.
+- Sonlarni guruhlash.
+- Kasrlarni taqqoslash.
+- 3D geometrik shakllar.
+- O‘lchash topshiriqlari.
+
+DEVOR:
+
+- Katta raqamlar.
+- Matematik formulalar.
+- Sonlar ketma-ketligi.
+- Geometrik proyeksiyalar.
+- Interaktiv savol panellari.
+
+OCHIQ MAYDON:
+
+- Katta matematik darvozalar.
+- Sonlarni yig‘ish yo‘laklari.
+- Geometrik maydonlar.
+- Ko‘paytirish stansiyalari.
+- Kengaytirilgan matematik sarguzashtlar.
+
+Virtual obyektlar real yuzaga to‘g‘ri joylashsin, fazoda asossiz suzib yurmasin, kamera harakatlanganda o‘z joyini saqlasin.
+
+3.3. Joyga moslashish algoritmi
+
+Har bir sahna uchun quyidagi jarayon ishlasin:
+
+1. Kamera tasvirini tahlil qilish.
+2. AR tracking holatini tekshirish.
+3. Mos yuzalarni aniqlash.
+4. Yuzaning maydoni va imkoniyatlarini baholash.
+5. O‘yin uchun mos joyni tanlash.
+6. Virtual obyekt o‘lchamini moslashtirish.
+7. Obyektlarni foydalanuvchiga qulay joylashtirish.
+8. Obyektning fazoviy holatini saqlash.
+9. Tracking yo‘qolsa, xavfsiz tiklash.
+10. Mos sath topilmasa, virtual 3D rejimga o‘tish.
+
+O‘yin bolaning atrofidagi haqiqiy buyumlarni virtual obyekt sifatida noto‘g‘ri ko‘rsatmasin.
+
+4. HARAKAT VA BOSHQARUV TIZIMI
+
+Uchta mustaqil boshqaruv rejimini yarat.
+
+A. AR harakat rejimi
+
+- Qurilma kamerasi orqali fazoni ko‘rish.
+- Virtual obyektlar atrofida xavfsiz masofada harakatlanish.
+- Obyektlarni tanlash va ularga yaqinlashish.
+- Matematik darvozalardan o‘tish.
+- Fazoviy topshiriqlarni bajarish.
+
+B. Virtual 3D harakat rejimi
+
+- Joystick.
+- Yuqoriga, pastga, chapga, o‘ngga harakat.
+- Oldinga va orqaga yurish.
+- Kamera boshqaruvi.
+- Sakrash va obyekt bilan o‘zaro aloqa.
+- Tezlikni sozlash.
+
+C. Xavfsiz statsionar rejim
+
+- Foydalanuvchi bir joyda turadi.
+- Virtual obyektlar uning oldida ko‘rsatiladi.
+- Javoblar sensorli boshqaruv, ovoz yoki tanlash orqali beriladi.
+- Jismoniy harakat talab qilinmaydi.
+
+MUHIM: ARCore qurilmaning fazodagi holatini kuzatadi, lekin har bir Android qurilmasida bolaning butun tanasi va qo‘llarini avtomatik kuzatmaydi. Qo‘l yoki tana kuzatuvi kerak bo‘lsa, mos keladigan alohida model va qurilma imkoniyatlari tekshirilsin. Muqobil boshqaruv doimo mavjud bo‘lsin.
+
+5. 5 TA ASOSIY MATEMATIK OLAM VA 20 TA MINI-O‘YIN
+
+Har bir mini-o‘yin mustaqil sahna, qoidalar, topshiriqlar, animatsiyalar, natija va qiyinchilik darajasiga ega bo‘lsin.
+
+1-OLAM: NUMBER WORLD — SONLAR OLAMI
+
+1. Sonlarni ovlash
+
+- Real muhitda yoki 3D xaritada virtual sonlar paydo bo‘ladi.
+- Foydalanuvchi topshiriqda aytilgan sonni topadi.
+- Sonni tanlaganda animatsiya va ovozli javob beriladi.
+
+2. Sonlar ko‘prigi
+
+- Pol yoki virtual xaritada sonlar ko‘prigi hosil bo‘ladi.
+- Foydalanuvchi ketma-ketlikdagi yetishmayotgan sonni topib, tegishli maydonga boradi.
+- Noto‘g‘ri javobda tushuntirish beriladi.
+
+3. Katta va kichik
+
+- Turli kattalikdagi 3D sonlar ko‘rsatiladi.
+- Foydalanuvchi katta yoki kichik sonni tanlaydi.
+- Sonlar o‘rtasidagi farq vizual ko‘rsatiladi.
+
+4. Sonlar quruvchisi
+
+- Virtual bloklar yordamida sonlar yig‘iladi.
+- Birlik, o‘nlik va yuzlik tushunchalari o‘rgatiladi.
+- Har bir blokning qiymati ko‘rsatiladi.
+
+2-OLAM: ARITHMETIC CITY — AMALLAR SHAHRI
+
+5. Qo‘shish shaharchasi
+
+- Shahar maydonida virtual predmetlar paydo bo‘ladi.
+- Foydalanuvchi ularni yig‘ib, jami miqdorni hisoblaydi.
+- Natija katta 3D raqam sifatida ko‘rsatiladi.
+
+6. Ayirish maydoni
+
+- Boshlang‘ich miqdordagi obyektlardan ayrimlari olib tashlanadi.
+- Foydalanuvchi qolgan obyektlar sonini aniqlaydi.
+- Harakat va vizual sanash birgalikda ishlaydi.
+
+7. Ko‘paytirish minoralari
+
+- Har bir minora guruhlar sonini ifodalaydi.
+- Har bir qavatda teng miqdordagi obyektlar bo‘ladi.
+- Foydalanuvchi ko‘paytmani hisoblaydi.
+
+8. Bo‘lish laboratoriyasi
+
+- Virtual obyektlar teng guruhlarga taqsimlanadi.
+- Foydalanuvchi teng taqsimlash orqali bo‘lishni o‘rganadi.
+- Qoldiqli bo‘lish keyingi bosqichda kiritiladi.
+
+3-OLAM: GEOMETRY WORLD — GEOMETRIYA OLAMI
+
+9. Shakllar ovchisi
+
+- 3D muhitda doira, kvadrat, uchburchak va boshqa shakllar paydo bo‘ladi.
+- Foydalanuvchi topshiriqqa mos shaklni topadi.
+
+10. 3D shakllar fabrikasi
+
+- Kub, shar, silindr, konus va boshqa jismlar bilan ishlash.
+- Shakllarni aylantirish va tomonlarini o‘rganish.
+- 2D va 3D shakllar farqini ko‘rsatish.
+
+11. Simmetriya oynasi
+
+- Virtual obyektlarning simmetrik qismlari ko‘rsatiladi.
+- Foydalanuvchi yetishmayotgan qismlarni to‘ldiradi.
+- Simmetriya o‘qi tushuntiriladi.
+
+12. Geometrik quruvchi
+
+- Turli shakllardan yangi obyektlar quriladi.
+- Fazoviy tasavvur va shakllar o‘rtasidagi munosabat o‘rgatiladi.
+- Tuzilgan obyektni tekshirish tizimi bo‘ladi.
+
+4-OLAM: LOGIC LABYRINTH — MANTIQ LABIRINTI
+
+13. Mantiqiy labirint
+
+- Har bir yo‘lak matematik savolga bog‘langan.
+- Foydalanuvchi to‘g‘ri javob yo‘nalishini tanlaydi.
+- Har bir bosqich yangi mantiqiy vazifa beradi.
+
+14. Ketma-ketlikni davom ettir
+
+- Sonlar, ranglar, shakllar va obyektlar ketma-ketligi beriladi.
+- Foydalanuvchi keyingi elementni topadi.
+- Qiyinchilik bosqichma-bosqich ortadi.
+
+15. Xatoni top
+
+- Virtual sahnada matematik xato mavjud bo‘ladi.
+- Foydalanuvchi noto‘g‘ri hisob yoki joylashtirilgan obyektni aniqlaydi.
+- To‘g‘ri yechim izohlanadi.
+
+16. Matematik detektiv
+
+- Bir nechta matematik belgilar va ma’lumotlar beriladi.
+- Foydalanuvchi ularni tahlil qilib, yagona javobga keladi.
+- Topshiriqlar mantiqiy fikrlashni rivojlantiradi.
+
+5-OLAM: REAL LIFE MATH — HAYOTIY MATEMATIKA
+
+17. O‘lchov ustaxonasi
+
+- Uzunlik, balandlik va masofa tushunchalari o‘rgatiladi.
+- Virtual chizg‘ich va o‘lchov asboblari ishlatiladi.
+- AR o‘lchovlari taxminiy bo‘lishi mumkinligi ko‘rsatiladi.
+
+18. Vaqt sayohati
+
+- Soat, daqiqa va vaqt oralig‘i o‘rgatiladi.
+- Virtual soat strelkalari boshqariladi.
+- Kundalik hayotga oid topshiriqlar beriladi.
+
+19. Virtual do‘kon
+
+- Mahsulotlar, narxlar va virtual pul birliklari mavjud.
+- Foydalanuvchi jami qiymatni hisoblaydi.
+- Qaytim va oddiy budjet tushunchalari o‘rgatiladi.
+- Haqiqiy pul yoki to‘lov tizimlari bilan bog‘lanmaydi.
+
+20. Matematik qurilish maydoni
+
+- Foydalanuvchi virtual binolar va inshootlar quradi.
+- O‘lcham, shakl, miqdor va oddiy hisob-kitoblardan foydalanadi.
+- Har bir qurilish topshirig‘i matematik bilim bilan bajariladi.
+
+6. HAR BIR O‘YIN UCHUN UMUMIY TALABLAR
+
+Har bir mini-o‘yinda quyidagilar bo‘lsin:
+
+1. O‘yin haqida qisqa tushuntirish.
+2. 3D muhit va interaktiv obyektlar.
+3. Boshlang‘ich topshiriq.
+4. Harakat yoki tanlash mexanizmi.
+5. Matematik hisoblash.
+6. To‘g‘ri javobni tekshirish.
+7. Noto‘g‘ri javobni tushuntirish.
+8. Ovozli ko‘rsatma.
+9. Animatsion javob.
+10. Natijalar statistikasi.
+11. Qiyinchilik darajasi.
+12. Qayta o‘ynash imkoniyati.
+
+7. REAL VAQTDA 3D SONLAR
+
+Virtual sonlar oddiy tekis yozuv bo‘lmasin.
+
+Ular:
+
+- Hajmli 3D shaklda.
+- Turli rang va materiallarda.
+- Yorug‘lik va soya bilan.
+- Aylanish va animatsiya bilan.
+- Real yuzalarga mos masshtabda.
+- Fazoda barqaror joylashuvda.
+- Foydalanuvchi yaqinlashganda interaktiv holatda bo‘lsin.
+
+Misol: foydalanuvchiga 3 + 2 savoli berilsa, 3 ta virtual kubik va 2 ta virtual kubik paydo bo‘lsin. Ular birlashganda 5 soni katta 3D obyekt sifatida hosil bo‘lsin.
+
+Sonlar, formulalar va obyektlar o‘rtasidagi bog‘lanish ko‘rgazmali tushuntirilsin.
+
+8. MATEMATIK HISOBLASH YADROSI
+
+Matematik natijalar generativ AI tomonidan taxmin qilinmasin.
+
+Alohida deterministik Math Engine yaratilishi shart.
+
+U quyidagilarni qo‘llab-quvvatlasin:
+
+- Qo‘shish.
+- Ayirish.
+- Ko‘paytirish.
+- Bo‘lish.
+- Kasrlar.
+- Foizlar.
+- Sonlar ketma-ketligi.
+- Geometriya.
+- O‘lchov birliklari.
+- Vaqt.
+- Oddiy tenglamalar.
+- Mantiqiy topshiriqlar.
+
+Har bir savol va javob uchun:
+
+- Savol ID.
+- To‘g‘ri javob.
+- Ruxsat etilgan javoblar.
+- Qiyinchilik darajasi.
+- Tushuntirish.
+- Xatolarni tasniflash.
+- Tekshirish natijasi saqlansin.
+
+AI faqat tushuntirish, maslahat, savol matnini moslashtirish va o‘quv jarayonini shaxsiylashtirishda ishlasin. Matematik hisobning yakuniy to‘g‘riligini Math Engine tekshirsin.
+
+9. AI MATEMATIKA O‘QITUVCHISI
+
+Virtual yordamchi:
+
+- Savollarni ovozli o‘qib bersin.
+- Murakkab topshiriqlarni sodda tushuntirsin.
+- Foydalanuvchi qiynalganda maslahat bersin.
+- Javobni darhol aytib bermasdan, bosqichma-bosqich yo‘l ko‘rsatsin.
+- Bilim darajasiga mos savollar yaratsin.
+- Xatolar sababini aniqlashga yordam bersin.
+- O‘yin yakunida o‘rganilgan mavzularni ko‘rsatsin.
+
+AI noto‘g‘ri matematik tushuncha bermasligi uchun barcha hisob-kitoblar deterministik tekshiruvdan o‘tsin.
+
+10. ADAPTIV TA’LIM TIZIMI
+
+O‘yin foydalanuvchining natijalarini kuzatsin:
+
+- To‘g‘ri javoblar.
+- Takroriy xatolar.
+- Yordam so‘ralgan savollar.
+- Sarflangan vaqt.
+- Mavzular bo‘yicha o‘zlashtirish.
+- Qayta mashq qilish ehtiyoji.
+
+Keyingi topshiriqlar ushbu ko‘rsatkichlarga mos tanlansin.
+
+Yosh va bilim darajasi ota-ona yoki foydalanuvchi tomonidan sozlanadigan bo‘lsin. O‘yin bolani boshqalar bilan taqqoslamasin.
+
+11. OVOZ VA NUTQ
+
+- O‘zbek tili asosiy til.
+- Rus va ingliz tillari qo‘shimcha.
+- Savollarni ovozli o‘qish.
+- Ovozli javoblarni tanib olish.
+- Tushunarli talaffuz.
+- Subtitrlar.
+- Ovoz balandligini sozlash.
+- Ovozsiz rejim.
+
+Speech Recognition xatolik qilsa, sensorli boshqaruv muqobil bo‘lsin.
+
+12. GRAFIKA VA REALISTIK MUHIT
+
+Grafik talablar:
+
+- Sifatli 3D modellar.
+- Realistik materiallar.
+- Dinamik yorug‘lik.
+- Yumshoq soyalar.
+- Fazoviy chuqurlik.
+- Sifatli animatsiyalar.
+- Zarur joylarda particle effects.
+- Tabiiy kamera harakati.
+- Obyektlar orasidagi fizik o‘zaro ta’sir.
+
+Bolalar uchun ranglar quvnoq, aniq va ko‘zga qulay bo‘lsin. Ortiqcha chaqnash, tez miltillash va ko‘zni charchatuvchi effektlardan foydalanma.
+
+13. BOLALAR XAVFSIZLIGI
+
+- AR rejimida xavfsiz hudud haqida ogohlantirish.
+- O‘yin boshlanishidan oldin atrofni tekshirish eslatmasi.
+- Yo‘l, zinapoya, transport va xavfli joylarda jismoniy yurishni talab qilmaslik.
+- Telefon ekraniga qarab yurishni rag‘batlantirmaslik.
+- Statsionar rejim doimo mavjud bo‘lishi.
+- Ota-ona nazorati.
+- O‘yin vaqtini sozlash.
+- Ochiq chat bo‘lmasligi.
+- Keraksiz shaxsiy ma’lumot yig‘ilmasligi.
+- Yashirin audio yoki video yozuv bo‘lmasligi.
+- Joylashuv ma’lumotlari zarur bo‘lmasa so‘ralmasligi.
+- Reklama va manipulyativ xarid mexanizmlari bo‘lmasligi.
+
+AR yuzani aniqlash xavfsizlikni to‘liq kafolatlamaydi. O‘yin haqiqiy to‘siqlarni doimo aniqlay oladi deb da’vo qilma.
+
+14. O‘YIN PROGRESSI VA MUKOFOTLAR
+
+- Yulduzlar.
+- Matematik nishonlar.
+- Yangi olamlarni ochish.
+- O‘yin ichidagi bezaklar.
+- O‘rganilgan mavzular xaritasi.
+- Shaxsiy natijalar tarixi.
+- Ota-ona uchun o‘quv hisoboti.
+
+Mukofotlar o‘quv jarayonini qo‘llab-quvvatlasin. Cheksiz o‘ynashga undaydigan mexanizmlar, majburiy kundalik kirish yoki bosim beruvchi bildirishnomalar bo‘lmasin.
+
+15. TEXNIK ARXITEKTURA
+
+Tavsiya etilgan modullar:
+
+- CoreGameManager
+- SceneManager
+- AREnvironmentManager
+- SurfaceDetectionManager
+- SpatialAnchorManager
+- VirtualObjectManager
+- PlayerController
+- InputManager
+- MathEngine
+- QuestionGenerator
+- AnswerValidator
+- AI Tutor
+- VoiceManager
+- AudioManager
+- AnimationManager
+- AdaptiveLearningManager
+- ProgressManager
+- SaveSystem
+- LocalizationManager
+- AccessibilityManager
+- ParentControlManager
+- PerformanceManager
+- SafetyManager
+
+Modullar bir-biridan mustaqil, test qilinadigan va kengaytiriladigan bo‘lsin.
+
+16. LOYIHA PAPKALARI
+
+Assets/
+
+- Art/
+- Audio/
+- Animations/
+- Materials/
+- Models/
+- Prefabs/
+- Scenes/
+- Scripts/
+  - Core/
+  - AR/
+  - Environment/
+  - Player/
+  - Math/
+  - Games/
+  - AI/
+  - Voice/
+  - UI/
+  - Learning/
+  - Safety/
+  - Save/
+  - Performance/
+- ScriptableObjects/
+- Addressables/
+- Localization/
+- Tests/
+
+Har bir mini-o‘yin alohida konfiguratsiyaga ega bo‘lsin. Yangi o‘yin qo‘shish uchun butun tizimni qayta yozish talab qilinmasin.
+
+17. ISHLASH REJIMLARI
+
+1. AR Real World Mode.
+2. Full 3D Virtual World.
+3. Safe Stationary Mode.
+4. Offline Learning Mode.
+5. Guided Learning Mode.
+6. Free Exploration Mode.
+7. Parent-Assisted Mode.
+
+Internet bo‘lmasa, asosiy matematik o‘yinlar, Math Engine, saqlash va lokal ovozli ko‘rsatmalar ishlashda davom etsin. Bulutli AI funksiyalari internet mavjud bo‘lganda ishlasin.
+
+18. ISHLASH TEZLIGI VA OPTIMALLASHTIRISH
+
+- Qurilma imkoniyatiga qarab grafik sifatini avtomatik tanlash.
+- AR va 3D rejimlar uchun alohida optimallashtirish.
+- Object Pooling.
+- LOD.
+- Occlusion Culling.
+- Texture Compression.
+- Addressables orqali resurslarni yuklash.
+- Xotira sarfini nazorat qilish.
+- Batareya sarfini kamaytirish.
+- Qizib ketish holatida grafik sifatini pasaytirish.
+- Eski qurilmalarda soddalashtirilgan rejim.
+
+19. TESTLASH
+
+Har bir mini-o‘yin uchun:
+
+- Matematik to‘g‘rilik testi.
+- Boshqaruv testi.
+- AR yuzani aniqlash testi.
+- Virtual obyekt barqarorligi testi.
+- Ovoz testi.
+- Offline testi.
+- Saqlash testi.
+- Performance testi.
+- Bolalar uchun foydalanish qulayligi testi.
+
+ARCore mavjud bo‘lmagan qurilmada AR funksiyalarini majburan ishga tushirma. 3D rejimga to‘g‘ri o‘t.
+
+20. ISHLAB CHIQISH BOSQICHLARI
+
+1-bosqich: Unity loyihasini yaratish va arxitektura.
+
+2-bosqich: Boshqariladigan 3D qahramon va kamera.
+
+3-bosqich: AR yuzalarni aniqlash va virtual obyekt joylashtirish.
+
+4-bosqich: 3D sonlar va matematik hisoblash yadrosi.
+
+5-bosqich: Birinchi to‘liq ishlaydigan mini-o‘yin.
+
+6-bosqich: Qolgan 19 ta mini-o‘yin.
+
+7-bosqich: AI o‘qituvchi va ovozli boshqaruv.
+
+8-bosqich: Adaptiv ta’lim va ota-ona paneli.
+
+9-bosqich: Xavfsizlik, offline va optimallashtirish.
+
+10-bosqich: Qurilmalarda testlash va Android APK chiqarish.
+
+21. QABUL QILISH MEZONLARI
+
+Loyiha tayyor deb hisoblanishi uchun:
+
+- 20 ta mini-o‘yin menyuda mavjud bo‘lishi.
+- Har bir mini-o‘yin amalda ishlashi.
+- AR rejimida virtual obyektlar mos yuzalarga joylashishi.
+- Virtual sonlar fazoda barqaror turishi.
+- Foydalanuvchi harakat bilan javob bera olishi.
+- Statsionar rejimda barcha asosiy topshiriqlar bajarilishi.
+- Matematik javoblar deterministik tekshirilishi.
+- Natijalar saqlanishi.
+- Ovoz va til sozlamalari ishlashi.
+- Internet bo‘lmaganda asosiy o‘yinlar ishlashi.
+- Qurilma imkoniyatlari cheklanganida muqobil rejimga o‘tishi.
+- Xavfsizlik ogohlantirishlari mavjud bo‘lishi.
+- Testlar va loyiha hujjatlari topshirilishi.
+
+22. ENG MUHIM YAKUNIY TALAB
+
+Faqat chiroyli dizayn, maket yoki bosilmaydigan tugmalardan iborat demo yaratma.
+
+Har bir funksiyani real ishlaydigan holatda ishlab chiq. Agar biror texnologiya qurilmada qo‘llab-quvvatlanmasa, buni yashirma: sababini ko‘rsat va muqobil usulni ishga tushir.
+
+Avval quyidagi vertical slice to‘liq ishlasin:
+
+- Bitta real 3D muhit.
+- Boshqariladigan qahramon.
+- AR yuzani aniqlash.
+- Real yuzaga joylashgan 3D sonlar.
+- Bitta matematik savol.
+- Uchta virtual javob darvozasi.
+- Harakat bilan javob tanlash.
+- Math Engine orqali tekshirish.
+- To‘g‘ri va noto‘g‘ri javob animatsiyasi.
+- Natijani saqlash.
+- Statsionar muqobil rejim.
+
+Shundan keyin 20 ta o‘yinni ketma-ket to‘liq ishlab chiq.
+
+Yakuniy mahsulot bolaga matematikani shunchaki o‘qitmasin — matematikani ko‘rish, eshitish, tushunish, virtual obyektlar bilan ishlash va xavfsiz tarzda interaktiv tajriba orqali o‘rganish imkonini bersin.

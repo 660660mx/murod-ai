@@ -30,15 +30,16 @@ internal object Convert {
             val image = pts.map { Vec3(if (front) 1f - it.x() else it.x(), it.y(), it.z()) }
             val world = r.worldLandmarks().getOrNull(i)?.takeIf { it.size == 21 }
                 ?.map { Vec3(if (front) -it.x() else it.x(), it.y(), it.z()) }
-            // MediaPipe tasvirni ko'zgu deb hisoblaydi. Oldingi kamera tasviri ko'zgu emas: yorliq teskari.
+            // MediaPipe kirish tasvirini ko'zgu (selfi) deb hisoblaydi. Biz unga ko'zgulanmagan
+            // kadr beramiz (oldingi va orqa kamerada ham), shuning uchun yorliq doim teskari.
             val isLeftLabel = cat.categoryName().equals("Left", ignoreCase = true)
-            val side = if (isLeftLabel == front) Side.RIGHT else Side.LEFT
+            val side = if (isLeftLabel) Side.RIGHT else Side.LEFT
             out += HandObs(side, cat.score(), image, world)
         }
         return out
     }
 
-    fun face(r: FaceLandmarkerResult, front: Boolean): FaceObs? {
+    fun face(r: FaceLandmarkerResult, front: Boolean, mouth: uz.m1.v5.kernel.MouthPixels? = null): FaceObs? {
         val pts = r.faceLandmarks().firstOrNull() ?: return null
         if (pts.size <= LEFT_EYE_OUTER) return null
         fun p(i: Int) = pts[i].let { Vec3(if (front) 1f - it.x() else it.x(), it.y(), it.z()) }
@@ -53,7 +54,7 @@ internal object Convert {
         val blend = r.faceBlendshapes().orElse(null)?.firstOrNull()
             ?.associate { it.categoryName() to it.score() }.orEmpty()
         val matrix = r.facialTransformationMatrixes().orElse(null)?.firstOrNull()
-        return FaceObs(1f, listOf(l, rr, p(NOSE_TIP)), matrix, blend, mesh)
+        return FaceObs(1f, listOf(l, rr, p(NOSE_TIP)), matrix, blend, mesh, mouth)
     }
 
     fun pose(r: PoseLandmarkerResult, front: Boolean): PoseObs? {

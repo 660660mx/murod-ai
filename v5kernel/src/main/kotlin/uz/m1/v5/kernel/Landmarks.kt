@@ -32,7 +32,16 @@ class FaceObs(
     val matrix: FloatArray?,
     val blend: Map<String, Float>,
     val mesh: FloatArray? = null,
+    /** Og'iz ichi piksel tahlili (tish va til taxmini); kadr bo'lmasa null. */
+    val mouth: MouthPixels? = null,
 )
+
+/**
+ * Og'iz ichidagi piksellar ulushi: [teeth] — oqish, to'yinmagan (tish); [tongue] — qizg'ish-pushti (til);
+ * [dark] — qorong'i bo'shliq. [below] — pastki labdan pastga chiqqan qizg'ish piksellar (til chiqarilgan).
+ * Bu taxmin: model tish va tilni nuqta sifatida bermaydi.
+ */
+data class MouthPixels(val teeth: Float, val tongue: Float, val dark: Float, val below: Float)
 
 /** Tana pozasi: 33 nuqta va har birining ko'rinish ishonchi. */
 class PoseObs(
@@ -53,6 +62,8 @@ class TrackFrame(
     val hands: List<HandObs> = emptyList(),
     val face: FaceObs? = null,
     val pose: PoseObs? = null,
+    /** Tik holatdagi kadr eni/bo'yi (odatda 3:4 = 0.75). Nuqtalar shu kadrga nisbatan 0..1. */
+    val aspect: Float = 0.75f,
 ) {
     fun hand(side: Side) = hands.firstOrNull { it.side == side }
 }
@@ -88,6 +99,13 @@ object HandIdx {
 object PoseIdx {
     const val COUNT = 33
     const val NOSE = 0
+    const val L_EYE = 2; const val R_EYE = 5
+    const val L_EAR = 7; const val R_EAR = 8
+    const val MOUTH_L = 9; const val MOUTH_R = 10
+    const val L_PINKY = 17; const val R_PINKY = 18
+    const val L_INDEX = 19; const val R_INDEX = 20
+    const val L_THUMB = 21; const val R_THUMB = 22
+    const val L_HEEL = 29; const val R_HEEL = 30
     const val L_SHOULDER = 11; const val R_SHOULDER = 12
     const val L_ELBOW = 13; const val R_ELBOW = 14
     const val L_WRIST = 15; const val R_WRIST = 16
@@ -99,5 +117,6 @@ object PoseIdx {
     val BONES = arrayOf(
         11 to 12, 11 to 13, 13 to 15, 12 to 14, 14 to 16, 11 to 23, 12 to 24, 23 to 24,
         23 to 25, 25 to 27, 27 to 31, 24 to 26, 26 to 28, 28 to 32,
+        27 to 29, 29 to 31, 28 to 30, 30 to 32, 15 to 19, 16 to 20, 15 to 21, 16 to 22,
     )
 }

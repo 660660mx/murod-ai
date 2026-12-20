@@ -98,7 +98,12 @@ class ParallaxScreen(host: MainActivity) : Screen(host) {
         val f = frame.face ?: return
         val head = HeadAnalysis.analyze(f)
         yaw = head.yaw
-        eye = parallax.update(head.eye, frame.timeMs)
+        // Ko'z joyi to'g'ridan-to'g'ri ko'z nuqtalaridan (ko'zgu kadr, tik): belgilar ekrandagi
+        // ko'rinish bilan bir xil, burilish matritsasining o'q almashinuvlariga bog'liq emas.
+        val l = f.keyPoints[HeadAnalysis.KP_LEFT_EYE].xy()
+        val r = f.keyPoints[HeadAnalysis.KP_RIGHT_EYE].xy()
+        val raw = HeadAnalysis.eyeFromLandmarks(l, r, aspect = frame.aspect)
+        eye = parallax.update(raw, frame.timeMs)
         faceAt = frame.timeMs
     }
 
@@ -142,11 +147,14 @@ private class ParallaxRenderer(
     private var lastNs = 0L
     private val start = SystemClock.uptimeMillis()
 
+    // x, y, z (sm, ekran tekisligi z = 0), yarim o'lcham, rang. Turli chuqurlikda: yaqinlari
+    // kichik, uzoqdagilari kattaroq — parallaks (bir-biriga nisbatan siljish) aniq seziladi.
     private val cubes = arrayOf(
-        floatArrayOf(-1.4f, -3.2f, -7f, 1.1f, 0.30f, 0.64f, 1f),
-        floatArrayOf(1.6f, 2.4f, -14f, 1.4f, 1f, 0.72f, 0.42f),
-        floatArrayOf(-0.6f, 5.0f, -20f, 1.6f, 0.72f, 0.55f, 1f),
-        floatArrayOf(0.9f, -0.6f, 2.5f, 0.7f, 0.24f, 0.86f, 0.59f),
+        floatArrayOf(-1.5f, -4.0f, -6f, 0.7f, 0.30f, 0.64f, 1f),
+        floatArrayOf(1.6f, 2.2f, -12f, 0.9f, 1f, 0.72f, 0.42f),
+        floatArrayOf(-1.0f, 4.6f, -19f, 1.0f, 0.72f, 0.55f, 1f),
+        floatArrayOf(1.2f, -1.6f, -3f, 0.5f, 0.95f, 0.45f, 0.45f),
+        floatArrayOf(0.0f, 0.4f, 1.6f, 0.4f, 0.24f, 0.86f, 0.59f),
     )
 
     override fun onSurfaceCreated(unused: GL10?, config: EGLConfig?) {

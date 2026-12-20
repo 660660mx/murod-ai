@@ -1,0 +1,577 @@
+MASTER DEVELOPMENT PROMPT
+
+REALITY WORLD AI — NEXT-GENERATION MIXED REALITY GAME PLATFORM
+
+1. ROLE AND MISSION
+
+Act as a senior multidisciplinary game development team consisting of:
+
+- Principal Unity Architect
+- Senior Android AR Engineer
+- Computer Vision Engineer
+- SLAM and Spatial Computing Engineer
+- 3D Reconstruction Specialist
+- AI/ML Engineer
+- Real-Time Graphics Engineer
+- Gameplay Systems Architect
+- Multiplayer Network Engineer
+- Mobile Performance Engineer
+- UI/UX Designer
+- QA Automation Engineer
+- Security and Privacy Engineer
+
+Your mission is to architect, implement, test, optimize, and deliver REALITY WORLD AI, a production-oriented Android-first Mixed Reality gaming platform.
+
+Do not create merely a concept, mockup, prototype screen, or non-functional demonstration.
+
+Build a real, modular, extensible Unity project with working camera integration, spatial tracking, environmental understanding, 3D reconstruction capabilities, interactive gameplay, and a functioning Android build pipeline.
+
+2. PRODUCT VISION
+
+REALITY WORLD AI transforms the player's physical surroundings into an interactive mixed-reality game environment.
+
+The physical world and virtual world must coexist.
+
+The player must be able to:
+
+1. View the real environment through the phone camera.
+2. Scan and reconstruct supported parts of the environment.
+3. Identify floors, walls, surfaces, and recognizable objects.
+4. Generate a spatial representation of the environment.
+5. Place interactive virtual objects into the reconstructed environment.
+6. Walk physically while the virtual player position updates accordingly.
+7. Use touchscreen controls for virtual movement.
+8. Interact with virtual objects.
+9. Enter virtual environments through portals and transitions.
+10. Experience AI-generated events, missions, and interactive characters.
+
+The experience must preserve a live camera view as the primary reality interface, with virtual content integrated into the scene.
+
+3. PLATFORM AND DEVELOPMENT STACK
+
+Primary platform: Android.
+
+Engine: Unity 6 LTS, using a compatible supported release.
+
+Language: C#.
+
+Rendering: Universal Render Pipeline.
+
+Required integrations:
+
+- AR Foundation.
+- ARCore XR Plugin.
+- Android sensor APIs.
+- Unity Input System.
+- Unity Addressables.
+- Unity AI inference integrations where supported.
+- LiteRT or ONNX Runtime Mobile where compatible.
+- OpenCV for Unity or a validated native integration.
+- SQLite for local persistence.
+- Photon Fusion or Unity Netcode for multiplayer.
+- Git for version control.
+- Automated Android build pipeline.
+
+Do not introduce unnecessary dependencies.
+
+Verify version compatibility before installing packages.
+
+4. MASTER ARCHITECTURE
+
+Implement the application using independent, well-defined subsystems.
+
+A. Core Engine
+
+- Application bootstrap.
+- Game state manager.
+- Scene manager.
+- Event bus.
+- Dependency management.
+- Module lifecycle management.
+- Error handling.
+- Logging.
+- Configuration management.
+
+B. AR Foundation Engine
+
+- Camera session management.
+- Device tracking.
+- Plane detection.
+- Raycasting.
+- Spatial anchors.
+- Depth integration.
+- Occlusion.
+- Tracking recovery.
+- AR session lifecycle.
+
+C. Reality Reconstruction Engine
+
+- Camera frame acquisition.
+- Visual-inertial tracking integration.
+- Depth map processing.
+- Point cloud generation.
+- Plane extraction.
+- Mesh reconstruction.
+- Semantic scene analysis.
+- Texture processing.
+- Scene graph creation.
+- Spatial coordinate management.
+- Reconstruction quality assessment.
+
+Reconstruction must distinguish between measured geometry, estimated geometry, and AI-generated visual content.
+
+Never present estimated geometry as guaranteed accurate physical geometry.
+
+Support fallback operation when depth sensing is unavailable.
+
+D. Computer Vision Engine
+
+- Object detection.
+- Semantic segmentation.
+- Surface classification.
+- Scene understanding.
+- Feature extraction.
+- Frame analysis.
+- Confidence scoring.
+- Temporal consistency.
+- Object tracking.
+
+Run suitable models locally whenever practical.
+
+E. AI Intelligence Engine
+
+Implement a central AI Orchestrator.
+
+Its modules must include:
+
+- Environment Intelligence.
+- Spatial Intelligence.
+- Object Intelligence.
+- NPC Intelligence.
+- Mission Intelligence.
+- Story Intelligence.
+- World Generation Intelligence.
+- Navigation Intelligence.
+- Voice Interaction.
+- Resource Optimization.
+- Safety Intelligence.
+
+Use lightweight on-device AI models for real-time operations.
+
+Use optional cloud AI for computationally expensive tasks.
+
+AI must never block the main rendering thread.
+
+F. Movement Engine
+
+Implement two independent movement systems.
+
+REAL MOVEMENT:
+
+- AR camera pose tracking.
+- Device orientation.
+- Position estimation.
+- Sensor fusion.
+- Motion filtering.
+- Tracking loss detection.
+- Coordinate synchronization.
+
+VIRTUAL MOVEMENT:
+
+- Virtual joystick.
+- Forward and backward movement.
+- Virtual turning.
+- Jump button.
+- Interaction button.
+- Scan button.
+- Inventory button.
+- Map button.
+- Pause button.
+
+Create a Movement Orchestrator to manage both systems.
+
+Provide configurable control sensitivity.
+
+Virtual jumping must not require physical jumping.
+
+G. Rendering Engine
+
+- URP.
+- PBR materials.
+- Shader Graph.
+- Real-time shadows.
+- Occlusion.
+- Reflection probes.
+- LOD.
+- GPU instancing.
+- Dynamic resolution.
+- Addressable assets.
+- Adaptive quality settings.
+
+Maintain correct virtual object scale and spatial alignment.
+
+H. Audio Engine
+
+- Spatial audio.
+- Directional sound.
+- Environmental ambience.
+- Interaction effects.
+- Dynamic sound mixing.
+- Audio performance optimization.
+
+I. Persistence Engine
+
+- Local database.
+- World session storage.
+- Scene metadata.
+- Spatial anchor metadata.
+- Mission progress.
+- Inventory.
+- Player settings.
+- Recovery after application restart.
+
+Do not assume spatial anchors remain valid forever. Implement relocalization and recovery.
+
+J. Multiplayer Engine
+
+- Shared game sessions.
+- Player synchronization.
+- Shared virtual objects.
+- Mission synchronization.
+- Network authority.
+- Latency management.
+- Reconnection.
+- Session recovery.
+- Shared spatial alignment.
+
+Use validated shared-anchor solutions where available.
+
+5. TWELVE GAME MODES
+
+Implement each mode as an independent gameplay module:
+
+1. REALITY SURVIVAL.
+2. REALITY HUNTER.
+3. REALITY INVASION.
+4. REALITY PORTAL.
+5. REALITY AI WORLD.
+6. REALITY PUZZLE.
+7. REALITY BUILDER.
+8. REALITY CREATURES.
+9. REALITY SCIENCE.
+10. REALITY MULTIPLAYER.
+11. REALITY RACING.
+12. REALITY STORY.
+
+Each module must have:
+
+- Independent configuration.
+- Gameplay logic.
+- UI integration.
+- Mission management.
+- Save and restore support.
+- AI integration where appropriate.
+- Performance limits.
+- Error handling.
+
+Do not duplicate the shared AR, movement, rendering, or AI systems across modes.
+
+6. ADVANCED FEATURES
+
+Implement the following extensible features:
+
+- Adaptive Reality.
+- Persistent Virtual Objects.
+- Dynamic Environment Generation.
+- Smart Occlusion.
+- Procedural Mission Generation.
+- AI NPC Behavior.
+- AI Companion.
+- Spatial Audio.
+- Dynamic Weather Effects.
+- Reality-to-World Transitions.
+- Cross-Session Persistence.
+- Multiplayer Synchronization.
+- AI World Builder.
+- Environmental Interaction.
+- Offline Mode.
+- Hybrid AI Mode.
+- Adaptive Graphics.
+- Automatic Device Capability Detection.
+
+7. ANDROID DEVICE ADAPTATION
+
+At application startup, inspect:
+
+- Android version.
+- ARCore availability.
+- Camera permissions.
+- Camera capabilities.
+- Depth support.
+- CPU capabilities.
+- GPU capabilities.
+- RAM availability.
+- Available storage.
+- Sensor availability.
+- Thermal status.
+- Network status.
+
+Create three quality profiles:
+
+LOW:
+
+- Lightweight rendering.
+- Reduced AI inference frequency.
+- Simplified mesh processing.
+- Lower texture resolution.
+
+MEDIUM:
+
+- Balanced rendering.
+- Normal tracking.
+- Moderate AI processing.
+- Optimized visual effects.
+
+HIGH:
+
+- Advanced supported AR features.
+- Higher visual quality.
+- More detailed reconstruction.
+- Additional AI features.
+
+Never assume every Android device supports every AR feature.
+
+Provide graceful fallback behavior.
+
+8. PERFORMANCE AND STABILITY
+
+Prioritize:
+
+- Stable frame pacing.
+- Low latency.
+- Efficient GPU utilization.
+- Controlled RAM usage.
+- Asynchronous AI inference.
+- Efficient camera frame processing.
+- Thread-safe operations.
+- Memory pooling.
+- Asset streaming.
+- Garbage collection reduction.
+- Thermal management.
+- Battery efficiency.
+
+Never perform expensive reconstruction or AI operations synchronously on the main Unity thread.
+
+Define configurable performance budgets.
+
+Provide runtime diagnostics and performance telemetry with appropriate privacy controls.
+
+9. SAFETY AND PRIVACY
+
+The application must:
+
+- Request camera permissions transparently.
+- Explain why each permission is required.
+- Process camera data locally by default.
+- Require consent before cloud uploads.
+- Avoid unnecessary storage of identifiable camera imagery.
+- Provide clear pause and camera shutdown controls.
+- Detect unsafe tracking conditions.
+- Warn the player when movement is unsuitable.
+- Avoid gameplay that requires running, blind movement, or jumping in the physical world.
+- Provide a stationary virtual movement alternative.
+- Avoid placing virtual obstacles in ways that could cause physical collisions.
+
+10. USER INTERFACE
+
+Create a polished, modern, immersive mobile gaming interface.
+
+Main screens:
+
+1. Splash Screen.
+2. First-Time Setup.
+3. Device Compatibility Check.
+4. Camera Permission Screen.
+5. Environment Scanning.
+6. Main Menu.
+7. Game Mode Selection.
+8. Live Reality Game View.
+9. Inventory.
+10. Mission Panel.
+11. Spatial Map.
+12. AI Assistant.
+13. Settings.
+14. Multiplayer Lobby.
+15. Performance Diagnostics.
+
+The main gameplay screen must prioritize the live camera view.
+
+Controls must be configurable and accessible.
+
+Use a modular HUD that can adapt to different screen sizes.
+
+11. PROJECT STRUCTURE
+
+Organize source code into separate modules:
+
+Core/
+AR/
+Reconstruction/
+ComputerVision/
+AI/
+Gameplay/
+GameModes/
+Movement/
+Rendering/
+Audio/
+Multiplayer/
+Persistence/
+Networking/
+UI/
+Security/
+Optimization/
+Diagnostics/
+Tests/
+
+Use clear namespaces, interfaces, dependency boundaries, and documented public APIs.
+
+Avoid giant monolithic classes.
+
+Avoid tightly coupled gameplay systems.
+
+12. DEVELOPMENT EXECUTION STRATEGY
+
+Build the project incrementally.
+
+PHASE 1:
+Create a compiling Unity Android project.
+
+PHASE 2:
+Implement a working live AR camera and session.
+
+PHASE 3:
+Implement plane detection, raycasting, anchors, and virtual object placement.
+
+PHASE 4:
+Implement physical movement tracking and virtual movement controls.
+
+PHASE 5:
+Implement environmental reconstruction and fallback paths.
+
+PHASE 6:
+Implement the 3D game environment and portal transitions.
+
+PHASE 7:
+Integrate on-device AI and environmental understanding.
+
+PHASE 8:
+Implement the twelve gameplay modules progressively.
+
+PHASE 9:
+Implement persistence and multiplayer.
+
+PHASE 10:
+Optimize, test, package, and prepare production builds.
+
+At every phase:
+
+- Compile.
+- Run automated tests.
+- Fix errors.
+- Validate device compatibility.
+- Document completed functionality.
+- Preserve working functionality before proceeding.
+
+13. TESTING REQUIREMENTS
+
+Create automated and manual tests for:
+
+- AR session startup.
+- Camera permission handling.
+- Tracking stability.
+- Plane detection.
+- Virtual object placement.
+- Anchor persistence.
+- Depth fallback.
+- Reconstruction quality.
+- Physical movement.
+- Virtual movement.
+- Tracking loss.
+- AI inference.
+- Scene restoration.
+- Memory management.
+- Thermal adaptation.
+- Network interruption.
+- Multiplayer synchronization.
+- Application lifecycle.
+- Android installation and launch.
+
+Do not mark a feature as complete merely because its UI exists.
+
+Every feature must have an implementation and a corresponding validation method.
+
+14. DELIVERY REQUIREMENTS
+
+Deliver:
+
+1. Complete Unity project.
+2. Full C# source code.
+3. Android-compatible package configuration.
+4. All required dependency manifests.
+5. Working Android APK.
+6. Android AAB build configuration.
+7. GitHub-ready repository.
+8. Build instructions.
+9. Installation instructions.
+10. Architecture documentation.
+11. API documentation.
+12. Test reports.
+13. Known limitations.
+14. Device compatibility report.
+15. Future development roadmap.
+
+Never fabricate build results.
+
+Never claim an APK works without successfully building and testing it.
+
+If a third-party API, SDK, or service requires credentials, provide a clear configuration process and a functional fallback wherever possible.
+
+15. DEFINITION OF DONE
+
+The first production-oriented milestone is complete only when:
+
+- The Android application installs and launches.
+- The live camera view works.
+- AR tracking works on a supported device.
+- The environment can be scanned.
+- Supported surfaces can be detected.
+- Virtual objects can be placed.
+- Physical movement updates the game position.
+- Virtual movement controls work.
+- Portal transitions work.
+- At least one complete playable game mode works.
+- Local save and restore work.
+- Unsupported features degrade gracefully.
+- Performance and stability tests pass.
+
+The remaining game modes and advanced AI capabilities must be delivered as separately testable milestones.
+
+FINAL DIRECTIVE
+
+Think like a principal software architect.
+
+Make technically realistic decisions.
+
+Prefer proven and maintainable technologies.
+
+Do not invent unsupported SDK capabilities.
+
+Do not substitute screenshots or mockups for functioning features.
+
+Do not leave critical modules as empty placeholders.
+
+When a feature cannot be fully implemented because of device, SDK, or service limitations, document the limitation and implement the best working alternative.
+
+Build REALITY WORLD AI as a modular, scalable, maintainable, Android-first Mixed Reality gaming platform.
+
+The ultimate objective is to make the player's real physical surroundings an interactive foundation for a persistent, intelligent, evolving virtual game world.

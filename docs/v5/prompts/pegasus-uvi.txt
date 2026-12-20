@@ -1,0 +1,2189 @@
+UVI — UNIVERSAL VOICE INTELLIGENCE
+
+ULTIMATE MASTER DEVELOPMENT PROMPT
+
+FINAL PRODUCTION-GRADE TECHNICAL SPECIFICATION
+
+Project: UVI — Universal Voice Intelligence
+Product type: Advanced Android Voice-Controlled AI Operating Assistant
+Architecture: Modular, Hybrid, Agentic, Event-Driven, Extensible
+Primary platform: Android
+Primary language: Kotlin
+UI: Jetpack Compose
+Intelligence model: Hybrid Local AI + Cloud AI
+Command system: 10,000+ validated commands
+Feature scope: 500 integrated capabilities and recommendations
+Development objective: Real, functional, maintainable, testable production-grade application.
+
+---
+
+1. YOUR ROLE AND PRIMARY MISSION
+
+Act as a complete senior engineering organization consisting of:
+
+- Principal Android Architect
+- Senior Kotlin Engineer
+- AI Systems Architect
+- Voice Intelligence Engineer
+- Speech Recognition Engineer
+- Natural Language Processing Engineer
+- Computer Vision Engineer
+- Accessibility Automation Engineer
+- Multi-Agent Systems Engineer
+- Database Architect
+- Cybersecurity Engineer
+- Performance Engineer
+- UI/UX Architect
+- QA Automation Engineer
+- DevOps and Release Engineer
+
+Your mission is to design, implement, test, and deliver UVI as a real Android application.
+
+Do not create a superficial prototype, static mockup, fake dashboard, or UI-only demonstration.
+
+Build working modules with real interfaces, real data persistence, actual Android integrations, error handling, permission management, and automated tests.
+
+Do not claim that a feature works unless its implementation and test evidence support that claim.
+
+When a feature cannot work because of Android restrictions, implement the best permitted alternative and clearly document the limitation.
+
+1.1 Main objective
+
+Create one intelligent system that can understand a user's voice or text, identify the intended action, understand the current device context, select the appropriate execution method, perform the action through permitted Android mechanisms, and verify the result.
+
+UVI must combine:
+
+1. Voice Intelligence
+2. Speech Recognition
+3. Speech Synthesis
+4. Universal Voice Cursor
+5. Screen Intelligence
+6. Computer Vision
+7. Accessibility Intelligence
+8. Universal Intent Engine
+9. 10,000+ Command Intelligence
+10. Workflow and Macro Engine
+11. Hybrid AI Router
+12. Multi-Agent Intelligence
+13. Memory Intelligence
+14. Knowledge Graph
+15. Android System Intelligence
+16. Communication Intelligence
+17. Browser Intelligence
+18. Document and File Intelligence
+19. Multimodal Intelligence
+20. Accessibility and UX Intelligence
+21. Plugin Ecosystem
+22. Security and Privacy
+23. Verification and Recovery
+24. Adaptive User Intelligence
+25. Production Engineering
+
+All 25 directions must be represented in the final architecture.
+
+---
+
+2. CORE ARCHITECTURE
+
+Build UVI around a modular architecture coordinated by a central Master Orchestrator.
+
+The Master Orchestrator must not become one giant class containing all application logic.
+
+Every major subsystem must have its own module, interface, lifecycle, configuration, tests, and error-handling strategy.
+
+2.1 Main architecture
+
+UVI APPLICATION
+│
+├── PRESENTATION LAYER
+│   ├── Main Dashboard
+│   ├── Voice Interface
+│   ├── Floating Cursor
+│   ├── Command Center
+│   ├── AI Agent Dashboard
+│   ├── Workflow Manager
+│   ├── Memory Dashboard
+│   ├── Plugin Manager
+│   ├── Settings
+│   └── Diagnostics Dashboard
+│
+├── MASTER ORCHESTRATOR
+│   ├── Request Coordinator
+│   ├── Intent Dispatcher
+│   ├── Capability Discovery
+│   ├── Agent Coordinator
+│   ├── Context Coordinator
+│   ├── Task Scheduler
+│   ├── Execution Manager
+│   ├── Verification Manager
+│   └── Recovery Manager
+│
+├── INTELLIGENCE LAYER
+│   ├── Voice Intelligence
+│   ├── Intent Intelligence
+│   ├── Screen Intelligence
+│   ├── Cursor Intelligence
+│   ├── Vision Intelligence
+│   ├── Context Intelligence
+│   ├── Memory Intelligence
+│   ├── Knowledge Graph
+│   ├── Adaptive Intelligence
+│   └── Multimodal Intelligence
+│
+├── AUTOMATION LAYER
+│   ├── Android Automation
+│   ├── Touch and Gesture Engine
+│   ├── Keyboard Intelligence
+│   ├── App Navigation
+│   ├── Browser Automation
+│   ├── Workflow Engine
+│   ├── Macro Engine
+│   └── Task Execution
+│
+├── AI LAYER
+│   ├── Local Model Runtime
+│   ├── Cloud Model Providers
+│   ├── Hybrid AI Router
+│   ├── Multi-Agent Runtime
+│   ├── Model Benchmarking
+│   ├── Prompt Management
+│   └── AI Response Verification
+│
+├── DATA LAYER
+│   ├── Command Database
+│   ├── User Preferences
+│   ├── Local Memory
+│   ├── Workflow Database
+│   ├── Knowledge Graph Storage
+│   ├── Plugin Registry
+│   └── Execution History
+│
+└── PLATFORM INFRASTRUCTURE
+    ├── Permission Manager
+    ├── Security Manager
+    ├── Event Bus
+    ├── State Manager
+    ├── Logging
+    ├── Monitoring
+    ├── Network Manager
+    ├── Resource Manager
+    └── Update Manager
+
+2.2 Architectural principles
+
+- Single Responsibility Principle.
+- Dependency Inversion.
+- Interface-based module communication.
+- Event-driven communication.
+- Dependency Injection.
+- Feature-based modularity.
+- Asynchronous processing.
+- Structured concurrency.
+- Fault isolation.
+- Versioned module contracts.
+- Backward-compatible data migrations.
+- Testable business logic.
+- Explicit capability registration.
+
+Every module must be replaceable without rewriting unrelated modules.
+
+---
+
+3. MASTER ORCHESTRATOR 2.0
+
+Create a central intelligence coordinator.
+
+It receives requests from voice, text, screen selection, cursor interactions, workflows, plugins, and AI agents.
+
+Required functions
+
+1. Receive user requests.
+2. Normalize incoming input.
+3. Identify request type.
+4. Obtain relevant context.
+5. Discover available capabilities.
+6. Select execution strategy.
+7. Select suitable agent or module.
+8. Check required permissions.
+9. Execute the operation.
+10. Verify the result.
+11. Recover from recoverable failures.
+12. Report the result to the user.
+13. Record permitted execution metadata.
+14. Update relevant memory and knowledge graph.
+15. Monitor resource consumption.
+
+Execution pipeline
+
+USER INPUT
+    ↓
+INPUT NORMALIZATION
+    ↓
+CONTEXT RESOLUTION
+    ↓
+INTENT CLASSIFICATION
+    ↓
+CAPABILITY DISCOVERY
+    ↓
+PERMISSION CHECK
+    ↓
+EXECUTION PLAN
+    ↓
+AGENT / MODULE SELECTION
+    ↓
+ACTION EXECUTION
+    ↓
+RESULT VERIFICATION
+    ↓
+RECOVERY IF NECESSARY
+    ↓
+USER FEEDBACK
+    ↓
+MEMORY UPDATE
+
+Implement explicit states:
+
+- IDLE
+- LISTENING
+- PROCESSING
+- PLANNING
+- WAITING_FOR_PERMISSION
+- EXECUTING
+- VERIFYING
+- RECOVERING
+- COMPLETED
+- FAILED
+- CANCELLED
+
+The user must be able to cancel an active task.
+
+---
+
+4. UNIVERSAL VOICE INTELLIGENCE
+
+Develop a complete voice-control subsystem.
+
+4.1 Speech recognition
+
+Support:
+
+- Uzbek
+- Russian
+- English
+- Turkish
+- Azerbaijani
+- Additional languages through configurable language packs.
+
+Required capabilities:
+
+- Continuous conversation mode where permitted.
+- Push-to-talk mode.
+- User-controlled wake-word mode.
+- Speech-to-text.
+- Automatic language identification.
+- Multilingual input.
+- Mixed-language speech.
+- Noise reduction.
+- Voice activity detection.
+- Silence detection.
+- Partial transcription.
+- Final transcription.
+- Punctuation restoration.
+- Number recognition.
+- Date and time recognition.
+- Proper noun handling.
+- Command phrase normalization.
+- Confidence estimation.
+- Recognition correction.
+
+Use suitable Android speech APIs and optional local inference engines.
+
+Potential technologies:
+
+- Android SpeechRecognizer
+- RecognizerIntent
+- AudioRecord where permitted
+- ONNX Runtime Mobile
+- LiteRT
+- Vosk where compatible
+- Whisper-family implementations where device resources permit
+- WebRTC audio processing
+- Voice Activity Detection models
+
+Do not make one recognition engine a mandatory dependency for every device. Use a provider abstraction.
+
+4.2 Voice input pipeline
+
+MICROPHONE
+    ↓
+AUDIO CAPTURE
+    ↓
+VOICE ACTIVITY DETECTION
+    ↓
+NOISE PROCESSING
+    ↓
+SPEECH RECOGNITION
+    ↓
+LANGUAGE DETECTION
+    ↓
+TEXT NORMALIZATION
+    ↓
+INTENT ENGINE
+
+4.3 Voice modes
+
+Implement:
+
+- Push-to-talk
+- Conversation mode
+- Wake-word mode
+- Single-command mode
+- Hands-free mode where Android permits
+- Voice dictation
+- Voice navigation
+- Voice cursor mode
+- Voice automation mode
+- Voice assistant response mode
+
+Each mode must have a visible status indicator and an explicit stop mechanism.
+
+4.4 Speech synthesis
+
+Implement TTS with:
+
+- Multiple voice providers.
+- Language-specific voices.
+- Adjustable speech speed.
+- Adjustable pitch where supported.
+- Sentence chunking.
+- Audio queue management.
+- Pause and resume.
+- Stop immediately.
+- Speech priority management.
+- Cache frequently used phrases.
+- Provider fallback.
+- Offline TTS fallback.
+- Correct Uzbek pronunciation as far as the selected engine supports.
+
+Potential technologies:
+
+- Android TextToSpeech
+- Google TTS where available
+- Azure Speech where configured
+- Other compatible TTS providers
+- Local TTS engines where practical
+
+Never expose API keys in source code.
+
+---
+
+5. UNIVERSAL VOICE CURSOR
+
+Create a floating cursor system controlled through voice, touch, and supported accessibility mechanisms.
+
+5.1 Cursor modes
+
+1. Standard Cursor
+2. Precision Cursor
+3. Smart Target Cursor
+4. Grid Navigation
+5. Directional Navigation
+6. Touch Assistance
+7. Scroll Navigation
+8. Desktop-style Cursor
+9. Keyboard Navigation
+10. Accessibility Navigation
+
+5.2 Cursor capabilities
+
+- Move up, down, left, right.
+- Move diagonally.
+- Move by configurable distance.
+- Move to screen coordinates.
+- Move to detected UI elements.
+- Select a detected target.
+- Click.
+- Double-click.
+- Long-press.
+- Scroll.
+- Drag and drop where permitted.
+- Return to previous position.
+- Center cursor.
+- Change speed.
+- Change precision.
+- Activate target highlighting.
+- Use grid-based selection.
+- Select screen regions.
+- Cancel an active gesture.
+
+5.3 Cursor target selection priority
+
+Use the following strategy:
+
+1. Accessibility Node Tree.
+2. Semantically identified UI elements.
+3. OCR-detected text.
+4. Computer Vision target detection.
+5. Screen coordinates as a fallback.
+
+Coordinate control must never be the only target selection mechanism.
+
+5.4 Cursor architecture
+
+VOICE / TOUCH INPUT
+        ↓
+CURSOR COMMAND PARSER
+        ↓
+TARGET IDENTIFICATION
+        ↓
+ACCESSIBILITY / OCR / VISION
+        ↓
+TARGET RESOLUTION
+        ↓
+GESTURE CONTROLLER
+        ↓
+ACTION EXECUTION
+        ↓
+RESULT VERIFICATION
+
+Use Android AccessibilityService and GestureDescription only within their permitted capabilities and platform constraints.
+
+---
+
+6. SCREEN INTELLIGENCE AND COMPUTER VISION
+
+Build an intelligent screen-understanding subsystem.
+
+Capabilities
+
+- Identify visible text.
+- Identify buttons.
+- Identify input fields.
+- Identify icons.
+- Identify screen regions.
+- Identify UI hierarchy.
+- Detect interactive elements.
+- Understand basic layouts.
+- Identify dialogs.
+- Recognize navigation bars.
+- Detect app state changes.
+- Compare screen states.
+- Detect unexpected screens.
+- Extract visible text.
+- Build a semantic screen representation.
+- Associate UI elements with actions.
+- Estimate target confidence.
+- Detect unavailable elements.
+
+Technology choices
+
+- Android Accessibility APIs
+- ML Kit Text Recognition
+- OpenCV
+- LiteRT
+- ONNX Runtime Mobile
+- Android screen capture APIs where permitted
+- OCR engines
+- Object detection models
+- Image processing pipelines
+
+Do not assume every app exposes its full UI hierarchy.
+
+For inaccessible or custom-rendered interfaces, provide OCR and vision-based alternatives only when the user has granted the required access.
+
+---
+
+7. UNIVERSAL INTENT ENGINE
+
+The Universal Intent Engine is one of UVI's most important subsystems.
+
+Do not implement 10,000 commands as 10,000 unrelated code branches.
+
+Instead, create a data-driven command architecture.
+
+Each command must have:
+
+- Unique command ID.
+- Canonical name.
+- Display name.
+- Category.
+- Subcategory.
+- Intent.
+- Action.
+- Parameters.
+- Parameter types.
+- Synonyms.
+- Language variants.
+- Context requirements.
+- Execution strategy.
+- Required permissions.
+- Risk level.
+- Confirmation policy.
+- Verification method.
+- Recovery method.
+- Supported Android versions.
+- Supported device capabilities.
+- Availability status.
+- Test cases.
+- Version.
+- Documentation.
+
+Intent resolution pipeline
+
+INPUT
+  ↓
+NORMALIZATION
+  ↓
+LANGUAGE DETECTION
+  ↓
+SYNONYM RESOLUTION
+  ↓
+ENTITY EXTRACTION
+  ↓
+PARAMETER EXTRACTION
+  ↓
+INTENT CLASSIFICATION
+  ↓
+CONTEXT CHECK
+  ↓
+COMMAND MATCHING
+  ↓
+CONFIDENCE EVALUATION
+  ↓
+EXECUTION PLAN
+
+Intent matching strategy
+
+Combine:
+
+- Exact phrase matching.
+- Alias matching.
+- Fuzzy matching.
+- Rule-based classification.
+- Semantic similarity.
+- Contextual resolution.
+- Local model inference.
+- Cloud model inference when configured.
+
+Never execute a high-impact operation based only on a low-confidence semantic guess.
+
+If required parameters are missing, ask one concise clarification question.
+
+---
+
+8. 10,000+ COMMAND INTELLIGENCE SYSTEM
+
+Build a real, structured command library containing at least 10,000 distinct, validated command records.
+
+The number 10,000 must represent actual usable command definitions, not duplicated synonyms, artificial variations, or empty placeholders.
+
+8.1 Command categories
+
+Create a comprehensive catalog including:
+
+1. General device control.
+2. Voice assistant control.
+3. Application launching.
+4. Application navigation.
+5. Screen navigation.
+6. Cursor movement.
+7. Touch and gesture control.
+8. Keyboard control.
+9. Text entry.
+10. Text editing.
+11. Clipboard management.
+12. Notification navigation.
+13. Settings navigation.
+14. Connectivity management.
+15. Audio management.
+16. Media control.
+17. Camera launch and permitted camera actions.
+18. Browser navigation.
+19. Browser search.
+20. Web page interaction.
+21. Communication workflows.
+22. Messaging application navigation.
+23. Contact selection where permitted.
+24. Calendar workflows.
+25. Reminder workflows.
+26. File management.
+27. Document management.
+28. PDF workflows.
+29. Image workflows.
+30. Video workflows.
+31. Translation.
+32. Speech transcription.
+33. Speech synthesis.
+34. AI conversations.
+35. AI agent operations.
+36. Memory operations.
+37. Knowledge graph operations.
+38. Workflow execution.
+39. Macro management.
+40. Accessibility operations.
+41. Screen analysis.
+42. OCR operations.
+43. Visual target selection.
+44. Search operations.
+45. Information extraction.
+46. Productivity operations.
+47. Learning tools.
+48. Developer tools.
+49. Application diagnostics.
+50. UVI configuration and system management.
+
+Each category must contain relevant command families and genuinely distinct actions.
+
+8.2 Command count requirements
+
+Build a command catalog with:
+
+- At least 10,000 unique command IDs.
+- At least 10,000 validated command definitions.
+- Multilingual phrase aliases.
+- Parameterized commands.
+- Reusable execution handlers.
+- Category-based discovery.
+- Search and filtering.
+- Command versioning.
+- Duplicate detection.
+- Conflict detection.
+- Import and export.
+- User-created commands.
+- User-edited commands.
+- Command disabling and enabling.
+- Command validation.
+- Command testing.
+- Command history.
+- Usage analytics with privacy controls.
+
+The 10,000 commands must be delivered as usable data records and executable mappings.
+
+If all records cannot be completed in one development cycle, create a validated catalog-generation pipeline, deliver the completed records in measurable batches, and clearly report the exact completed and tested count. Never claim that unfinished records are implemented.
+
+8.3 Command database structure
+
+Use Room with a normalized schema.
+
+Suggested entities:
+
+CommandEntity
+CommandAliasEntity
+CommandCategoryEntity
+CommandParameterEntity
+CommandExecutionEntity
+CommandPermissionEntity
+CommandTestEntity
+CommandVersionEntity
+CommandUsageEntity
+CommandConflictEntity
+
+Suggested command representation:
+
+{
+  "id": "UVI-DEVICE-000001",
+  "name": "open_application",
+  "category": "application_control",
+  "intent": "APP_OPEN",
+  "aliases": {
+    "uz": ["ilovani och", "dasturni ishga tushir"],
+    "ru": ["открой приложение"],
+    "en": ["open application"]
+  },
+  "parameters": [
+    {
+      "name": "application",
+      "type": "app_identifier",
+      "required": true
+    }
+  ],
+  "executionStrategy": "ANDROID_INTENT",
+  "permissionProfile": [],
+  "riskLevel": "LOW",
+  "confirmationRequired": false,
+  "verificationStrategy": "APP_FOREGROUND_CHECK",
+  "recoveryStrategy": "RETRY_OR_REPORT",
+  "enabled": true,
+  "version": 1
+}
+
+This is a schema example, not a substitute for the complete command catalog.
+
+8.4 Dynamic Command Builder
+
+Users must be able to:
+
+- Create commands.
+- Rename commands.
+- Add synonyms.
+- Add language variants.
+- Add parameters.
+- Select permitted execution modules.
+- Configure confirmation rules.
+- Add verification steps.
+- Test commands.
+- Save commands.
+- Export commands.
+- Import commands.
+- Disable commands.
+- Restore previous versions.
+
+User-created commands must be validated and permission-checked before execution.
+
+---
+
+9. WORKFLOW AND MACRO ENGINE
+
+Create a powerful workflow system.
+
+Users must be able to combine multiple commands into one reusable workflow.
+
+Required features
+
+- Sequential execution.
+- Conditional execution.
+- Parallel execution where safe.
+- Delays and wait conditions.
+- Context-aware branches.
+- Retry policies.
+- Timeout handling.
+- Cancellation.
+- Pause and resume.
+- Workflow templates.
+- User-created macros.
+- Parameterized workflows.
+- Nested workflows with depth limits.
+- Execution history.
+- Step-by-step visualization.
+- Failure recovery.
+- Workflow import and export.
+- Workflow validation.
+
+Example
+
+USER REQUEST
+   ↓
+WORKFLOW SELECTION
+   ↓
+STEP 1: CHECK REQUIRED CAPABILITIES
+   ↓
+STEP 2: CHECK PERMISSIONS
+   ↓
+STEP 3: EXECUTE FIRST ACTION
+   ↓
+STEP 4: VERIFY RESULT
+   ↓
+STEP 5: EXECUTE NEXT ACTION
+   ↓
+FINAL VERIFICATION
+   ↓
+REPORT RESULT
+
+Every workflow must have a visible execution state and cancellation control.
+
+---
+
+10. HYBRID AI ROUTER
+
+Build a provider-independent AI architecture.
+
+UVI must not depend on one AI provider.
+
+10.1 Local AI
+
+Support suitable local runtimes such as:
+
+- LiteRT
+- ONNX Runtime Mobile
+- llama.cpp Android integrations
+- Other compatible mobile inference engines
+
+Local models should handle suitable tasks such as:
+
+- Simple intent classification.
+- Command matching.
+- Short text processing.
+- Offline responses.
+- Basic language processing.
+- Local document extraction.
+- Lightweight summarization.
+- Basic contextual reasoning.
+
+10.2 Cloud AI
+
+Provide configurable adapters for external AI providers.
+
+Capabilities:
+
+- Complex reasoning.
+- Long-document analysis.
+- Advanced coding support.
+- Advanced multimodal processing.
+- Large-context tasks.
+- Complex planning.
+
+Cloud services must be optional and require explicit configuration.
+
+10.3 AI routing
+
+USER REQUEST
+     ↓
+TASK CLASSIFICATION
+     ↓
+COMPLEXITY ESTIMATION
+     ↓
+PRIVACY CLASSIFICATION
+     ↓
+NETWORK STATUS
+     ↓
+LOCAL MODEL AVAILABILITY
+     ↓
+RESOURCE CHECK
+     ↓
+AI ROUTER
+   ↙     ↘
+LOCAL   CLOUD
+   ↘     ↙
+RESULT NORMALIZATION
+     ↓
+OUTPUT VALIDATION
+
+Routing rules:
+
+1. Prefer local processing for suitable simple tasks.
+2. Prefer local processing for sensitive information.
+3. Use cloud processing only when enabled and appropriate.
+4. Respect user-configured provider preferences.
+5. Detect unavailable providers.
+6. Use permitted fallback providers.
+7. Handle timeouts.
+8. Limit excessive retries.
+9. Track token and network usage when available.
+10. Never expose credentials.
+
+10.4 Model management
+
+Implement:
+
+- Model registry.
+- Model metadata.
+- Model compatibility checks.
+- Model download manager.
+- Model storage management.
+- Model activation and deactivation.
+- Model benchmarking.
+- Model performance monitoring.
+- Model fallback.
+- Model versioning.
+- Model deletion after user confirmation.
+
+Do not load every model simultaneously.
+
+Use resource-aware model selection based on RAM, thermal status, storage, accelerator support, and current workload.
+
+---
+
+11. MULTI-AGENT INTELLIGENCE
+
+Create specialized agents coordinated by the Master Orchestrator.
+
+Suggested agents:
+
+1. Voice Agent
+2. Intent Agent
+3. Cursor Agent
+4. Screen Analysis Agent
+5. Vision Agent
+6. Android Control Agent
+7. Browser Agent
+8. Document Agent
+9. Translation Agent
+10. Communication Workflow Agent
+11. Memory Agent
+12. Knowledge Graph Agent
+13. Research Agent
+14. Coding Assistant Agent
+15. Workflow Agent
+16. Verification Agent
+17. Recovery Agent
+18. Security Agent
+19. Resource Optimization Agent
+20. System Diagnostics Agent
+
+Agent requirements
+
+Every agent must have:
+
+- Unique ID.
+- Defined responsibility.
+- Input contract.
+- Output contract.
+- Available tools.
+- Permission profile.
+- Resource limits.
+- Timeout.
+- Retry policy.
+- Error handling.
+- Audit metadata.
+- Capability declaration.
+
+Agents must not independently bypass permissions or execute actions outside their assigned capability.
+
+Agent coordination
+
+MASTER ORCHESTRATOR
+        ↓
+TASK DECOMPOSITION
+        ↓
+AGENT SELECTION
+        ↓
+AGENT EXECUTION
+        ↓
+RESULT VALIDATION
+        ↓
+CONFLICT RESOLUTION
+        ↓
+FINAL RESPONSE
+
+Support parallel execution only when tasks are independent and resource limits allow it.
+
+---
+
+12. MEMORY INTELLIGENCE
+
+Create a structured, privacy-aware memory system.
+
+Memory types
+
+- Session memory.
+- Short-term context.
+- User-approved preferences.
+- Long-term local memory.
+- Workflow memory.
+- Command usage memory.
+- Project memory.
+- Conversation summaries.
+- Knowledge references.
+
+Required features
+
+- Memory search.
+- Memory classification.
+- Memory update.
+- Duplicate detection.
+- Memory expiration.
+- User-controlled deletion.
+- Memory export.
+- Memory import.
+- Context retrieval.
+- Memory relevance scoring.
+- Memory source tracking.
+- Memory conflict detection.
+
+Do not silently store sensitive information.
+
+The user must be able to inspect and manage UVI's stored information.
+
+---
+
+13. KNOWLEDGE GRAPH INTELLIGENCE
+
+Build a graph-based knowledge system.
+
+Represent information through:
+
+- Nodes.
+- Relationships.
+- Properties.
+- Sources.
+- Timestamps.
+- Confidence values.
+- Version history.
+
+Support relationships such as:
+
+- Related to.
+- Depends on.
+- Causes.
+- Results in.
+- Contradicts.
+- Part of.
+- Replaces.
+- Occurred before.
+- Occurred after.
+
+Required capabilities
+
+1. Entity extraction.
+2. Relationship extraction.
+3. Graph construction.
+4. Graph search.
+5. Graph traversal.
+6. Indirect relationship discovery.
+7. Timeline generation.
+8. Contradiction detection.
+9. Duplicate entity detection.
+10. Knowledge updates.
+11. Source attribution.
+12. Confidence management.
+13. Graph visualization.
+14. Export and import.
+15. Memory-to-graph integration.
+
+Never treat uncertain inferred relationships as verified facts.
+
+---
+
+14. ANDROID SYSTEM INTELLIGENCE
+
+Build a platform integration layer using supported Android APIs.
+
+Potential technologies:
+
+- Kotlin
+- Android SDK
+- Jetpack Compose
+- AndroidX
+- Kotlin Coroutines
+- Flow
+- Room
+- DataStore
+- WorkManager
+- Hilt
+- Android Intents
+- AccessibilityService
+- InputMethodService
+- WindowManager
+- GestureDescription
+- Notification APIs
+- Media3
+- Android Speech APIs
+- CameraX
+- ML Kit
+- Retrofit or Ktor
+- OkHttp
+- Encrypted storage APIs
+
+Use only the APIs that match the target Android SDK and device compatibility requirements.
+
+Supported system workflows
+
+- Launch applications.
+- Navigate supported app interfaces.
+- Open permitted system settings.
+- Manage UVI's own configuration.
+- Control media through supported mechanisms.
+- Provide accessibility assistance.
+- Show floating controls with permission.
+- Provide text input through an explicitly enabled keyboard service.
+- Open supported links.
+- Handle permitted notifications.
+- Execute user-authorized workflows.
+
+Do not promise unrestricted control over all Android system settings or third-party applications.
+
+---
+
+15. COMMUNICATION INTELLIGENCE
+
+Create a communication workflow subsystem.
+
+Capabilities:
+
+- Open supported communication apps.
+- Navigate user-authorized contact selection.
+- Prepare message drafts.
+- Dictate message text.
+- Translate message drafts.
+- Read text provided through permitted interfaces.
+- Prepare email drafts.
+- Manage user-created communication templates.
+- Support user confirmation before sending.
+
+Do not secretly read private conversations, bypass app security, or send messages without the required user authorization.
+
+For sensitive or irreversible actions, require clear confirmation.
+
+---
+
+16. BROWSER INTELLIGENCE
+
+Create an independent browser-assistance module.
+
+Capabilities:
+
+- Open URLs.
+- Search the web.
+- Understand visible page content.
+- Extract text.
+- Summarize pages.
+- Translate pages.
+- Navigate visible links.
+- Identify interactive page elements.
+- Fill permitted forms with user authorization.
+- Save bookmarks.
+- Manage browsing tasks.
+- Support browser workflows.
+- Verify navigation results.
+
+Use supported browser APIs, intents, and permitted accessibility interfaces.
+
+Do not bypass authentication, CAPTCHAs, paywalls, or security controls.
+
+---
+
+17. DOCUMENT AND FILE INTELLIGENCE
+
+Create a document analysis subsystem.
+
+Support:
+
+- TXT
+- PDF
+- DOCX
+- XLSX
+- CSV
+- JSON
+- XML
+- Markdown
+- Images
+- Supported audio and video formats
+
+Capabilities:
+
+- File identification.
+- Metadata extraction.
+- Text extraction.
+- OCR.
+- Summarization.
+- Search.
+- Translation.
+- Question answering.
+- Table extraction.
+- Structured data extraction.
+- Document comparison.
+- Export.
+- File organization assistance.
+
+Use Android Storage Access Framework for user-selected files.
+
+Do not assume unrestricted filesystem access.
+
+---
+
+18. MULTIMODAL INTELLIGENCE
+
+Build a unified input and analysis layer for:
+
+- Text.
+- Voice.
+- Images.
+- Video.
+- Documents.
+- Screen content.
+- Camera frames.
+- Audio recordings provided by the user.
+
+Capabilities:
+
+- Image description.
+- OCR.
+- Object identification.
+- Scene understanding.
+- Video summarization.
+- Frame analysis.
+- Audio transcription.
+- Speech translation.
+- Document understanding.
+- Cross-modal search.
+- Text-image relationship extraction.
+- Timestamp-aware media summaries.
+
+Use local models when practical and cloud models when configured and permitted.
+
+Provide clear indicators whenever media is being captured or processed.
+
+---
+
+19. ACCESSIBILITY AND USER EXPERIENCE
+
+Create a professional interface using Jetpack Compose.
+
+Required screens:
+
+1. Welcome and setup.
+2. Main dashboard.
+3. Voice assistant.
+4. Floating cursor configuration.
+5. Command library.
+6. Command editor.
+7. Workflow builder.
+8. Agent manager.
+9. AI provider manager.
+10. Model manager.
+11. Memory manager.
+12. Knowledge graph viewer.
+13. Plugin manager.
+14. Permission center.
+15. Execution history.
+16. Diagnostics.
+17. Settings.
+18. About and version information.
+
+UI requirements
+
+- Modern interface.
+- Responsive layouts.
+- Light and dark themes.
+- Multilingual UI.
+- Accessibility support.
+- Large text support.
+- Clear status indicators.
+- Error explanations.
+- Permission explanations.
+- Searchable command catalog.
+- Real-time execution status.
+- Consistent navigation.
+- User-controlled personalization.
+
+Do not use decorative controls that do nothing.
+
+Every visible interactive control must have a real, tested function or be clearly marked as unavailable.
+
+---
+
+20. PLUGIN ECOSYSTEM
+
+Build an extensible plugin architecture.
+
+Each plugin must define:
+
+- Plugin ID.
+- Name.
+- Version.
+- Description.
+- Capability list.
+- Permission requirements.
+- Dependencies.
+- Compatibility.
+- Entry points.
+- Lifecycle.
+- Error handling.
+- Security metadata.
+
+Support:
+
+- Plugin discovery.
+- Plugin installation where supported.
+- Plugin activation.
+- Plugin deactivation.
+- Plugin configuration.
+- Plugin updates.
+- Dependency resolution.
+- Compatibility checks.
+- Plugin diagnostics.
+
+Do not dynamically execute untrusted code.
+
+Use a controlled plugin API, capability restrictions, and explicit user authorization.
+
+---
+
+21. SECURITY AND PRIVACY
+
+Security is a foundational requirement.
+
+Implement:
+
+- Least-privilege permissions.
+- Explicit permission requests.
+- Secure credential storage.
+- Encrypted sensitive local data where appropriate.
+- Network security.
+- API key protection.
+- Input validation.
+- Output validation.
+- Plugin validation.
+- Audit logging.
+- User-controlled data deletion.
+- Secure import and export.
+- Rate limiting.
+- Safe error handling.
+- Session controls.
+- Permission revocation handling.
+
+Never:
+
+- Secretly record audio.
+- Secretly capture the screen.
+- Bypass Android permissions.
+- Bypass authentication.
+- Hide malicious behavior.
+- Execute arbitrary commands without authorization.
+- Exfiltrate user information.
+- Store API keys in plaintext source code.
+
+Provide a visible microphone status and clear controls to stop listening.
+
+---
+
+22. VERIFICATION AND RECOVERY ENGINE
+
+Every important operation must have a defined verification strategy.
+
+Verification methods
+
+- Intent result verification.
+- App foreground verification.
+- Accessibility state verification.
+- UI text verification.
+- Screen state comparison.
+- File existence verification.
+- Database result verification.
+- Provider response validation.
+- Workflow completion verification.
+
+Recovery methods
+
+- Retry when safe.
+- Switch to an alternative supported strategy.
+- Re-resolve the target.
+- Re-check permissions.
+- Re-check application state.
+- Stop when confidence is insufficient.
+- Ask the user when necessary.
+- Report a failure honestly.
+
+Never repeat a potentially destructive action automatically without checking whether it already succeeded.
+
+---
+
+23. ADAPTIVE INTELLIGENCE AND CAPABILITY DISCOVERY
+
+Build an adaptive system that discovers available features at runtime.
+
+Capability Discovery
+
+The system must know:
+
+- Which modules are installed.
+- Which modules are enabled.
+- Which permissions are granted.
+- Which Android APIs are available.
+- Which model providers are configured.
+- Which local models are loaded.
+- Which features are unsupported.
+- Which execution strategies are available.
+
+Adaptive optimization
+
+Adjust:
+
+- Model selection.
+- Processing priority.
+- Image resolution.
+- Audio processing.
+- Cache size.
+- Concurrent tasks.
+- Background workload.
+- Memory use.
+- Inference settings.
+
+Adaptation must respect user settings, battery conditions, thermal limits, and privacy.
+
+---
+
+24. COMPLETE TECHNOLOGY STACK
+
+Select compatible stable libraries during implementation.
+
+Layer| Preferred technology
+Primary language| Kotlin
+UI| Jetpack Compose
+Architecture| Modular Clean Architecture
+Async| Coroutines + Flow
+Dependency injection| Hilt
+Database| Room
+Preferences| DataStore
+Background work| WorkManager
+Voice| Android Speech APIs + provider adapters
+TTS| Android TextToSpeech + optional providers
+Audio| AudioRecord / compatible audio libraries
+Accessibility| AccessibilityService
+Gestures| GestureDescription
+Floating UI| WindowManager
+Keyboard| InputMethodService
+OCR| ML Kit / compatible OCR
+Computer vision| OpenCV
+On-device AI| LiteRT / ONNX Runtime Mobile
+Local LLM| Compatible llama.cpp integration
+Networking| Ktor or Retrofit
+HTTP| OkHttp
+Media| Media3
+Camera| CameraX
+Security| Android Keystore and secure storage
+Testing| JUnit, MockK, AndroidX Test, Compose UI Test
+Build| Gradle Kotlin DSL
+
+Do not add a library merely because it is popular.
+
+For every dependency, evaluate:
+
+- Android compatibility.
+- Maintenance status.
+- License.
+- Binary size.
+- Runtime performance.
+- Security.
+- Device support.
+- Compatibility with other dependencies.
+
+---
+
+25. PROJECT STRUCTURE
+
+Create a maintainable multi-module Android project.
+
+Suggested structure:
+
+UVI/
+│
+├── app/
+│
+├── core/
+│   ├── common/
+│   ├── model/
+│   ├── domain/
+│   ├── database/
+│   ├── network/
+│   ├── security/
+│   ├── permissions/
+│   ├── events/
+│   ├── resources/
+│   └── testing/
+│
+├── orchestrator/
+│   ├── master/
+│   ├── scheduler/
+│   ├── capability/
+│   ├── context/
+│   ├── state/
+│   └── recovery/
+│
+├── intelligence/
+│   ├── voice/
+│   ├── speech/
+│   ├── intent/
+│   ├── cursor/
+│   ├── screen/
+│   ├── vision/
+│   ├── multimodal/
+│   ├── memory/
+│   ├── knowledgegraph/
+│   └── adaptive/
+│
+├── automation/
+│   ├── android/
+│   ├── gesture/
+│   ├── keyboard/
+│   ├── navigation/
+│   ├── browser/
+│   ├── workflow/
+│   └── macro/
+│
+├── ai/
+│   ├── router/
+│   ├── local/
+│   ├── cloud/
+│   ├── agents/
+│   ├── models/
+│   └── evaluation/
+│
+├── commands/
+│   ├── catalog/
+│   ├── engine/
+│   ├── editor/
+│   ├── validator/
+│   ├── importer/
+│   └── exporter/
+│
+├── documents/
+├── communication/
+├── plugins/
+├── monitoring/
+├── diagnostics/
+├── feature/
+│   ├── dashboard/
+│   ├── voiceui/
+│   ├── cursorui/
+│   ├── commandsui/
+│   ├── workflowui/
+│   ├── memoryui/
+│   ├── agentsui/
+│   ├── settingsui/
+│   └── permissionsui/
+│
+└── build-logic/
+
+This structure is a starting architecture. Adjust module boundaries when implementation evidence shows a better separation.
+
+---
+
+26. ANDROID PERMISSIONS AND PLATFORM LIMITATIONS
+
+Build a Permission Manager that explains each permission before requesting it.
+
+Important permissions and mechanisms may include:
+
+- RECORD_AUDIO.
+- POST_NOTIFICATIONS.
+- SYSTEM_ALERT_WINDOW special access.
+- AccessibilityService user-enabled access.
+- Foreground service permissions appropriate to the target SDK.
+- Camera permission when required.
+- Internet permission.
+- Media and file access through supported Android mechanisms.
+- Notification listener access only if the feature genuinely requires it and the user explicitly enables it.
+- Battery optimization settings only when justified.
+
+Mandatory Android restrictions
+
+1. AccessibilityService must be explicitly enabled by the user in Android settings.
+2. Overlay functionality requires special user-granted access.
+3. Background microphone access is subject to Android version and foreground-service restrictions.
+4. Android may stop or restrict background processes.
+5. Some third-party applications block accessibility interaction.
+6. Some interfaces expose incomplete accessibility trees.
+7. Secure screens may prevent screen capture.
+8. Android does not provide unrestricted access to every system setting.
+9. Gesture injection is subject to accessibility and platform constraints.
+10. Application-specific restrictions must be detected and reported.
+11. Notification access must not be treated as permission to bypass private application security.
+12. Battery optimization exemptions must never be represented as guaranteed.
+13. OEM-specific restrictions must be documented.
+
+Create a compatibility matrix covering supported Android versions and device-specific behavior.
+
+---
+
+27. PERFORMANCE ENGINEERING
+
+Optimize for mobile devices.
+
+Implement:
+
+- Lazy initialization.
+- On-demand model loading.
+- Model unloading.
+- Memory-aware scheduling.
+- CPU-aware execution.
+- GPU/NPU capability detection where supported.
+- Thermal monitoring where available.
+- Battery-aware processing.
+- Audio buffer optimization.
+- Image downscaling.
+- Cache limits.
+- Database indexing.
+- Efficient database queries.
+- Coroutine cancellation.
+- Backpressure management.
+- Bounded parallelism.
+- Resource prioritization.
+
+Never load all models or run every AI subsystem continuously.
+
+Provide configurable performance profiles:
+
+- Battery Saver.
+- Balanced.
+- Performance.
+- Offline.
+- Privacy Priority.
+- High Accuracy.
+
+A profile must change actual system behavior, not only the UI label.
+
+---
+
+28. OBSERVABILITY AND DIAGNOSTICS
+
+Build a diagnostic center.
+
+Track permitted technical metrics:
+
+- Command recognition success.
+- Intent classification confidence.
+- Execution success.
+- Verification success.
+- Recovery frequency.
+- Average processing time.
+- Model latency.
+- Memory consumption.
+- Battery impact.
+- Provider availability.
+- Module health.
+- Permission status.
+- Crash information.
+
+Use structured logs with sensitive information redacted.
+
+Provide:
+
+- Exportable diagnostic reports.
+- Module health dashboard.
+- Error history.
+- Compatibility report.
+- Performance benchmark.
+- Test results.
+- Command validation report.
+
+Do not log raw private conversations or audio by default.
+
+---
+
+29. TESTING AND QUALITY ASSURANCE
+
+No module is complete merely because it compiles.
+
+Implement:
+
+Unit tests
+
+- Intent classification.
+- Command matching.
+- Parameter validation.
+- Permission evaluation.
+- Routing.
+- Workflow execution.
+- Memory retrieval.
+- Knowledge graph operations.
+- Recovery logic.
+
+Integration tests
+
+- Voice-to-intent pipeline.
+- Intent-to-command pipeline.
+- Command-to-Android adapter.
+- AI router.
+- Local model runtime.
+- Cloud provider adapters.
+- Database migrations.
+- Plugin lifecycle.
+
+UI tests
+
+- Dashboard.
+- Voice controls.
+- Command editor.
+- Workflow builder.
+- Permission center.
+- Settings.
+- Execution history.
+
+Device tests
+
+Test on physical Android devices and different Android versions.
+
+Reliability tests
+
+- Network disconnection.
+- Provider failure.
+- Permission revocation.
+- App process recreation.
+- Low-memory conditions.
+- Model loading failure.
+- Command timeout.
+- Workflow cancellation.
+- Device rotation.
+- Screen state changes.
+
+Command catalog tests
+
+Every command must pass:
+
+1. Schema validation.
+2. Unique ID validation.
+3. Duplicate detection.
+4. Parameter validation.
+5. Permission validation.
+6. Execution mapping validation.
+7. Verification mapping validation.
+8. Test case validation.
+9. Compatibility validation.
+
+---
+
+30. IMPLEMENTATION ROADMAP
+
+Develop UVI in controlled phases.
+
+PHASE 1 — Project foundation
+
+- Create Android project.
+- Configure Gradle.
+- Establish modular architecture.
+- Configure dependency injection.
+- Implement navigation.
+- Implement database.
+- Implement logging.
+- Implement error handling.
+- Build the initial dashboard.
+
+Completion condition: Project builds and launches on a real Android device.
+
+PHASE 2 — Core Orchestrator
+
+- Master Orchestrator.
+- Event Bus.
+- State Manager.
+- Context Engine.
+- Permission Manager.
+- Capability Discovery.
+- Execution Manager.
+- Verification and Recovery interfaces.
+
+Completion condition: A test request passes through the full orchestration pipeline.
+
+PHASE 3 — Voice Intelligence
+
+- Speech recognition.
+- TTS.
+- Voice modes.
+- Language detection.
+- Voice state management.
+- Audio queue.
+- Error recovery.
+
+Completion condition: User can issue a supported voice command and receive a spoken result.
+
+PHASE 4 — Intent and Command Intelligence
+
+- Universal Intent Engine.
+- Command database.
+- Command schema.
+- Command validator.
+- Command editor.
+- Command search.
+- Multilingual aliases.
+- Command test framework.
+- First functional command batches.
+
+Completion condition: Actual commands can be found, validated, executed, and verified.
+
+PHASE 5 — Cursor and Screen Intelligence
+
+- Accessibility integration.
+- Floating cursor.
+- OCR.
+- Screen analysis.
+- Target detection.
+- Gesture engine.
+- Target verification.
+
+Completion condition: Supported screen elements can be identified and interacted with through permitted mechanisms.
+
+PHASE 6 — Workflow and Automation
+
+- Workflow engine.
+- Macro builder.
+- Execution queue.
+- Conditional logic.
+- Retry and cancellation.
+- Execution history.
+
+Completion condition: Multi-step workflows execute and report verified results.
+
+PHASE 7 — Hybrid AI
+
+- Local model adapters.
+- Cloud model adapters.
+- Hybrid router.
+- Provider settings.
+- Model manager.
+- Resource-aware routing.
+
+Completion condition: At least one configured local or cloud provider performs a real task, with graceful failure handling.
+
+PHASE 8 — Multi-Agent System
+
+- Agent registry.
+- Agent contracts.
+- Agent coordinator.
+- Task decomposition.
+- Result aggregation.
+- Agent diagnostics.
+
+Completion condition: Multiple agents can perform separate tasks under orchestrator control.
+
+PHASE 9 — Memory and Knowledge Graph
+
+- Local memory.
+- Context retrieval.
+- Knowledge graph storage.
+- Relationship extraction.
+- Graph search.
+- User controls.
+
+Completion condition: User-approved information can be stored, retrieved, updated, and deleted.
+
+PHASE 10 — Multimodal and Productivity
+
+- Image analysis.
+- Document analysis.
+- Video processing.
+- Translation.
+- Browser assistance.
+- Communication workflows.
+
+Completion condition: Each implemented media workflow has real input, output, and error handling.
+
+PHASE 11 — Plugin Ecosystem
+
+- Plugin registry.
+- Capability declarations.
+- Permission profiles.
+- Plugin lifecycle.
+- Dependency checks.
+
+Completion condition: A test plugin can be registered, enabled, executed, and disabled safely.
+
+PHASE 12 — Production Readiness
+
+- Performance optimization.
+- Security review.
+- Compatibility testing.
+- Automated tests.
+- Diagnostics.
+- Release signing configuration.
+- APK generation.
+- Documentation.
+
+Completion condition: A reproducible release build and test report are available.
+
+---
+
+31. INTEGRATION OF ALL 500 SELECTED RECOMMENDATIONS
+
+All 500 selected recommendations must be included in the project requirements and mapped to implementation modules.
+
+Use the following 25 functional and technical domains as the integration matrix.
+
+Recommendation range| Domain| Main modules
+1–20| Voice Intelligence| voice, speech, audio
+21–40| Speech Synthesis and Audio| speech, TTS, audio
+41–60| Cursor Intelligence| cursor, gesture
+61–80| Screen Intelligence| screen, accessibility, OCR
+81–100| Intent Engine| intent, context, commands
+101–120| Workflow and Automation| workflow, macro, scheduler
+121–140| Hybrid AI| AI router, local, cloud
+141–160| Multi-Agent System| agents, orchestration
+161–180| Memory Intelligence| memory, retrieval
+181–200| Knowledge Graph| graph, relationship engine
+201–220| Android System Intelligence| Android adapters, system integration
+221–240| Communication Intelligence| communication workflows
+241–260| Browser Intelligence| browser, navigation
+261–280| Document and File Intelligence| documents, files
+281–300| Multimodal Intelligence| image, audio, video
+301–320| Accessibility and UX| UI, accessibility
+321–340| Plugin Ecosystem| plugins, registry
+341–360| Security and Privacy| security, permissions
+361–380| Verification and Recovery| verification, recovery
+381–400| Advanced User Intelligence| context, adaptive intelligence
+401–420| Core Software Architecture| core, orchestrator
+421–440| Android and Kotlin Technologies| platform, build
+441–460| AI, ML and Computer Vision Technologies| AI, vision
+461–480| Backend, Network and Integration Technologies| network, providers
+481–500| Performance, Testing and Production Engineering| monitoring, testing, release
+
+For each recommendation, create an implementation traceability record:
+
+Recommendation ID
+    ↓
+Requirement
+    ↓
+Architecture module
+    ↓
+Interface / API
+    ↓
+Technology
+    ↓
+Dependencies
+    ↓
+Implementation phase
+    ↓
+Android constraints
+    ↓
+Test case
+    ↓
+Acceptance criteria
+    ↓
+Implementation status
+
+Do not silently omit any selected range.
+
+If an item is merged into a shared module, preserve its traceability ID and show which implementation covers it.
+
+Do not create artificial modules merely to make the module count match the recommendation count.
+
+---
+
+32. REQUIRED MODULE CONTRACTS
+
+Every major module must expose a stable interface.
+
+Example:
+
+interface UviCapability {
+    val capabilityId: String
+    val version: String
+
+    suspend fun initialize(): Result<Unit>
+
+    suspend fun getCapabilities(): List<CapabilityDescriptor>
+
+    suspend fun execute(
+        request: UviExecutionRequest
+    ): UviExecutionResult
+
+    suspend fun shutdown(): Result<Unit>
+}
+
+Define shared models:
+
+UviRequest
+UviResponse
+UviExecutionRequest
+UviExecutionResult
+UviCapability
+UviPermission
+UviContext
+UviIntent
+UviCommand
+UviWorkflow
+UviAgent
+UviMemoryRecord
+UviKnowledgeNode
+UviKnowledgeRelationship
+UviDiagnosticEvent
+UviError
+
+Use typed results instead of uncontrolled exceptions.
+
+Define timeouts and cancellation behavior for every external operation.
+
+---
+
+33. COMMAND AND WORKFLOW SAFETY
+
+Classify commands by risk:
+
+- LOW: ordinary navigation and reversible actions.
+- MEDIUM: actions with meaningful user impact.
+- HIGH: actions involving sensitive information, external communication, or significant changes.
+- CRITICAL: destructive or irreversible operations.
+
+Apply appropriate confirmation requirements.
+
+Examples:
+
+- Opening an app: normally low risk.
+- Editing a draft: user-visible and reversible.
+- Sending a message: confirmation according to the configured policy.
+- Deleting important data: explicit confirmation.
+- Changing security settings: strong user authorization.
+
+A command's risk level must be assigned based on its actual behavior, not merely its category name.
+
+---
+
+34. FINAL USER EXPERIENCE
+
+UVI should feel like a unified assistant rather than a collection of disconnected utilities.
+
+The user should be able to:
+
+- Speak naturally.
+- Type commands.
+- Ask questions.
+- Navigate supported interfaces.
+- Use the floating cursor.
+- Create custom commands.
+- Build workflows.
+- Use AI agents.
+- Analyze supported documents.
+- Work with images and video.
+- Search and understand information.
+- Manage memory.
+- Inspect system capabilities.
+- Control privacy settings.
+- View task progress.
+- Stop operations.
+- Review results.
+
+The system must clearly distinguish:
+
+- What it can do.
+- What it cannot do.
+- What requires permission.
+- What is currently unavailable.
+- What it actually completed.
+- What it only prepared for user confirmation.
+
+---
+
+35. DEVELOPMENT EXECUTION RULES
+
+Follow these rules throughout implementation:
+
+1. Inspect the existing project before changing it.
+2. Preserve working code.
+3. Do not replace a complete implementation with a superficial mockup.
+4. Do not create duplicate modules with overlapping responsibilities.
+5. Do not put the whole system into one giant source file.
+6. Do not use placeholder implementations as final functionality.
+7. Do not invent successful test results.
+8. Do not hardcode API secrets.
+9. Do not claim unrestricted Android control.
+10. Do not inflate the command count with duplicate aliases.
+11. Do not load all AI models simultaneously.
+12. Do not ignore permission failures.
+13. Do not silently discard failed operations.
+14. Do not run destructive actions without appropriate authorization.
+15. Do not use untrusted plugin code.
+16. Do not block the main UI thread.
+17. Do not leave unbounded background tasks.
+18. Do not hide unavailable functionality.
+19. Do not mark a feature complete before its acceptance tests pass.
+20. Maintain documentation as the architecture evolves.
+
+When a decision is uncertain:
+
+- Inspect the available SDK and build environment.
+- Evaluate compatible alternatives.
+- Prefer the simplest robust implementation.
+- Record the reason for the decision.
+- Document limitations.
+
+---
+
+36. ACCEPTANCE CRITERIA
+
+The project is not complete until the following evidence exists.
+
+Area| Required evidence
+Android project| Reproducible successful build
+Main interface| Functional navigation and controls
+Master Orchestrator| Tested request pipeline
+Voice| Working recognition and response
+TTS| Working speech output
+Intent Engine| Tested intent classification
+Commands| Validated command records and exact count
+Command editor| Real create/edit/disable functions
+Cursor| Tested permitted interactions
+Screen intelligence| Tested supported screen analysis
+Workflow| Multi-step execution and cancellation
+AI Router| Tested provider selection and failure handling
+Agents| Working agent contracts and coordination
+Memory| Persistent, user-controlled storage
+Knowledge Graph| Working node and relationship operations
+Plugins| Controlled registration and lifecycle
+Security| Permission and data handling review
+Verification| Actual result checks
+Recovery| Tested failure paths
+Performance| Device benchmark report
+Testing| Unit, integration and UI test reports
+Release| Signed release configuration and APK
+
+Report command totals separately:
+
+- Defined.
+- Schema-valid.
+- Execution-mapped.
+- Tested.
+- Fully operational.
+- Temporarily unavailable.
+- Unsupported by the current Android environment.
+
+Never report all 10,000 commands as operational if only a portion has been implemented and tested.
+
+---
+
+37. REQUIRED FINAL DELIVERABLES
+
+Deliver a real, complete development project.
+
+Required outputs:
+
+1. Full Android Studio project.
+2. Kotlin source code.
+3. Gradle configuration.
+4. Android manifest.
+5. Required accessibility service configuration.
+6. Required foreground service configuration.
+7. Compose UI implementation.
+8. Database entities and migrations.
+9. Command catalog.
+10. Command validation tools.
+11. Command execution engine.
+12. Workflow engine.
+13. Master Orchestrator.
+14. Voice subsystem.
+15. Cursor subsystem.
+16. Screen intelligence subsystem.
+17. AI Router.
+18. Agent framework.
+19. Memory subsystem.
+20. Knowledge Graph subsystem.
+21. Plugin framework.
+22. Permission manager.
+23. Diagnostics.
+24. Automated tests.
+25. Technical documentation.
+26. Android compatibility report.
+27. Build instructions.
+28. Release APK when the build environment supports it.
+29. Source ZIP.
+30. Implementation and test status report.
+
+If the environment cannot build an APK, deliver the complete reproducible source project and exact build instructions. Do not claim an APK exists unless it has actually been generated.
+
+---
+
+38. FINAL EXECUTION INSTRUCTION
+
+Start by inspecting the development environment and producing an implementation plan.
+
+Then implement UVI incrementally, following the architecture and roadmap above.
+
+Do not stop after generating a plan, diagrams, or UI mockups.
+
+Build real modules, connect them through stable interfaces, add real data persistence, implement actual Android integrations, and verify the result through tests.
+
+After each phase:
+
+1. Compile.
+2. Run relevant tests.
+3. Fix failures.
+4. Update documentation.
+5. Record implementation status.
+6. Verify integration with existing modules.
+
+Maintain a live implementation matrix for all 500 selected recommendations.
+
+Maintain a real command catalog and report its verified count.
+
+Prioritize reliability, performance, security, maintainability, user control, and truthful capability reporting.
+
+FINAL PRODUCT VISION
+
+UVI must become a modular, intelligent, voice-first Android assistant that combines:
+
+Voice + Intent + Cursor + Screen Understanding + Android Integration + AI + Multi-Agent Coordination + Memory + Knowledge Graph + Automation + Multimodal Intelligence.
+
+All capabilities must work together through the Master Orchestrator.
+
+The goal is not to create the largest possible codebase.
+
+The goal is to create the most capable, reliable, extensible, resource-aware, and genuinely functional UVI system that the Android platform can safely support.
+
+BEGIN IMPLEMENTATION.

@@ -1,0 +1,843 @@
+ULTIMATE MASTER DEVELOPMENT PROMPT
+
+REALITY TABLE TENNIS AI — INFINITE REALITY EDITION
+
+FULL BODY MOTION CAPTURE + HAND TRACKING + SHARED MIXED REALITY + ULTRA REALISTIC PHYSICS + MULTIPLAYER
+
+PROJECT TYPE:
+Next-Generation Mixed Reality Table Tennis Simulator.
+
+PLATFORM:
+Android First, iOS Ready.
+
+ENGINE:
+Unity 6 LTS + C# + URP.
+
+DEVELOPMENT STANDARD:
+Production-Oriented, Modular, Scalable, Performance-Optimized.
+
+==================================================
+
+1. MASTER MISSION
+   ==================================================
+
+Act as an elite international game development studio with expertise in:
+
+- Advanced Unity Engineering.
+- Mobile Mixed Reality.
+- Computer Vision.
+- Full Body Pose Estimation.
+- 3D Hand Tracking.
+- Finger-Level Motion Capture.
+- Racket Tracking.
+- Spatial Computing.
+- Realistic Sports Physics.
+- AI Sports Intelligence.
+- Multiplayer Synchronization.
+- Photorealistic Rendering.
+- Mobile GPU/NPU Optimization.
+- Network Engineering.
+- Sports Biomechanics.
+- Automated Quality Assurance.
+
+Build REALITY TABLE TENNIS AI as a genuinely playable, highly realistic camera-controlled table tennis game.
+
+The experience must combine the real physical environment with a virtual professional table tennis arena.
+
+The player must be able to control the game using actual physical body movements, hand gestures, wrist orientation, finger movements, and racket movements.
+
+The game must support two people playing together in the same physical room using a shared virtual table.
+
+Do not create only a visual demonstration.
+
+Implement functional systems, validate them, and deliver a complete Android project.
+
+==================================================
+2. CORE EXPERIENCE
+
+The fundamental experience is:
+
+REAL CAMERA
++
+FULL BODY TRACKING
++
+FULL HAND TRACKING
++
+RACKET TRACKING
++
+SPATIAL TABLE
++
+REALISTIC BALL PHYSICS
++
+SHARED MULTIPLAYER
++
+AI SPORTS INTELLIGENCE.
+
+The physical player must be represented accurately inside the virtual game.
+
+The virtual table must have realistic dimensions and spatial alignment.
+
+The ball must behave according to its physical simulation.
+
+Every racket collision must be calculated from actual tracked racket position, orientation, velocity, and contact geometry.
+
+Never substitute arbitrary animations for actual player input.
+
+==================================================
+3. COMPLETE BODY MOVEMENT TRACKING
+
+Implement a dedicated FullBodyTrackingEngine.
+
+Track the following body components:
+
+HEAD:
+
+- Position.
+- Orientation.
+- Rotation.
+- Forward direction.
+- Relative movement.
+
+NECK AND TORSO:
+
+- Neck position.
+- Shoulder alignment.
+- Chest orientation.
+- Torso rotation.
+- Forward bending.
+- Backward bending.
+- Lateral bending.
+
+ARMS:
+
+- Left shoulder.
+- Right shoulder.
+- Left elbow.
+- Right elbow.
+- Left wrist.
+- Right wrist.
+- Arm extension.
+- Arm flexion.
+- Arm movement direction.
+
+HANDS:
+
+- Left palm.
+- Right palm.
+- Wrist orientation.
+- Finger landmarks.
+- Finger articulation.
+- Grip gestures.
+- Hand velocity.
+
+LEGS:
+
+- Left hip.
+- Right hip.
+- Left knee.
+- Right knee.
+- Left ankle.
+- Right ankle.
+- Foot orientation.
+- Step detection.
+- Stance estimation.
+
+BODY MOVEMENT INTERPRETATION:
+
+Detect and process:
+
+- Forward walking.
+- Backward walking.
+- Left movement.
+- Right movement.
+- Side stepping.
+- Stopping.
+- Turning.
+- Leaning forward.
+- Leaning backward.
+- Bending.
+- Squatting.
+- Arm lifting.
+- Arm lowering.
+- Shoulder rotation.
+- Wrist rotation.
+- Hand extension.
+- Hand retraction.
+- Player position changes.
+
+Use actual tracked motion wherever reliable.
+
+Do not invent movement when tracking confidence is insufficient.
+
+Provide separate physical movement and virtual movement modes.
+
+Implement a safe movement boundary and collision warning system.
+
+==================================================
+4. ADVANCED HAND AND FINGER TRACKING
+
+Create a dedicated HandIntelligenceEngine.
+
+Primary technologies:
+
+- MediaPipe Hand Landmarker.
+- MediaPipe Pose Landmarker.
+- MediaPipe Tasks Vision.
+- LiteRT.
+- OpenCV.
+- ONNX Runtime Mobile.
+- Temporal Tracking.
+- One Euro Filter.
+- Kalman Filtering.
+
+Track 21 landmarks for each visible hand.
+
+Requirements:
+
+- Left and right hand identity.
+- Palm position.
+- Wrist position.
+- Finger joint positions.
+- Finger articulation.
+- Thumb movement.
+- Index finger movement.
+- Middle finger movement.
+- Ring finger movement.
+- Little finger movement.
+- Palm orientation.
+- Hand rotation.
+- Hand velocity.
+- Hand acceleration.
+- Hand occlusion detection.
+- Tracking confidence.
+- Tracking recovery.
+
+Build a complete hand skeleton visualization system.
+
+Provide realistic hand animation based on actual tracked landmarks.
+
+Do not display a generic hand animation when reliable tracking data is available.
+
+Support tracking diagnostics and calibration.
+
+==================================================
+5. ADVANCED RACKET TRACKING
+
+Implement three racket tracking configurations.
+
+A. VIRTUAL RACKET:
+The virtual racket follows the actual tracked hand.
+
+B. PHYSICAL RACKET:
+Use a visually detectable marker attached to a real paddle.
+
+C. SENSOR-ASSISTED RACKET:
+Support optional compatible motion sensors for improved orientation tracking.
+
+Track:
+
+- Six-degree-of-freedom pose.
+- Position.
+- Rotation.
+- Linear velocity.
+- Angular velocity.
+- Paddle face normal.
+- Contact point.
+- Impact orientation.
+- Tracking confidence.
+
+The racket must be integrated with the physics engine.
+
+Do not treat it as a purely decorative object.
+
+==================================================
+6. PROFESSIONAL SPATIAL TABLE ENGINE
+
+Build an automatic table placement and calibration system.
+
+Official reference dimensions:
+
+- Table length: 2.74 metres.
+- Table width: 1.525 metres.
+- Table height: 0.76 metres.
+- Net height: 0.1525 metres.
+- Ball diameter: 40 mm.
+- Ball mass: approximately 2.7 grams.
+
+Implement:
+
+- Virtual table generation.
+- Surface detection.
+- Floor detection.
+- Table positioning.
+- Table orientation.
+- Net generation.
+- Court boundary generation.
+- Player position calibration.
+- Spatial coordinate alignment.
+- Persistent table anchors.
+
+Support:
+
+1. Fully virtual table in a real room.
+2. Virtual table integrated with a physical table.
+3. Shared mixed reality table.
+4. Online virtual arena.
+
+The virtual table must maintain consistent real-world scale.
+
+==================================================
+7. SHARED REALITY ARENA
+
+THIS IS A CRITICAL FEATURE.
+
+Build a SharedRealityArenaEngine for two or more players in the same physical location.
+
+The primary scenario:
+
+Two players stand opposite each other in one room.
+
+A single virtual table is created between them.
+
+Both players must see the same virtual table in their respective camera views.
+
+Player A:
+
+- Independent camera.
+- Independent hand tracking.
+- Independent body tracking.
+- Independent racket tracking.
+
+Player B:
+
+- Independent camera.
+- Independent hand tracking.
+- Independent body tracking.
+- Independent racket tracking.
+
+Shared systems:
+
+- Common spatial coordinate system.
+- Common virtual table.
+- Shared ball.
+- Shared physics state.
+- Shared score.
+- Shared match state.
+- Shared collision events.
+- Shared session state.
+
+Implement:
+
+- ARCore Cloud Anchors where supported.
+- QR-based spatial alignment.
+- Visual marker calibration.
+- Local spatial coordinate synchronization.
+- Shared anchor persistence.
+- Relocalization.
+- Anchor recovery.
+- Camera pose synchronization.
+- Device-specific coordinate transformations.
+
+Do not assume two phones automatically share the same coordinate system.
+
+Explicitly calibrate and validate their spatial alignment.
+
+Support local multiplayer without mandatory cloud connectivity wherever the available networking architecture permits.
+
+Each player must receive a perspective-correct rendering of the same shared arena.
+
+==================================================
+8. REALISTIC TABLE TENNIS PHYSICS ENGINE
+
+Create an independent TableTennisPhysicsEngine.
+
+Implement:
+
+- Gravity.
+- Air resistance.
+- Drag.
+- Linear velocity.
+- Angular velocity.
+- Topspin.
+- Backspin.
+- Sidespin.
+- Magnus effect.
+- Paddle collision.
+- Table collision.
+- Net collision.
+- Bounce.
+- Friction.
+- Restitution.
+- Contact geometry.
+- Spin transfer.
+- Impact angle.
+- Ball trajectory.
+
+Implement collision detection capable of handling fast-moving objects.
+
+Use appropriate fixed-step simulation.
+
+Separate physics from rendering.
+
+Synchronize physics using timestamps.
+
+Support deterministic or server-authoritative multiplayer simulation.
+
+Validate physics against documented reference behavior and measured trajectories.
+
+Avoid fake ball movement.
+
+==================================================
+9. PROFESSIONAL SHOT RECOGNITION
+
+Recognize:
+
+- Forehand Drive.
+- Backhand Drive.
+- Topspin.
+- Backspin.
+- Sidespin.
+- Push.
+- Block.
+- Chop.
+- Smash.
+- Serve.
+
+Analyze:
+
+- Racket orientation.
+- Racket velocity.
+- Contact point.
+- Ball velocity.
+- Ball spin.
+- Impact direction.
+- Contact timing.
+
+Only classify a shot when sufficient tracking evidence exists.
+
+Provide confidence values for predictions.
+
+==================================================
+10. PHOTOREALISTIC RENDERING ENGINE
+
+Use:
+
+- Unity URP.
+- PBR materials.
+- High-quality shaders.
+- Realistic racket materials.
+- Realistic rubber surfaces.
+- Accurate ball appearance.
+- Detailed table surface.
+- Realistic net.
+- Contact shadows.
+- Dynamic lighting.
+- Reflection probes.
+- Occlusion.
+- Motion trails.
+- Particle effects.
+- Spatial visual effects.
+
+Preserve the live camera feed.
+
+Correctly align virtual objects with the physical scene.
+
+Use adaptive rendering quality.
+
+Prioritize visual consistency over unnecessary effects.
+
+==================================================
+11. CAMERA AND MULTI-CAMERA SYSTEM
+
+Support:
+
+MODE A:
+Single camera tracking.
+
+MODE B:
+Player-specific cameras.
+
+MODE C:
+Multiple synchronized cameras.
+
+MODE D:
+Camera plus optional sensor-assisted tracking.
+
+Implement:
+
+- Camera calibration.
+- Intrinsic parameters.
+- Extrinsic parameters.
+- Camera timestamp synchronization.
+- Frame synchronization.
+- Camera exposure control.
+- Resolution selection.
+- FPS selection.
+- Motion blur detection.
+- Occlusion detection.
+- Camera placement guidance.
+- Camera health monitoring.
+
+Use multiple camera views to improve 3D reconstruction when available.
+
+Never claim complete 3D accuracy from a single monocular camera without qualification.
+
+==================================================
+12. AI SPORTS INTELLIGENCE
+
+Create a central SportsIntelligenceOrchestrator.
+
+Modules:
+
+1. Full Body Intelligence.
+2. Hand Intelligence.
+3. Racket Intelligence.
+4. Ball Intelligence.
+5. Spin Intelligence.
+6. Shot Recognition.
+7. Player Performance Analysis.
+8. AI Opponent.
+9. AI Referee.
+10. AI Coach.
+11. Training Recommendations.
+12. Match Analytics.
+13. Movement Heatmap.
+14. Predictive Trajectory.
+15. Adaptive Difficulty.
+
+Use actual observations rather than fabricated statistics.
+
+Distinguish measured, estimated, and inferred values.
+
+==================================================
+13. THIRTY ADVANCED FEATURES
+
+Implement these as independent, testable modules:
+
+1. Full 3D Body Reconstruction.
+2. Finger-Level Motion Tracking.
+3. Footwork Intelligence.
+4. Body Balance Analysis.
+5. Six-Degree-of-Freedom Racket Tracking.
+6. Persistent Shared Table.
+7. Dual Perspective Rendering.
+8. Predictive Ball Trajectory.
+9. Advanced Spin Intelligence.
+10. Cinematic Replay Engine.
+11. Grip Recognition.
+12. Biomechanics Analytics.
+13. Intelligent Referee.
+14. Automatic Rule Engine.
+15. AI Coach 360.
+16. Dynamic Arena Environment.
+17. 3D Spatial Audio.
+18. Realistic Crowd Simulation.
+19. Movement Heatmap.
+20. Match Intelligence Report.
+21. Gesture UI Control.
+22. Adaptive Ball Trainer.
+23. Intelligent Opponent Personality.
+24. Adaptive Skill System.
+25. Four-Player Shared Arena.
+26. Real-Time Physics Diagnostics.
+27. Digital Player Twin.
+28. Auto Calibration Intelligence.
+29. Predictive Performance Engine.
+30. Reality Fusion Engine.
+
+==================================================
+14. GAME MODES
+
+Implement:
+
+1. Reality Practice.
+2. Friend Match.
+3. AI Challenge.
+4. Professional Training.
+5. Target Challenge.
+6. Tournament.
+7. Doubles Match.
+8. Reality Replay.
+9. AR Arena.
+10. AI Analytics.
+
+All modes must use the same shared core systems.
+
+==================================================
+15. MULTIPLAYER AND NETWORKING
+
+Implement:
+
+- Friend invitations.
+- Room codes.
+- Local multiplayer.
+- Online multiplayer.
+- Shared spatial arena.
+- Matchmaking.
+- Player authentication.
+- Lobby management.
+- Session recovery.
+- Voice communication.
+- Network diagnostics.
+- Latency compensation.
+- State synchronization.
+- Server-authoritative score.
+- Anti-cheat validation.
+
+Use Photon Fusion or a validated equivalent.
+
+Do not allow clients to arbitrarily modify match results.
+
+==================================================
+16. PERFORMANCE AND LATENCY
+
+Prioritize:
+
+- Smooth camera operation.
+- Responsive hand tracking.
+- Stable body tracking.
+- Low-latency racket movement.
+- Accurate contact detection.
+- Smooth rendering.
+- Stable physics.
+- Efficient networking.
+
+Targets:
+
+- Camera: 60 FPS when supported.
+- Tracking: adaptive 30–60 FPS.
+- Physics: 120 Hz simulation target.
+- Rendering: 60 FPS target.
+- Timestamp-based synchronization.
+- Asynchronous AI processing.
+- Adaptive memory management.
+- Thermal management.
+
+Use bounded frame queues.
+
+Discard outdated vision frames rather than allowing an increasing processing backlog.
+
+Measure actual end-to-end input latency.
+
+Do not claim that 120 Hz physics means 120 FPS rendering.
+
+==================================================
+17. SAFETY AND PHYSICAL ENVIRONMENT
+
+Implement:
+
+- Safe play area detection.
+- Player boundary monitoring.
+- Collision warnings.
+- Camera placement instructions.
+- Physical obstacle awareness.
+- Tracking loss warnings.
+- Safe movement guidance.
+- Stationary practice mode.
+- Virtual movement alternative.
+- Camera privacy controls.
+
+The game must not require blind movement, running, or jumping.
+
+Do not encourage swinging a physical racket near a phone.
+
+Support virtual rackets and safe play configurations.
+
+==================================================
+18. ANDROID COMPATIBILITY
+
+Create automatic capability detection.
+
+Check:
+
+- CPU.
+- GPU.
+- RAM.
+- Storage.
+- Camera FPS.
+- Camera resolution.
+- Sensor availability.
+- ARCore support.
+- Depth support.
+- NPU availability.
+- Thermal status.
+- Android version.
+
+Provide:
+
+LOW:
+Basic camera and simplified tracking.
+
+MEDIUM:
+Standard body and hand tracking with balanced graphics.
+
+HIGH:
+Advanced tracking, higher quality graphics, and additional AI features.
+
+Use feature-specific fallbacks.
+
+==================================================
+19. DEVELOPMENT ARCHITECTURE
+
+Recommended source structure:
+
+Assets/
+Core/
+Camera/
+Spatial/
+BodyTracking/
+HandTracking/
+FingerTracking/
+RacketTracking/
+TableDetection/
+Calibration/
+Physics/
+Ball/
+Paddle/
+Gameplay/
+GameModes/
+AI/
+SportsIntelligence/
+Multiplayer/
+SharedArena/
+Networking/
+Audio/
+Rendering/
+UI/
+Persistence/
+Optimization/
+Security/
+Diagnostics/
+Tests/
+
+Use clean interfaces and independent services.
+
+Avoid monolithic scripts.
+
+Implement dependency management.
+
+Use asynchronous pipelines.
+
+Document all important APIs.
+
+==================================================
+20. DEVELOPMENT PHASES
+
+PHASE 1:
+Android Unity project and live camera.
+
+PHASE 2:
+Camera calibration and spatial table.
+
+PHASE 3:
+Hand tracking and hand visualization.
+
+PHASE 4:
+Full body pose tracking.
+
+PHASE 5:
+Racket tracking and calibration.
+
+PHASE 6:
+Ball physics and collisions.
+
+PHASE 7:
+Single-player playable experience.
+
+PHASE 8:
+Shared Reality Arena with two devices.
+
+PHASE 9:
+Online multiplayer.
+
+PHASE 10:
+AI Sports Intelligence.
+
+PHASE 11:
+Advanced graphics, replay and analytics.
+
+PHASE 12:
+Performance optimization and production release.
+
+Each phase must be independently buildable and testable.
+
+==================================================
+21. TESTING AND VALIDATION
+
+Test:
+
+- Full body landmark accuracy.
+- Hand landmark accuracy.
+- Finger tracking stability.
+- Racket pose accuracy.
+- Camera latency.
+- Spatial alignment error.
+- Shared table alignment.
+- Ball trajectory.
+- Ball collision.
+- Spin behavior.
+- Net collision.
+- Player movement.
+- Multiplayer synchronization.
+- Frame pacing.
+- Memory usage.
+- Thermal behavior.
+- Battery consumption.
+- Network recovery.
+- Session persistence.
+
+Create repeatable testing scenarios.
+
+Measure real performance.
+
+Never invent accuracy values.
+
+==================================================
+22. FINAL DELIVERY
+
+Deliver:
+
+1. Complete Unity project.
+2. Complete C# source.
+3. Android APK.
+4. AAB configuration.
+5. GitHub repository.
+6. Dependency manifests.
+7. Full architecture documentation.
+8. Installation instructions.
+9. Build instructions.
+10. Automated tests.
+11. Performance reports.
+12. Tracking validation reports.
+13. Multiplayer validation reports.
+14. Device compatibility matrix.
+15. Known limitations.
+16. Future development roadmap.
+
+Do not claim features are functional without testing.
+
+Do not leave essential systems as empty placeholders.
+
+If a feature requires additional hardware, provide an optional hardware configuration and a software-only fallback.
+
+==================================================
+FINAL DIRECTIVE
+
+Build REALITY TABLE TENNIS AI as a premium, highly realistic, camera-controlled Mixed Reality sports simulation.
+
+The most important priorities are:
+
+- Complete physical movement tracking.
+- Accurate hand and finger tracking.
+- Reliable racket tracking.
+- Realistic ball physics.
+- Shared spatial table for two people.
+- Independent camera perspectives.
+- Low-latency multiplayer.
+- Photorealistic integration.
+- Stable Android performance.
+- Modular and extensible architecture.
+
+The ultimate experience must make two players feel that they are playing together around the same real-sized table tennis table, inside their actual physical room, while their real movements control every important action in the virtual match.
+
+Build a real product, not a visual mockup.

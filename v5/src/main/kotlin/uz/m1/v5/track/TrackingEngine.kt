@@ -81,6 +81,7 @@ class TrackingEngine(
     private val assembler = FrameAssembler(sink)
     private val bitmaps = BitmapRing(3)
     private var lastStamp = 0L
+    private var aspect = 0.75f
 
     val running get() = bound
 
@@ -138,6 +139,10 @@ class TrackingEngine(
             .setResolutionSelector(selector)
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
+            // Kadrni CameraX o'zi tik holatga buradi (libyuv, tez). Avval burilish MediaPipe'ga
+            // berilardi va nuqtalar burilmagan kadrga nisbatan qaytib, skelet qo'lga nisbatan 90° qiyshiq
+            // chizilardi. Endi model ham, ekran ham bir xil tik kadrni ko'radi.
+            .setOutputImageRotationEnabled(true)
         // Xira yorug'likda ham kamera 24 fps dan tushmasin: kuzatuv silliqligi uchun.
         Camera2Interop.Extender(analysisBuilder)
             .setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, Range(24, 30))
@@ -260,13 +265,16 @@ class TrackingEngine(
         // Kamera kadri olingan paytdan hisoblanadigan kechikish (sensor vaqti bir xil soatda bo'lsa).
         val camDelay = ((SystemClock.elapsedRealtimeNanos() - image.imageInfo.timestamp) / 1_000_000L)
             .takeIf { it in 0..300 } ?: 0L
+        // Burilish yoqilgan bo'lsa 0 bo'ladi; ba'zi qurilmalarda e'tiborsiz qolsa, shu yerda hisobga olinadi.
         val rotation = image.imageInfo.rotationDegrees
-        val bmp = try { bitmaps.fill(image) } finally { image.close() }
+        val bmp = try { bitmaps.fill(image, rotation) } finally { image.close() }
+        aspect = bmp.width.toFloat() / bmp.height
         val stamp = maxOf(now, lastStamp + 1)
         lastStamp = stamp
-        assembler.open(stamp, now - camDelay, want, front)
+        assembler.open(stamp, now - camDelay, want, front, aspect, bmp)
         val mp = BitmapImageBuilder(bmp).build()
-        val opts = ImageProcessingOptions.builder().setRotationDegrees(rotation).build()
+        // Kadr allaqachon tik: modelga burilish berilmaydi (nuqtalar aynan shu kadrga nisbatan qaytadi).
+        val opts = ImageProcessingOptions.builder().setRotationDegrees(0).build()
         try {
             hand?.detectAsync(mp, opts, stamp)
             face?.detectAsync(mp, opts, stamp)
@@ -284,7 +292,18 @@ class TrackingEngine(
 
     private fun onFace(r: FaceLandmarkerResult) {
         val f = assembler.frontOf(r.timestampMs())
-        assembler.put(r.timestampMs(), Feature.FACE) { it.face = Convert.face(r, f) }
+        // Tish va til modelda yo'q: og'iz ichidagi piksellardan taxmin (kadr hali band, xavfsiz o'qiladi).
+        val mouth = runCatching {
+            val bmp = assembler.bitmapOf(r.timestampMs())
+            val pts = r.faceLandmarks().firstOrNull()
+            if (bmp == null || pts == null || pts.size < 478) null
+            else {
+                val mesh = FloatArray(pts.size * 2)
+                for (i in pts.indices) { mesh[i * 2] = pts[i].x(); mesh[i * 2 + 1] = pts[i].y() }
+                uz.m1.v5.kernel.FaceDetailAnalysis.mouthPixels({ x, y -> bmp.getPixel(x, y) }, bmp.width, bmp.height, mesh)
+            }
+        }.getOrNull()
+        assembler.put(r.timestampMs(), Feature.FACE) { it.face = Convert.face(r, f, mouth) }
     }
 
     private fun onPose(r: PoseLandmarkerResult) {
@@ -301,7 +320,32 @@ private class BitmapRing(size: Int) {
     private var i = 0
     private var scratch: ByteBuffer? = null
 
-    fun fill(image: ImageProxy): Bitmap {
+    private val upright = arrayOfNulls<Bitmap>(size)
+    private val matrix = android.graphics.Matrix()
+    private val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+
+    /** [rotation] ≠ 0 bo'lsa (qurilma kadrni o'zi burmagan), kadr shu yerda tik holatga buriladi. */
+    fun fill(image: ImageProxy, rotation: Int): Bitmap {
+        val raw = copy(image)
+        if (rotation % 360 == 0) return raw
+        val swap = rotation % 180 != 0
+        val tw = if (swap) raw.height else raw.width
+        val th = if (swap) raw.width else raw.height
+        // copy() halqani bir qadam surgan: shu indeksdagi tik nusxa ham ishlovda emas.
+        var u = upright[i]
+        if (u == null || u.width != tw || u.height != th) {
+            u?.recycle()
+            u = Bitmap.createBitmap(tw, th, Bitmap.Config.ARGB_8888); upright[i] = u
+        }
+        matrix.reset()
+        matrix.postTranslate(-raw.width / 2f, -raw.height / 2f)
+        matrix.postRotate(rotation.toFloat())
+        matrix.postTranslate(tw / 2f, th / 2f)
+        android.graphics.Canvas(u!!).drawBitmap(raw, matrix, paint)
+        return u
+    }
+
+    private fun copy(image: ImageProxy): Bitmap {
         val w = image.width; val h = image.height
         i = (i + 1) % ring.size
         var b = ring[i]
@@ -333,7 +377,7 @@ private class BitmapRing(size: Int) {
 
 /** Bir kadrning uchta model natijasini bitta [TrackFrame] ga yig'adi. */
 private class FrameAssembler(private val sink: (TrackFrame) -> Unit) {
-    class Slot(val stamp: Long, val captureMs: Long, val need: Set<Feature>, val front: Boolean) {
+    class Slot(val stamp: Long, val captureMs: Long, val need: Set<Feature>, val front: Boolean, val aspect: Float, val bitmap: Bitmap?) {
         val got = HashSet<Feature>(3)
         var hands: List<HandObs> = emptyList()
         var face: FaceObs? = null
@@ -350,13 +394,15 @@ private class FrameAssembler(private val sink: (TrackFrame) -> Unit) {
         return slots.size
     }
 
-    @Synchronized fun open(stamp: Long, captureMs: Long, need: Set<Feature>, front: Boolean) {
-        slots[stamp] = Slot(stamp, captureMs, need, front)
+    @Synchronized fun open(stamp: Long, captureMs: Long, need: Set<Feature>, front: Boolean, aspect: Float, bitmap: Bitmap?) {
+        slots[stamp] = Slot(stamp, captureMs, need, front, aspect, bitmap)
     }
 
     @Synchronized fun drop(stamp: Long) { slots.remove(stamp) }
     @Synchronized fun clear() { slots.clear() }
     @Synchronized fun frontOf(stamp: Long) = slots[stamp]?.front ?: true
+    /** Kadr hali ishlovda ekan, uning Bitmap'i qayta yozilmaydi (halqa 3, ishlovda ko'pi bilan 2). */
+    @Synchronized fun bitmapOf(stamp: Long) = slots[stamp]?.bitmap
 
     fun put(stamp: Long, f: Feature, fill: (Slot) -> Unit) {
         val done: Slot
@@ -378,6 +424,6 @@ private class FrameAssembler(private val sink: (TrackFrame) -> Unit) {
         if (Feature.HAND in done.need) Diag.hand.add(done.hands.maxOfOrNull { it.score })
         if (Feature.FACE in done.need) Diag.face.add(done.face?.score)
         if (Feature.POSE in done.need) Diag.pose.add(done.pose?.visibility?.let { v -> (v[11] + v[12] + v[23] + v[24]) / 4f })
-        sink(TrackFrame(done.captureMs, latency, done.hands, done.face, done.pose))
+        sink(TrackFrame(done.captureMs, latency, done.hands, done.face, done.pose, done.aspect))
     }
 }

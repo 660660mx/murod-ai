@@ -265,6 +265,7 @@ class MainActivity : ComponentActivity(), Choreographer.FrameCallback {
         val want = if (resumed) wantedFeatures() else emptySet()
         val handOn = resumed && Feature.HAND in want && (s?.handCursor == true || globalHand)
         hand.enabled = handOn && hasCamera
+        hand.showHand = s?.showHandSkin != false
         if (want.isEmpty() || !hasCamera) {
             engine.setPreview(null)
             preview.visibility = View.GONE

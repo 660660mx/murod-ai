@@ -49,6 +49,10 @@ class PointerController(
 
     /** Oxirgi tahlil (diagnostika va o'rgatish ekrani uchun). */
     @Volatile var lastPose: HandPose? = null; private set
+    /** Kursorni boshqarayotgan qo'lning oxirgi kuzatuvi (ekranda qo'l tasvirini chizish uchun). */
+    @Volatile var lastHand: HandObs? = null; private set
+    /** O'sha kadrning eni/bo'yi nisbati. */
+    @Volatile var lastAspect: Float = 0.75f; private set
 
     val isDown get() = pinch.isDown
 
@@ -59,7 +63,7 @@ class PointerController(
     fun reset(): List<PointerEvent> = synchronized(lock) {
         val out = mutableListOf<PointerEvent>()
         if (pinch.reset() == PinchDetector.Edge.CANCEL) out += PointerEvent.Cancel(downPos ?: Vec2.ZERO)
-        cursor.reset(); activeSide = null; downPos = null; liveAtDown = null; dragging = false; lastPose = null
+        cursor.reset(); activeSide = null; downPos = null; liveAtDown = null; dragging = false; lastPose = null; lastHand = null
         out
     }
 
@@ -71,7 +75,7 @@ class PointerController(
         if (hand == null) {
             // Bir-ikki kadr yo'qolish (tez harakat, xira kadr) sudrashni uzmaydi.
             if (lostSinceMs >= 0 && now - lostSinceMs < lossGraceMs && pinch.isDown) return out
-            lastPose = null
+            lastPose = null; lastHand = null
             if (pinch.update(null, 0f) == PinchDetector.Edge.CANCEL) {
                 out += PointerEvent.Cancel(downPos ?: lastShown ?: Vec2.ZERO)
             }
@@ -86,7 +90,7 @@ class PointerController(
             cursor.setHold(0f, now)
         }
         val pose = HandAnalysis.analyze(hand, pinch.config.enter)
-        lastPose = pose
+        lastPose = pose; lastHand = hand; lastAspect = frame.aspect
         cursor.update(pose.anchor, now)
         val edge = pinch.update(pose.pinch, pose.score)
 

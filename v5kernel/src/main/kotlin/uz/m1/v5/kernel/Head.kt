@@ -78,14 +78,19 @@ object HeadAnalysis {
     }
 
     /**
-     * Matritsa bo'lmaganda ko'z nuqtalaridan taxminiy joy: ko'zlar orasidagi masofa uzoqlikni beradi.
-     * Kamera gorizontal ko'rish burchagi ~65° (tasvir kengligi = 1.27 × masofa) deb olinadi.
+     * Ko'z nuqtalaridan bosh joyi (sm): ko'zlar orasidagi masofa uzoqlikni, ularning o'rtasi esa
+     * yon va yuqori siljishni beradi. Nuqtalar tik kadrda (0..1, x eni bo'yicha, y bo'yi bo'yicha).
+     *
+     * @param widthPerDistance kadr eni / masofa: old kamera tik holatda ~53° (2·tan 26.5° ≈ 1.0).
+     * @param aspect kadr eni/bo'yi (3:4 = 0.75). Bo'yi bo'yicha ko'rish = en / aspect.
      */
-    fun eyeFromLandmarks(l: Vec2, r: Vec2, eyeSpanCm: Float = 9f, widthPerDistance: Float = 1.27f): Vec3 {
-        val span = l.dist(r).coerceAtLeast(0.01f)
+    fun eyeFromLandmarks(l: Vec2, r: Vec2, eyeSpanCm: Float = 9f, widthPerDistance: Float = 1.0f, aspect: Float = 0.75f): Vec3 {
+        val dx = r.x - l.x
+        val dy = (r.y - l.y) / aspect
+        val span = kotlin.math.sqrt(dx * dx + dy * dy).coerceAtLeast(0.01f)
         val z = eyeSpanCm / (span * widthPerDistance)
         val mid = (l + r) * 0.5f
-        return Vec3((mid.x - 0.5f) * widthPerDistance * z, (0.5f - mid.y) * widthPerDistance * z, z)
+        return Vec3((mid.x - 0.5f) * widthPerDistance * z, (0.5f - mid.y) * widthPerDistance / aspect * z, z)
     }
 }
 
@@ -98,7 +103,7 @@ class HeadParallax(
     var halfWidthCm: Float = 3.4f,
     var halfHeightCm: Float = 7.3f,
     /** Effektni kuchaytirish: 1 = fizik aniq, 1.5–2 telefonda yaxshiroq seziladi. */
-    var gain: Float = 1.7f,
+    var gain: Float = 1.3f,
     var neutralFrames: Int = 15,
 ) {
     private val fx = OneEuro(1.4f, 0.35f)
