@@ -65,6 +65,8 @@ object Topics {
     fun room(code: String) = "$ROOT/r/${hash(code)}"
     fun stats(id: String) = "$ROOT/s/$id"
     fun matchmaking(game: String) = "$ROOT/mm/$game"
+    /** Ko'p kishilik o'yinlarning ochiq xonalari e'loni. */
+    fun openRooms(game: String) = "$ROOT/mo/$game"
 
     /** Mavzu nomidan kod yoki identifikatorni bilib bo'lmasin. */
     fun hash(s: String): String = MessageDigest.getInstance("SHA-256").digest("t:$s".toByteArray())

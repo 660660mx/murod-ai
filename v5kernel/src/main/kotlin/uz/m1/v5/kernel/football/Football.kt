@@ -276,7 +276,8 @@ class FootballGame(val field: Field, val mode: Mode, var level: Int = 1, private
     // Penalti
     var shots = 0; private set
     var shotLive = false; private set
-    val shotsPerSet = 10
+    /** Penalti seriyasidagi zarbalar; bir telefonda navbat bilan o'ynashda seriyani [uz.m1.v5.kernel.net.TurnDuel] hal qiladi. */
+    var shotsPerSet = 10
     // Mashq
     var gateX = 0f; var gateZ = 0f; var gateYaw = 0f
     var gates = 0; private set

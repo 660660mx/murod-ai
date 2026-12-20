@@ -34,6 +34,8 @@ class FootballView(ctx: Context) : View(ctx) {
     var safeTop = 0; var safeBottom = 0
     var status = ""
     var hint = ""
+    /** Bir telefonda navbat bilan o'ynashda tepadagi yozuv (kim navbatda, hisob). */
+    var hudTitle: String? = null
 
     private val d = resources.displayMetrics.density
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; color = Color.WHITE }
@@ -250,7 +252,7 @@ class FootballView(ctx: Context) : View(ctx) {
         fill.shader = null; fill.color = 0x99000000.toInt()
         c.drawRoundRect(w / 2 - 120 * d, top, w / 2 + 120 * d, top + 52 * d, 26 * d, 26 * d, fill)
         text.color = Color.WHITE; text.textSize = 24 * d
-        val title = when (g.mode) {
+        val title = hudTitle ?: when (g.mode) {
             FootballGame.Mode.PENALTY -> "⚽ ${g.score[0]} / ${g.shots}  ·  ${g.shotsPerSet - g.shots} qoldi"
             FootballGame.Mode.DRILL -> "🚩 ${g.gates}  ·  ${g.timeLeft.toInt()} s"
             else -> "${g.score[0]} : ${g.score[1]}  ·  ${(g.timeLeft / 60).toInt()}:${"%02d".format(g.timeLeft.toInt() % 60)}"

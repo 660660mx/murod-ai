@@ -60,6 +60,7 @@ class MainActivity : ComponentActivity(), Choreographer.FrameCallback {
     private lateinit var engine: TrackingEngine
     lateinit var pegasus: Pegasus; private set
     private lateinit var orb: PegasusOrb
+    private lateinit var invite: uz.m1.v5.net.InviteBanner
     private val governor = QualityGovernor()
     private val stack = ArrayList<Screen>()
     @Volatile private var current: Screen? = null
@@ -138,6 +139,7 @@ class MainActivity : ComponentActivity(), Choreographer.FrameCallback {
         root.addView(diag, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END))
         pegasus = Pegasus.get(this)
         orb = PegasusOrb(this, pegasus)
+        invite = uz.m1.v5.net.InviteBanner(this)
         // Orb kontent ichida: qo'l kursori bilan ham bosiladi.
         setContentView(root)
 
@@ -148,7 +150,8 @@ class MainActivity : ComponentActivity(), Choreographer.FrameCallback {
             diag.requestLayout()
             (orb.layoutParams as? FrameLayout.LayoutParams)?.setMargins(0, 0, b.right + dp(16), b.bottom + dp(16))
             orb.requestLayout()
-            for (i in 0 until content.childCount) content.getChildAt(i).takeIf { it !== orb }?.let { applyPad(it) }
+            (invite.layoutParams as? FrameLayout.LayoutParams)?.setMargins(b.left + dp(12), b.top + dp(8), b.right + dp(12), 0)
+            for (i in 0 until content.childCount) content.getChildAt(i).takeIf { it !== orb && it !== invite }?.let { applyPad(it) }
             insets
         }
 
@@ -168,6 +171,13 @@ class MainActivity : ComponentActivity(), Choreographer.FrameCallback {
         uz.m1.v5.car.CarScreen.register()
         uz.m1.v5.net.NetHub.init(this)
         uz.m1.v5.net.NetHub.start()
+        uz.m1.v5.net.NetHub.addListener(object : uz.m1.v5.net.NetHub.Events {
+            override fun onInvite(from: uz.m1.v5.net.NetHub.Friend, game: String, code: String) {
+                // Shu xonada allaqachon bo'lsak — taklif kerak emas.
+                if ((current as? uz.m1.v5.screens.RoomScreen)?.room?.code == code) return
+                invite.show(from, game, code)
+            }
+        })
         open(HomeScreen(this))
         handleLink(intent)
     }
@@ -230,6 +240,10 @@ class MainActivity : ComponentActivity(), Choreographer.FrameCallback {
         (orb.parent as? ViewGroup)?.removeView(orb)
         content.addView(orb, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
             setMargins(0, 0, safeInsets.right + dp(16), safeInsets.bottom + dp(16))
+        })
+        (invite.parent as? ViewGroup)?.removeView(invite)
+        content.addView(invite, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP).apply {
+            setMargins(safeInsets.left + dp(12), safeInsets.top + dp(8), safeInsets.right + dp(12), 0)
         })
         s.onShown()
         applyTracking()

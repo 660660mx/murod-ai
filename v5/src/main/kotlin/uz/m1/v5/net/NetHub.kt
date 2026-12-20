@@ -29,6 +29,7 @@ object NetHub {
 
     interface Events {
         fun onInvite(from: Friend, game: String, code: String) {}
+        fun onDecline(from: Friend, game: String) {}
         fun onChanged() {}
     }
 
@@ -144,6 +145,10 @@ object NetHub {
     fun invite(friendId: String, game: String, code: String) =
         sendTo(friendId, Msg("invite", myId, mapOf("name" to myName, "game" to game, "code" to code)))
 
+    /** Taklifni rad etish: chaqirgan odam "X hozir o'ynay olmaydi" deb ko'radi va kutib o'tirmaydi. */
+    fun decline(friendId: String, game: String) =
+        sendTo(friendId, Msg("decline", myId, mapOf("name" to myName, "game" to game)))
+
     /** "Navbat sizda" (R-304): masalan shaxmatda raqib yurgandan keyin, ilova yopiq bo'lsa ham bildirishnoma. */
     fun notifyTurn(friendId: String, game: String) = sendTo(friendId, Msg("turn", myId, mapOf("name" to myName, "game" to game)))
 
@@ -163,6 +168,10 @@ object NetHub {
                             val game = m["game"].orEmpty(); val code = m["code"].orEmpty()
                             Notify.show(app, "Taklif: ${GameNames.of(game)}", "$name sizni o'yinga chaqiryapti", "m1v5://j/$code?g=$game")
                             listeners.toList().forEach { it.onInvite(f, game, code) }
+                        }
+                        "decline" -> {
+                            val f = friends[m.from] ?: Friend(m.from, name)
+                            listeners.toList().forEach { it.onDecline(f, m["game"].orEmpty()) }
                         }
                         "turn" -> Notify.show(app, "Navbat sizda", "${GameNames.of(m["game"].orEmpty())}: $name yurdi", null)
                     }
@@ -263,6 +272,46 @@ object NetHub {
         main.removeCallbacks(seekTick)
         val topic = Topics.matchmaking(s.game)
         roomHandlers.remove(topic); unsubscribe(topic)
+    }
+
+    // ---------- Ochiq xonalar (ko'p kishilik tez o'yin) ----------
+
+    val openRooms = HashMap<String, uz.m1.v5.kernel.net.OpenRoom>()
+    private var openWatch: String? = null
+
+    /** Shu o'yinning ochiq xonalarini kuzatish ([openRooms] to'lib boradi). */
+    fun watchOpenRooms(game: String) {
+        if (openWatch == game) return
+        stopWatchingOpenRooms()
+        openWatch = game
+        val topic = Topics.openRooms(game)
+        roomHandlers[topic] = { payload ->
+            Msg.decode(payload)?.let { m ->
+                val code = m["c"] ?: return@let
+                main.post {
+                    if (m.type == "open") openRooms[code] = uz.m1.v5.kernel.net.OpenRoom(code, m.from, m["n"]?.toIntOrNull() ?: 1,
+                        m["x"]?.toIntOrNull() ?: 2, System.currentTimeMillis())
+                    else openRooms.remove(code)
+                }
+            }
+        }
+        subscribe(topic)
+    }
+
+    fun stopWatchingOpenRooms() {
+        val g = openWatch ?: return
+        openWatch = null
+        val topic = Topics.openRooms(g)
+        roomHandlers.remove(topic); unsubscribe(topic)
+        openRooms.clear()
+    }
+
+    fun announceOpen(game: String, code: String, players: Int, max: Int) {
+        publish(Topics.openRooms(game), Msg("open", myId, mapOf("c" to code, "n" to players.toString(), "x" to max.toString())).encode())
+    }
+
+    fun announceClosed(game: String, code: String) {
+        publish(Topics.openRooms(game), Msg("shut", myId, mapOf("c" to code)).encode())
     }
 
     /** Xona va boshqa mavzular uchun qo'shimcha ishlovchilar (Room shu orqali ishlaydi). */

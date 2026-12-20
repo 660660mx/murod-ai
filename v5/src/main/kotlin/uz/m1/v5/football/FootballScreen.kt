@@ -15,6 +15,7 @@ import com.google.ar.core.ArCoreApk
 import uz.m1.v5.MainActivity
 import uz.m1.v5.games.Games
 import uz.m1.v5.games.PlayMode
+import uz.m1.v5.kernel.net.TurnDuel
 import uz.m1.v5.kernel.Vec3
 import uz.m1.v5.kernel.football.BallEventKind
 import uz.m1.v5.kernel.football.Field
@@ -62,7 +63,15 @@ class FootballScreen(host: MainActivity, private val mode: PlayMode) : Screen(ho
     private val prefs = host.getSharedPreferences("futbol", 0)
     private val me get() = NetHub.myId
 
-    private var gameMode = if (room != null) FootballGame.Mode.FRIENDS else FootballGame.Mode.entries[prefs.getInt("mode", 0).coerceIn(0, 2)]
+    /** Bir telefonda navbat bilan: penalti dueli (2–4 kishi). */
+    private val localPlayers = (mode as? PlayMode.Local)?.players ?: 0
+    private var duel: TurnDuel? = null
+    private var lastPhase: FootballGame.Phase? = null
+    private var gameMode = when {
+        room != null -> FootballGame.Mode.FRIENDS
+        localPlayers > 1 -> FootballGame.Mode.PENALTY
+        else -> FootballGame.Mode.entries[prefs.getInt("mode", 0).coerceIn(0, 2)]
+    }
     private var fieldIdx = prefs.getInt("field", 0).coerceIn(0, Field.ALL.size - 1)
     private var level = (mode as? PlayMode.Bot)?.level ?: prefs.getInt("level", 2)
     private var useAr = prefs.getBoolean("ar", true)
@@ -147,7 +156,9 @@ class FootballScreen(host: MainActivity, private val mode: PlayMode) : Screen(ho
         b.addFull(Ui.label(h, "Telefonni ko'krak oldida ushlang, kamerani oldinga-pastga qarating. To'p va darvoza polingizda paydo bo'ladi. To'pga yuring va uni oyoq bilan teping — kamera oyog'ingiz harakatini ko'radi. Ekranni bosish shart emas.", 14f, Palette.textDim), 4)
         b.addFull(Ui.label(h, "Atrofda to'siq, zinapoya va mebel yo'qligiga ishonch hosil qiling. Haqiqiy narsalarni tepmang!", 13f, Palette.warn), 8)
 
-        if (room == null) {
+        if (localPlayers > 1) {
+            b.addFull(Ui.label(h, "Penalti dueli: $localPlayers kishi navbat bilan, har kim 5 tadan zarba. Teng bo'lsa — bittadan qo'shimcha. Zarbadan keyin telefonni navbatdagi o'yinchiga bering.", 14f, Palette.accent), 16)
+        } else if (room == null) {
             b.addFull(section("Rejim"), 16)
             b.addFull(chips(listOf("Penalti", "Yugurish mashqi", "Bot bilan o'yin"), gameMode.ordinal) { gameMode = FootballGame.Mode.entries[it] }, 6)
             b.addFull(Ui.label(h, when (gameMode) {
@@ -253,9 +264,11 @@ class FootballScreen(host: MainActivity, private val mode: PlayMode) : Screen(ho
         val myTeam = teams[me] ?: 0
         g.addPlayer(Player(me, NetHub.myName, myTeam))
         room?.let { r -> for ((id, pl) in r.players) if (id != me) g.addPlayer(Player(id, pl.name, teams[id] ?: 1)) }
+        if (localPlayers > 1) { g.shotsPerSet = 1000; duel = TurnDuel(localPlayers, 5); lastPhase = null }
         g.start()
         game = g
         fv.game = g
+        updateDuelHud()
         anchored = false
         root.removeView(lobby)
         controls.visibility = View.VISIBLE
@@ -409,6 +422,7 @@ class FootballScreen(host: MainActivity, private val mode: PlayMode) : Screen(ho
         if (isHost) g.update(dt) else g.extrapolate(dt)
         if (g.ball.groundSpeed > 0.2f) stillSince = nowMs
         processEvents(g)
+        duelStep(g)
         if (room != null && nowMs - lastNet > 66) { lastNet = nowMs; netTick(g) }
         fv.view = viewM; fv.proj = proj
         fv.canKick = g.canKick(me)
@@ -421,6 +435,54 @@ class FootballScreen(host: MainActivity, private val mode: PlayMode) : Screen(ho
         }
         if (g.phase == FootballGame.Phase.OVER && !overShown) { overShown = true; matchOver(g) }
         fv.invalidate()
+    }
+
+    // ---------- Bir telefonda penalti dueli ----------
+
+    private fun duelStep(g: FootballGame) {
+        val d = duel ?: return
+        val ph = g.phase
+        if (lastPhase == FootballGame.Phase.PLAY && ph == FootballGame.Phase.GOAL && !d.finished) {
+            val shooter = d.turn
+            d.record(g.lastGoalSide >= 0)
+            updateDuelHud()
+            if (d.finished) main.postDelayed({ duelOver(d) }, 1800)
+            else {
+                val next = d.turn + 1
+                fv.say("${shooter + 1}-o'yinchi: ${if (g.lastGoalSide >= 0) "GOL" else "o'tmadi"} · endi $next-o'yinchi", Color.WHITE, 2200)
+                host.pegasus.speaker.say("Telefonni $next-o'yinchiga bering.")
+            }
+        }
+        lastPhase = ph
+    }
+
+    private fun updateDuelHud() {
+        val d = duel ?: run { fv.hudTitle = null; return }
+        val score = d.score.indices.joinToString("  ") { "${it + 1}: ${d.score[it]}" }
+        fv.hudTitle = if (d.finished) score else "${d.turn + 1}-o'yinchi · $score" + if (d.suddenDeath) " · qo'shimcha" else ""
+    }
+
+    private fun duelOver(d: TurnDuel) {
+        if (!playing) return
+        sfx?.play(Sfx.S.WHISTLE, 1f)
+        val h = host
+        val w = d.winner ?: 0
+        val panel = LinearLayout(h).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(h.dp(20), h.dp(20), h.dp(20), h.dp(20))
+            background = uz.m1.v5.ui.rounded(0xF0151B26.toInt(), h.dp(20f))
+        }
+        panel.addView(Ui.label(h, "${w + 1}-o'yinchi yutdi!", 24f, Palette.good, bold = true))
+        for (i in d.score.indices.sortedByDescending { d.score[it] })
+            panel.addView(Ui.label(h, "${i + 1}-o'yinchi — ${d.score[i]} gol, ${d.taken[i]} zarbadan", 16f, if (i == w) Palette.accent else Palette.text))
+        panel.addView(Ui.button(h, "Yana duel") {
+            controls.removeView(panel)
+            duel = TurnDuel(localPlayers, 5); lastPhase = null
+            game?.start(); updateDuelHud()
+            sfx?.play(Sfx.S.WHISTLE, 0.8f)
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = h.dp(14) })
+        panel.addView(Ui.button(h, "Chiqish", primary = false) { host.back() })
+        controls.addView(panel, FrameLayout.LayoutParams(h.dp(320), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+        host.pegasus.speaker.say("${w + 1}-o'yinchi yutdi!")
     }
 
     private val pendingEv = ArrayList<Int>()

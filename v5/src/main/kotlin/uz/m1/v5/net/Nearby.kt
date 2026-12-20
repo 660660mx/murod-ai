@@ -41,5 +41,16 @@ class NearbyFinder(ctx: Context, private val onFound: (id: String, name: String)
         client.stopAdvertising(); client.stopDiscovery(); endpoints.clear()
     }
 
-    companion object { const val SERVICE = "uz.m1.v5.oyin" }
+    companion object {
+        const val SERVICE = "uz.m1.v5.oyin"
+
+        /** Yaqindagilarni topish uchun Android so'raydigan ruxsatlar. */
+        fun perms(): Array<String> = when {
+            android.os.Build.VERSION.SDK_INT >= 33 -> arrayOf(android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.BLUETOOTH_ADVERTISE,
+                android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.NEARBY_WIFI_DEVICES)
+            android.os.Build.VERSION.SDK_INT >= 31 -> arrayOf(android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.BLUETOOTH_ADVERTISE,
+                android.Manifest.permission.BLUETOOTH_CONNECT, android.Manifest.permission.ACCESS_FINE_LOCATION)
+            else -> arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+    }
 }
