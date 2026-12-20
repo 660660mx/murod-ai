@@ -53,11 +53,11 @@ class KScene {
  *  - Haqiqiy narsalar virtual narsalarni to'sadi (ARCore Depth bo'lsa): stol ortidagi bot stol bilan yopiladi.
  *  - Qo'ldagi qurol (pastki o'ngda): tepki, o'qlash, qadam tebranishi.
  */
-class KonterGl {
+class KonterGl : ArOverlay {
     @Volatile var scene = KScene()
     @Volatile var depthEnabled = true
     /** Atrof yorug'ligi (ARCore baholaydi): qorong'i xonada virtual narsalar ham qorong'iroq. */
-    @Volatile var envLight = 1f
+    @Volatile override var envLight = 1f
     /** Shaffof fon ustida (sensor rejimi: kamera tasviri boshqa sirtda). */
     var overlay = false
     private var depthReady = false
@@ -75,7 +75,7 @@ class KonterGl {
     private var w = 1; private var h = 1
     private var dyn: FloatBuffer = ByteBuffer.allocateDirect(4 * 9 * 6 * 512).order(ByteOrder.nativeOrder()).asFloatBuffer()
 
-    fun onSurfaceCreated() {
+    override fun onSurfaceCreated() {
         lit = link(LIT_VS, LIT_FS)
         fx = link(FX_VS, FX_FS)
         u.clear()
@@ -95,13 +95,13 @@ class KonterGl {
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
     }
 
-    fun onSurfaceChanged(width: Int, height: Int) { w = width; h = height }
+    override fun onSurfaceChanged(width: Int, height: Int) { w = width; h = height }
 
     /**
      * ARCore chuqurlik kadrini GPU'ga yuklash (GL oqimida, kadr yopilishidan oldin).
      * [buf] — DEPTH16 (millimetr, kichik bayt oldin), [rowStride] baytda; [a]/[b] — ekran NDC → tekstura uv afinasi.
      */
-    fun uploadDepth(dw: Int, dh: Int, buf: ByteBuffer, rowStride: Int, a: FloatArray, b: FloatArray) {
+    override fun uploadDepth(dw: Int, dh: Int, buf: ByteBuffer, rowStride: Int, a: FloatArray, b: FloatArray) {
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, depthTex)
         GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 2)
@@ -134,7 +134,7 @@ class KonterGl {
      * Kadrni chizish. Fon (kamera) allaqachon chizilgan bo'lishi kerak.
      * @param axes eng yangi kamera o'qlari (ARCore/sensor) — burilish kechikmasin deb shu yerda qo'llanadi
      */
-    fun draw(axes: Axes?, proj: FloatArray) {
+    override fun draw(axes: Axes?, proj: FloatArray) {
         val s = scene
         val v = s.fixedView
         if (axes != null && v == null) viewFrom(axes, s) else if (v != null) System.arraycopy(v, 0, view, 0, 16) else return

@@ -10,10 +10,22 @@ class PoseSample {
     @Volatile var axes: Axes = Axes(Vec3(1f, 0f, 0f), Vec3(0f, 1f, 0f), Vec3(0f, 0f, 1f))
     @Volatile var real: Vec3 = Vec3.ZERO
     @Volatile var ok = false
+    /** Kadr vaqti (ns): yangi joy kelganini bilish uchun (kamera 30 Hz, ekran 60 Hz). */
+    @Volatile var stamp = 0L
 }
 
 /** Tasvirdagi normallashgan nuqta (tik holatdagi bitmap) → ekran pikseli. */
 fun interface ImageMapper { fun map(u: Float, v: Float, out: FloatArray) }
+
+/** ARCore kadrining o'zida (kamera fonidan keyin) chiziladigan 3D qatlam: Konter, tennis. */
+interface ArOverlay {
+    var envLight: Float
+    fun onSurfaceCreated()
+    fun onSurfaceChanged(width: Int, height: Int)
+    /** ARCore chuqurligi (millimetr, DEPTH16) — haqiqiy narsalar to'sishi uchun; kerak bo'lmasa e'tiborsiz. */
+    fun uploadDepth(dw: Int, dh: Int, buf: java.nio.ByteBuffer, rowStride: Int, a: FloatArray, b: FloatArray) {}
+    fun draw(axes: Axes?, proj: FloatArray)
+}
 
 /**
  * Konter uchun kamera manbasi: ARCore (haqiqiy yurish, 6 erkinlik darajasi) yoki sensorlar (giroskop + qadam).

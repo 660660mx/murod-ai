@@ -67,6 +67,7 @@ import kotlin.math.sin
 class KonterScreen(host: MainActivity, private val mode: PlayMode) : Screen(host) {
     override val title = "Konter kamera"
     override val edgeToEdge = true
+    override val ownsCamera = true
 
     private val main = Handler(Looper.getMainLooper())
     private val room = (mode as? PlayMode.Online)?.room

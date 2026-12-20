@@ -153,6 +153,28 @@ object Physics {
     }
 }
 
+/**
+ * O'yinchi zarbasiga yordam (bosqich bilan kamayadi): yo'nalish va kuch o'yinchiniki qoladi,
+ * tushish nuqtasi stol tomon tortiladi va to'p to'rdan o'tishi kafolatlanadi. [k] 0..1.
+ */
+object Assist {
+    fun apply(ball: Ball, k: Float) {
+        if (k <= 0f) return
+        val raw = ball.v
+        val speed = raw.length().coerceIn(3.5f, 9f)
+        val f = ((speed - 3.5f) / 5.5f).coerceIn(0f, 1f)
+        val tz = -Table.L * (0.35f + 0.45f * f)
+        val dirX = if (raw.z < -0.5f) raw.x / -raw.z else 0f
+        val xRaw = ball.p.x + dirX * (ball.p.z - tz)
+        val tx = xRaw.coerceIn(-Table.W * 0.9f, Table.W * 0.9f) * k + xRaw * (1 - k)
+        val ideal = Physics.solveClear(ball.p, Vec3(tx, Table.H + Table.R, tz), speed, ball.w)
+        var v = raw * (1 - k) + ideal * k
+        var guard = 0
+        while (Physics.netClearance(ball.p, v, ball.w) < 0.02f && guard++ < 12) v = Vec3(v.x, v.y + 0.12f, v.z)
+        ball.v = v
+    }
+}
+
 /** Raqib (bot) sozlamalari — bosqich bilan qiyinlashadi. */
 data class Opponent(
     val name: String,
@@ -186,6 +208,11 @@ object Stages {
  * Qoidalar: uzatish raqib tomoniga tushishi kerak; keyin har tomonda bir sakrashdan keyin urish; havoda urish — xato.
  */
 class TennisMatch(val opp: Opponent, private val rnd: Random = Random.Default, val botOpponent: Boolean = true, val firstServer: Side = Side.ME) {
+    companion object {
+        /** Fizika qadami (s): 250 Hz. */
+        const val SUB = 0.004f
+    }
+
     enum class State { SERVE_WAIT, RALLY, POINT_OVER, OVER }
     enum class Side { ME, OPP }
 
@@ -208,6 +235,18 @@ class TennisMatch(val opp: Opponent, private val rnd: Random = Random.Default, v
     var remoteJudge = false
     /** Ochko berilganda (tarmoqqa yuborish uchun). */
     var onPoint: ((Side, String) -> Unit)? = null
+    /** O'yinchi zarbasi tanildi (turi, tezligi, aylanishi). */
+    var onMyShot: ((Shot) -> Unit)? = null
+    /** Raketka markazi zarba vaqtida qaysi tomonda bo'lsa forhend: tana markazi X (o'yin koordinatasi). */
+    var bodyX = 0f
+    /** Raketka qamrovi (m): AR'da telefon-raketka uchun kattaroq (kuzatuv silliqlanishi va kechikishi uchun). */
+    var reach = Table.PADDLE_R * 1.25f
+    val stats = ShotStats()
+    /** Mening to'plarim raqib tomonida qayerga tushdi (x, z juftlari) — o'yin oxirida issiqlik xaritasi. */
+    val landings = ArrayList<Float>()
+    var lastShot: Shot? = null; private set
+    private var lastPaddle: Vec3? = null
+    private var myShotPending = false
 
     // Bot raketkasi
     var oppPaddle = Vec3(0f, 1.0f, -Table.L - 0.3f)
@@ -229,7 +268,7 @@ class TennisMatch(val opp: Opponent, private val rnd: Random = Random.Default, v
         return if (turn % 2 == 0) firstServer else other
     }
 
-    fun start() { myScore = 0; oppScore = 0; longestRally = 0; myHits = 0; preparePoint() }
+    fun start() { myScore = 0; oppScore = 0; longestRally = 0; myHits = 0; stats.reset(); landings.clear(); preparePoint() }
 
     private fun preparePoint() {
         val total = myScore + oppScore
@@ -237,7 +276,7 @@ class TennisMatch(val opp: Opponent, private val rnd: Random = Random.Default, v
         server = serverFor(total, myScore >= deuceAt && oppScore >= deuceAt)
         state = State.SERVE_WAIT; stateTime = 0f
         lastHitter = null; bouncesNear = 0; bouncesFar = 0; rally = 0
-        pointWinner = null
+        pointWinner = null; myShotPending = false
         holdBallForServe()
     }
 
@@ -257,6 +296,7 @@ class TennisMatch(val opp: Opponent, private val rnd: Random = Random.Default, v
     /** Har kadr: to'p, bot, qoidalar. [paddle] — o'yinchi raketkasi (markaz, normal, tezlik). */
     fun update(dt: Float, paddle: Vec3, normal: Vec3, paddleVel: Vec3) {
         t += dt; stateTime += dt
+        if (state != State.RALLY) lastPaddle = paddle
         when (state) {
             State.SERVE_WAIT -> {
                 if (server == Side.OPP && botOpponent && stateTime > 1.2f) oppServe()
@@ -272,21 +312,41 @@ class TennisMatch(val opp: Opponent, private val rnd: Random = Random.Default, v
             State.OVER -> return
             State.RALLY -> {}
         }
-        val prev = ball.p
-        val ev = Physics.step(ball, dt)
-        // O'yinchi urishi
-        val toward = ball.v.z > 0 || ball.p.z > Table.L
-        if (toward && lastHitter != Side.ME && Physics.paddleHit(ball, prev, paddle, normal, paddleVel, Table.PADDLE_R * 1.25f)) {
-            onHit(Side.ME)
-            if (state == State.RALLY && opp.assist > 0f) assist()
+        // Qat'iy kichik qadamlar (≤ 4 ms): tez raketka va tez to'p bir-biridan "sakrab o'tib" ketmaydi —
+        // raketka shu kadr ichida oldingi joyidan hozirgisiga chiziqli siljiydi va har qadamda tekshiriladi.
+        val n = max(1, kotlin.math.ceil(dt / SUB).toInt())
+        val h = dt / n
+        val lp = lastPaddle ?: paddle
+        lastPaddle = paddle
+        for (i in 1..n) {
+            val pp = lp + (paddle - lp) * (i.toFloat() / n)
+            val prev = ball.p
+            val ev = Physics.step(ball, h)
+            // O'yinchi urishi
+            val toward = ball.v.z > 0 || ball.p.z > Table.L
+            if (toward && lastHitter != Side.ME) {
+                val vIn = ball.v
+                if (Physics.paddleHit(ball, prev, pp, normal, paddleVel, reach)) {
+                    val serve = lastHitter == null
+                    onHit(Side.ME)
+                    if (state == State.RALLY && opp.assist > 0f) assist()
+                    if (state == State.RALLY) {
+                        val shot = Shots.classify(paddleVel, vIn, ball.v, ball.w, serve, pp.x >= bodyX)
+                        lastShot = shot; stats.add(shot); myShotPending = true
+                        onMyShot?.invoke(shot)
+                    }
+                }
+            }
+            if (state != State.RALLY) return
+            if (ev == BallEvent.TABLE_FAR && myShotPending && lastHitter == Side.ME) { stats.landed++; landings += ball.p.x; landings += ball.p.z; myShotPending = false }
+            handleEvent(ev)
+            if (state != State.RALLY) return
+            if (botOpponent) botPlay(h, prev)
+            if (state != State.RALLY) return
+            // To'p uzoqlashib ketdi (yerga tushmasdan) yoki juda past.
+            if (abs(ball.p.z) > 4.5f || abs(ball.p.x) > 3.5f) { outOfPlay(); return }
+            if (server == Side.ME && lastHitter == null && ball.p.y < Table.H - 0.05f) { point(Side.OPP, "Uzatish o'tmadi"); return }
         }
-        if (state != State.RALLY) return
-        handleEvent(ev)
-        if (state != State.RALLY) return
-        if (botOpponent) botPlay(dt, prev)
-        // To'p uzoqlashib ketdi (yerga tushmasdan) yoki juda past.
-        if (abs(ball.p.z) > 4.5f || abs(ball.p.x) > 3.5f) outOfPlay()
-        if (server == Side.ME && lastHitter == null && ball.p.y < Table.H - 0.05f) point(Side.OPP, "Uzatish o'tmadi")
     }
 
     private fun onHit(by: Side) {
@@ -305,20 +365,7 @@ class TennisMatch(val opp: Opponent, private val rnd: Random = Random.Default, v
      * O'yinchi zarbasiga yordam (bosqich bilan kamayadi): yo'nalish va kuch o'yinchiniki qoladi,
      * tushish nuqtasi stol tomon tortiladi va to'p to'rdan o'tishi kafolatlanadi.
      */
-    private fun assist() {
-        val raw = ball.v
-        val speed = raw.length().coerceIn(3.5f, 9f)
-        val k = ((speed - 3.5f) / 5.5f).coerceIn(0f, 1f)
-        val tz = -Table.L * (0.35f + 0.45f * k)
-        val dirX = if (raw.z < -0.5f) raw.x / -raw.z else 0f
-        val xRaw = ball.p.x + dirX * (ball.p.z - tz)
-        val tx = xRaw.coerceIn(-Table.W * 0.9f, Table.W * 0.9f) * opp.assist + xRaw * (1 - opp.assist)
-        val ideal = Physics.solveClear(ball.p, Vec3(tx, Table.H + Table.R, tz), speed, ball.w)
-        var v = raw * (1 - opp.assist) + ideal * opp.assist
-        var guard = 0
-        while (Physics.netClearance(ball.p, v, ball.w) < 0.02f && guard++ < 12) v = Vec3(v.x, v.y + 0.12f, v.z)
-        ball.v = v
-    }
+    private fun assist() = Assist.apply(ball, opp.assist)
 
     private fun handleEvent(ev: BallEvent) {
         when (ev) {

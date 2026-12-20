@@ -17,7 +17,7 @@ import kotlin.random.Random
  * SoundPool orqali kechikishsiz va bir vaqtda bir nechta ovoz.
  */
 class Sfx(ctx: Context) {
-    enum class S { PISTOL, RIFLE, SNIPER, SMG, BOOM, BIG_BOOM, BEEP, HIT, HEAD, RELOAD, HURT, CLICK, PLANT, KICK, WHISTLE, CHEER, POST }
+    enum class S { PISTOL, RIFLE, SNIPER, SMG, BOOM, BIG_BOOM, BEEP, HIT, HEAD, RELOAD, HURT, CLICK, PLANT, KICK, WHISTLE, CHEER, POST, PING, PONG, NET }
 
     private val pool = SoundPool.Builder().setMaxStreams(12)
         .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
@@ -74,6 +74,10 @@ class Sfx(ctx: Context) {
             S.KICK -> buf(0.16f).also { b -> for (i in b.indices) { val t = i.toFloat() / rate; b[i] = 0.9f * sin(2 * PI * (150 - 300 * t) * t).toFloat() * exp(-t * 32) + (rnd.nextFloat() * 2 - 1) * 0.5f * exp(-t * 180) } }
             S.WHISTLE -> buf(0.7f).also { b -> for (i in b.indices) { val t = i.toFloat() / rate; val env = minOf(1f, t * 30) * minOf(1f, (0.7f - t) * 12); b[i] = 0.6f * env * sin(2 * PI * 2900 * t + 6 * sin(2 * PI * 28 * t)).toFloat() + (rnd.nextFloat() - 0.5f) * 0.08f * env } }
             S.CHEER -> buf(2.2f).also { b -> var y = 0f; var y2 = 0f; for (i in b.indices) { val t = i.toFloat() / rate; y += (rnd.nextFloat() * 2 - 1 - y) * 0.25f; y2 += (y - y2) * 0.5f; val env = minOf(1f, t * 2.5f) * minOf(1f, (2.2f - t) * 1.2f); b[i] = (y - y2 * 0.6f) * env * (0.8f + 0.2f * sin(2 * PI * 3 * t).toFloat()) } }
+            // Tennis: raketka "tik" (rezina + yog'och), stol "tak" (bo'sh quti), to'r — yumshoq.
+            S.PING -> buf(0.09f).also { b -> for (i in b.indices) { val t = i.toFloat() / rate; b[i] = 0.8f * sin(2 * PI * 1250 * t).toFloat() * exp(-t * 70) + 0.35f * sin(2 * PI * 2750 * t).toFloat() * exp(-t * 120) + (rnd.nextFloat() * 2 - 1) * 0.6f * exp(-t * 700) } }
+            S.PONG -> buf(0.11f).also { b -> for (i in b.indices) { val t = i.toFloat() / rate; b[i] = 0.8f * sin(2 * PI * 960 * t).toFloat() * exp(-t * 55) + 0.35f * sin(2 * PI * 480 * t).toFloat() * exp(-t * 38) + (rnd.nextFloat() * 2 - 1) * 0.4f * exp(-t * 900) } }
+            S.NET -> buf(0.12f).also { b -> var y = 0f; for (i in b.indices) { val t = i.toFloat() / rate; y += (rnd.nextFloat() * 2 - 1 - y) * 0.15f; b[i] = y * exp(-t * 40) + 0.3f * sin(2 * PI * 210 * t).toFloat() * exp(-t * 45) } }
             S.POST -> buf(0.6f).also { b -> for (i in b.indices) { val t = i.toFloat() / rate; b[i] = (0.5f * sin(2 * PI * 920 * t).toFloat() + 0.3f * sin(2 * PI * 1390 * t).toFloat() + 0.2f * sin(2 * PI * 2210 * t).toFloat()) * exp(-t * 7) } }
         }
         var peak = 1e-6f

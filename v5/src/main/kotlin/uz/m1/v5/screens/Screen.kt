@@ -16,6 +16,11 @@ abstract class Screen(protected val host: MainActivity) {
     open val handCursor: Boolean get() = Feature.HAND in features
     /** Kamera tasviri fonda ko'rinsinmi. */
     open val wantsPreview: Boolean get() = false
+    /**
+     * Bo'lim kamerani o'zi ochadi (ARCore yoki orqa kamera): umumiy "qo'l bilan boshqarish" old kamerani yoqmaydi —
+     * ikki kamera bir vaqtda ochilsa ko'p telefonlarda ikkalasi ham ishlamay qoladi.
+     */
+    open val ownsCamera: Boolean get() = false
     /** Qo'l kursori yonida kuzatilgan qo'l tasviri chizilsinmi (bo'lim o'zi chizsa false). */
     open val showHandSkin: Boolean get() = true
 

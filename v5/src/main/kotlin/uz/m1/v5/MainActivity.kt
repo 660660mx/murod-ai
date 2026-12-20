@@ -279,7 +279,7 @@ class MainActivity : ComponentActivity(), Choreographer.FrameCallback {
     private fun wantedFeatures(): Set<Feature> {
         val s = current ?: return emptySet()
         val f = s.features.toMutableSet()
-        if (globalHand) f += Feature.HAND
+        if (globalHand && !s.ownsCamera) f += Feature.HAND
         return f
     }
 
@@ -287,7 +287,7 @@ class MainActivity : ComponentActivity(), Choreographer.FrameCallback {
         if (!::engine.isInitialized) return
         val s = current
         val want = if (resumed) wantedFeatures() else emptySet()
-        val handOn = resumed && Feature.HAND in want && (s?.handCursor == true || globalHand)
+        val handOn = resumed && Feature.HAND in want && (s?.handCursor == true || (globalHand && s?.ownsCamera != true))
         hand.enabled = handOn && hasCamera
         hand.showHand = s?.showHandSkin != false
         if (want.isEmpty() || !hasCamera) {

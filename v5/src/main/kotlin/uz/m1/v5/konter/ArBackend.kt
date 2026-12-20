@@ -30,7 +30,7 @@ import javax.microedition.khronos.opengles.GL10
 class ArBackend(
     private val activity: Activity,
     private val findFloor: Boolean = false,
-    private val r3d: KonterGl? = null,
+    private val r3d: ArOverlay? = null,
     private val depth: Boolean = false,
 ) : KonterBackend, GLSurfaceView.Renderer {
     override val name = "ARCore"
@@ -236,6 +236,7 @@ class ArBackend(
             pose.axes = Axes.fromView(viewM)
             pose.real = Vec3(p.tx(), p.ty(), p.tz())
             pose.ok = true
+            pose.stamp = frame.timestamp
             status = if (depthOn) "ARCore + chuqurlik: haqiqiy narsalar to'sadi" else "ARCore: yuring — o'yinda ham yurasiz"
         } else {
             pose.ok = false
