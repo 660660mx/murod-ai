@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">3D M1 v5</string>
+    <string name="pegasus_accessibility_name">Pegasus (ovozli boshqaruv)</string>
+    <string name="pegasus_accessibility_desc">Pegasus sizning ovozli buyruqlaringiz bilan boshqa ilovalarda ham ishlaydi: orqaga, bosh ekran, bildirishnomalar, ekrandagi tugmani bosish, surish, matn yozish, ekranni ovoz chiqarib o\'qish va ovoz bilan boshqariladigan kursor. Ekran mazmuni faqat siz bergan buyruqni bajarish uchun o\'qiladi, hech qayerga yuborilmaydi va saqlanmaydi.</string>
 </resources>

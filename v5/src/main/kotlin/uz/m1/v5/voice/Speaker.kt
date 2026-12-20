@@ -13,6 +13,8 @@ class Speaker(ctx: Context, private val onSpeaking: (Boolean) -> Unit) {
     private var ready = false
     var voiceName = "—"; private set
     var muted = false
+    var rate = 1.05f
+        set(v) { field = v; if (ready) tts.setSpeechRate(v) }
     private val tts: TextToSpeech = TextToSpeech(ctx.applicationContext) { status ->
         if (status == TextToSpeech.SUCCESS) {
             ready = true
@@ -38,11 +40,11 @@ class Speaker(ctx: Context, private val onSpeaking: (Boolean) -> Unit) {
                 break
             }
         }
-        tts.setSpeechRate(1.05f)
+        tts.setSpeechRate(rate)
     }
 
     fun say(text: String) {
-        if (!ready || muted || text.isBlank()) return
+        if (!ready || muted || text.isBlank()) { if (muted) onSpeaking(false); return }
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "p${System.nanoTime()}")
     }
 

@@ -136,7 +136,7 @@ class MainActivity : ComponentActivity(), Choreographer.FrameCallback {
         root.addView(content, match())
         root.addView(cursor, match())
         root.addView(diag, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END))
-        pegasus = Pegasus(this)
+        pegasus = Pegasus.get(this)
         orb = PegasusOrb(this, pegasus)
         // Orb kontent ichida: qo'l kursori bilan ham bosiladi.
         setContentView(root)
@@ -179,6 +179,16 @@ class MainActivity : ComponentActivity(), Choreographer.FrameCallback {
 
     /** m1v5://f/ID?n=ISM — do'st qo'shish; m1v5://j/KOD?g=OYIN — xonaga kirish. */
     private fun handleLink(i: Intent?) {
+        // Pegasus ilova yopiq paytda ilova buyrug'ini olgan: ilova ochilib, shu yerda bajariladi.
+        i?.getStringExtra("peg_intent")?.let { name ->
+            val intent = runCatching { VIntent.valueOf(name) }.getOrNull()
+            val num = i.getIntExtra("peg_number", Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE }
+            i.removeExtra("peg_intent")
+            if (intent != null) content.post {
+                val r = execute(Command(intent, i.getStringExtra("peg_text").orEmpty(), num))
+                r?.let { pegasus.speaker.say(it) }
+            }
+        }
         val u = i?.data ?: return
         if (u.scheme != "m1v5") return
         val seg = u.pathSegments.firstOrNull() ?: return
@@ -317,12 +327,14 @@ class MainActivity : ComponentActivity(), Choreographer.FrameCallback {
         Choreographer.getInstance().postFrameCallback(this)
         applyTracking()
         current?.onResumeScreen()
+        pegasus.activity = this
         pegasus.resumeAll()
     }
 
     override fun onPause() {
         resumed = false
         current?.onPauseScreen()
+        pegasus.activity = null
         pegasus.pauseAll()
         Choreographer.getInstance().removeFrameCallback(this)
         applyTracking()
@@ -387,7 +399,7 @@ class MainActivity : ComponentActivity(), Choreographer.FrameCallback {
 
     override fun onDestroy() {
         if (isFinishing) uz.m1.v5.net.NetHub.stop()
-        pegasus.release()
+        pegasus.removeView(orb)
         engine.release()
         super.onDestroy()
     }
