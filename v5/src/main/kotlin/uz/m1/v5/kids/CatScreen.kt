@@ -18,6 +18,10 @@ import android.widget.LinearLayout
 import uz.m1.v5.MainActivity
 import uz.m1.v5.games.PlayMode
 import uz.m1.v5.kernel.kids.Cat
+import uz.m1.v5.kernel.net.Msg
+import uz.m1.v5.net.NetHub
+import android.os.Handler
+import android.os.Looper
 import uz.m1.v5.kernel.voice.Command
 import uz.m1.v5.kernel.voice.UzText
 import uz.m1.v5.screens.Screen
@@ -34,13 +38,29 @@ import kotlin.random.Random
 /**
  * O'zimizning mushuk "Mosh" (R-406). Boqish, o'ynash (ip to'p), yuvintirish, uxlatish, silash,
  * baliq tutish mini-o'yini (tanga), do'kon (qalpoq, toj, do'ppi). Ehtiyojlar vaqt bilan kamayadi.
+ *
+ * Birga o'ynash: onlayn xonada hamma xona egasining mushugini birga boqadi (holatni xona egasi yuritadi va tarqatadi,
+ * boshqalar harakatini unga yuboradi). Bir telefonda navbat bilan — baliq tutish musobaqasi.
  */
-class CatScreen(host: MainActivity, @Suppress("unused") private val mode: PlayMode) : Screen(host) {
+class CatScreen(host: MainActivity, private val mode: PlayMode) : Screen(host) {
     override val title = "Mushuk Mosh"
     private val prefs = host.getSharedPreferences("kids", 0)
-    private val cat = Cat().apply { prefs.getString("cat", null)?.let { decode(it) } }
+    private val room = (mode as? PlayMode.Online)?.room
+    /** Mehmon: mushuk xona egasiniki — o'zinikiga yozilmaydi. */
+    private val guest = room != null && !room.isHost
+    private val cat = Cat().apply { if (!guest) prefs.getString("cat", null)?.let { decode(it) } }
     private lateinit var view: CatView
     private var lastSave = 0L
+    private val main = Handler(Looper.getMainLooper())
+    private var dirty = false
+    private var lastSync = 0L
+    private val pend = HashMap<String, Float>()
+    private var lastFlush = 0L
+    /** Bir telefonda: navbatdagi o'yinchi va har birining baliqlari. */
+    private val localPlayers = (mode as? PlayMode.Local)?.players ?: 1
+    private var turn = 0
+    private val fishScore = IntArray(localPlayers)
+    private lateinit var who: android.widget.TextView
 
     override fun createView(): View {
         val h = host
@@ -49,12 +69,18 @@ class CatScreen(host: MainActivity, @Suppress("unused") private val mode: PlayMo
         view = CatView(h)
         root.addView(view)
         root.addView(header(h, title), FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
+        who = Ui.label(h, "", 13f, Color.WHITE).apply {
+            setPadding(h.dp(12), h.dp(6), h.dp(12), h.dp(6)); background = uz.m1.v5.ui.rounded(0x99000000.toInt(), h.dp(14f))
+            visibility = if (room != null || localPlayers > 1) View.VISIBLE else View.GONE
+        }
+        root.addView(who, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { topMargin = h.dp(68); marginEnd = h.dp(12) })
+        updateWho()
         val bar = LinearLayout(h).apply { orientation = LinearLayout.HORIZONTAL; setPadding(h.dp(10), h.dp(8), h.dp(10), h.dp(8)) }
         fun add(label: String, f: () -> Unit) { bar.addView(Ui.button(h, label, primary = false, onClick = f), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = h.dp(8) }) }
         add("🐟 Ovqat") { view.mode = CatMode.FOOD }
         add("🧶 O'ynash") { view.startYarn() }
         add("🫧 Yuvish") { view.mode = CatMode.WASH; view.say("Barmoq bilan ishqalang") }
-        add(if (cat.sleeping) "☀ Uyg'otish" else "🌙 Uxlatish") { cat.toggleSleep(); save(); host.refreshScreen(this) }
+        add(if (cat.sleeping) "☀ Uyg'otish" else "🌙 Uxlatish") { cat.toggleSleep(); act("sleep", if (cat.sleeping) 1f else 0f); save(); host.refreshScreen(this) }
         add("🎣 Baliq tutish") { view.startFishing() }
         add("🎩 Do'kon") { view.mode = CatMode.SHOP }
         root.addView(HorizontalScrollView(h).apply { isHorizontalScrollBarEnabled = false; addView(bar) },
@@ -62,22 +88,114 @@ class CatScreen(host: MainActivity, @Suppress("unused") private val mode: PlayMo
         return root
     }
 
-    private fun save() { prefs.edit().putString("cat", cat.encode()).apply() }
+    private fun save() { if (!guest) prefs.edit().putString("cat", cat.encode()).apply(); dirty = true }
+
+    private fun updateWho() {
+        if (!::who.isInitialized) return
+        who.text = when {
+            room != null -> "🌐 Birga: " + room.players.values.joinToString(", ") { it.name.take(8) }.ifEmpty { NetHub.myName }
+            localPlayers > 1 -> "👥 Navbat: ${turn + 1}-o'yinchi" + if (fishScore.any { it > 0 }) "  ·  🐟 " + fishScore.joinToString(" : ") else ""
+            else -> ""
+        }
+    }
+
+    // ---------- Birga boqish ----------
+
+    /** Bir martalik harakat: mehmon xona egasiga yuboradi (o'zida ham darhol ko'rinadi), egasi holatni tarqatadi. */
+    private fun act(a: String, f: Float) {
+        val r = room ?: return
+        if (guest) r.send(Msg("cact", NetHub.myId, mapOf("a" to a, "f" to "$f"))) else dirty = true
+    }
+
+    /** Uzluksiz harakat (yuvish, silash, o'ynash): yig'ib, 0.4 s da bir yuboriladi. */
+    private fun delta(a: String, f: Float) {
+        if (room == null) return
+        if (guest) pend[a] = (pend[a] ?: 0f) + f else dirty = true
+    }
+
+    /** Hamma ko'radigan effekt (yurakcha, sakrash, ovqat, gap). */
+    private fun fx(k: String, text: String = "") { room?.send(Msg("cfx", NetHub.myId, mapOf("k" to k, "t" to text))) }
+
+    private fun onNet(m: Msg) {
+        val r = room ?: return
+        if (m.from == NetHub.myId) return
+        when (m.type) {
+            "cat" -> if (guest && m.from == r.hostId) {
+                val wasSleeping = cat.sleeping
+                m["s"]?.let { cat.decode(it) }
+                if (wasSleeping != cat.sleeping) host.refreshScreen(this)
+            }
+            "cact" -> if (!guest) {
+                val f = m["f"]?.toFloatOrNull() ?: 0f
+                when (m["a"]) {
+                    "feed" -> cat.feed(f.toInt())?.let { fx("say", it) }
+                    "hat" -> cat.buyHat(f.toInt())?.let { fx("say", it) }
+                    "sleep" -> if (cat.sleeping != (f > 0.5f)) { cat.toggleSleep(); host.refreshScreen(this) }
+                    "wash" -> cat.wash(f)
+                    "play" -> cat.play(f)
+                    "pet" -> repeat(f.toInt().coerceIn(0, 50)) { cat.pet() }
+                    "earn" -> cat.earn(f.toInt().coerceIn(0, 60))
+                }
+                save()
+            }
+            "cfx" -> if (::view.isInitialized) {
+                val name = r.name(m.from).take(10)
+                when (m["k"]) {
+                    "eat" -> { view.eat(); view.say("$name ovqat berdi") }
+                    "jump" -> view.jump()
+                    "heart" -> view.heart()
+                    "say" -> view.say(m["t"].orEmpty())
+                    "fish" -> view.say("$name ${m["t"]} ta baliq tutdi!")
+                }
+            }
+        }
+        updateWho()
+    }
+
+    override fun onShown() {
+        room?.let { r ->
+            r.onMessage = { m -> main.post { onNet(m) } }
+            r.onPlayers = { main.post { updateWho() } }
+        }
+        dirty = true
+    }
 
     override fun onVsync(nowMs: Long) {
-        if (nowMs - lastSave > 5000) { lastSave = nowMs; cat.tick(System.currentTimeMillis()); save() }
+        if (!guest && nowMs - lastSave > 5000) { lastSave = nowMs; cat.tick(System.currentTimeMillis()); save() }
+        val r = room ?: return
+        if (!guest && (dirty && nowMs - lastSync > 400 || nowMs - lastSync > 3000)) {
+            lastSync = nowMs; dirty = false
+            r.send(Msg("cat", NetHub.myId, mapOf("s" to cat.encode())))
+        }
+        if (guest && pend.isNotEmpty() && nowMs - lastFlush > 400) {
+            lastFlush = nowMs
+            for ((a, f) in pend) r.send(Msg("cact", NetHub.myId, mapOf("a" to a, "f" to "$f")))
+            pend.clear()
+        }
     }
 
     override fun onHidden() { save() }
+
+    /** Baliq tutish tugadi: tangalar umumiy mushukka, navbat keyingisiga. */
+    private fun fishDone(caught: Int) {
+        cat.earn(caught); act("earn", caught.toFloat()); save()
+        fx("fish", "$caught")
+        if (localPlayers > 1) {
+            fishScore[turn] += caught
+            turn = (turn + 1) % localPlayers
+            updateWho()
+            view.say("$caught ta baliq! Endi ${turn + 1}-o'yinchi — 🎣 ni bosing")
+        } else view.say("$caught ta baliq! +$caught 🪙")
+    }
 
     override fun onCommand(c: Command): String? {
         val s = UzText.normalize(c.heard)
         fun has(vararg k: String) = k.any { s.contains(it) }
         return when {
-            has("sakra") -> { view.jump(); "${cat.name} sakradi!" }
-            has("ovqat", "baliq ber", "och") -> { cat.feed(0) ?: run { view.eat(); save(); "Yam-yam!" } }
-            has("uxla") -> { if (!cat.sleeping) cat.toggleSleep(); save(); "Xayrli tun, ${cat.name}." }
-            has("uyg'on", "tur") -> { if (cat.sleeping) cat.toggleSleep(); save(); "${cat.name} uyg'ondi." }
+            has("sakra") -> { view.jump(); fx("jump"); "${cat.name} sakradi!" }
+            has("ovqat", "baliq ber", "och") -> { cat.feed(0) ?: run { act("feed", 0f); fx("eat"); view.eat(); save(); "Yam-yam!" } }
+            has("uxla") -> { if (!cat.sleeping) cat.toggleSleep(); act("sleep", 1f); save(); "Xayrli tun, ${cat.name}." }
+            has("uyg'on", "tur") -> { if (cat.sleeping) cat.toggleSleep(); act("sleep", 0f); save(); "${cat.name} uyg'ondi." }
             has("o'yna") -> { view.startYarn(); "Ip to'pni oling!" }
             else -> null
         }
@@ -108,6 +226,7 @@ class CatScreen(host: MainActivity, @Suppress("unused") private val mode: PlayMo
 
         fun say(text: String) { bubble = text; bubbleUntil = System.currentTimeMillis() + 2200 }
         fun jump() { jumpAt = System.currentTimeMillis() }
+        fun heart() { hearts += Triple(width / 2f + catX + (Random.nextFloat() - 0.5f) * 80 * d, floorY - 160 * catScale, System.currentTimeMillis()) }
         fun eat() { eatAt = System.currentTimeMillis(); say("Yam-yam!") }
         fun startYarn() { mode = CatMode.YARN; yx = width * 0.75f; yy = height * 0.5f; yvx = 0f; yvy = 0f; say("Ip to'pni otib yuboring!") }
         fun startFishing() { mode = CatMode.FISH; fish.clear(); caught = 0; fishUntil = System.currentTimeMillis() + 30_000; say("Mushukni suring, baliqlarni tuting!") }
@@ -123,15 +242,15 @@ class CatScreen(host: MainActivity, @Suppress("unused") private val mode: PlayMo
             when (mode) {
                 CatMode.FOOD -> if (e.actionMasked == MotionEvent.ACTION_UP) {
                     val i = foodAt(x, y)
-                    if (i >= 0) { val err = cat.feed(i); if (err != null) say(err) else { eat(); save() }; mode = CatMode.IDLE }
+                    if (i >= 0) { val err = cat.feed(i); if (err != null) say(err) else { act("feed", i.toFloat()); fx("eat"); eat(); save() }; mode = CatMode.IDLE }
                     else mode = CatMode.IDLE
                 }
                 CatMode.SHOP -> if (e.actionMasked == MotionEvent.ACTION_UP) {
                     val i = hatAt(x, y)
-                    if (i >= 0) { cat.buyHat(i)?.let { say(it) } ?: run { say("Chiroyli!"); save() } } else mode = CatMode.IDLE
+                    if (i >= 0) { cat.buyHat(i)?.let { say(it) } ?: run { act("hat", i.toFloat()); say("Chiroyli!"); save() } } else mode = CatMode.IDLE
                 }
                 CatMode.WASH -> if (onCat(x, y) && e.actionMasked == MotionEvent.ACTION_MOVE) {
-                    cat.wash(0.004f); bubbles += Triple(x, y, now); if (cat.clean >= 1f) { say("Toza bo'ldim!"); mode = CatMode.IDLE; save() }
+                    cat.wash(0.004f); delta("wash", 0.004f); bubbles += Triple(x, y, now); if (cat.clean >= 1f) { say("Toza bo'ldim!"); mode = CatMode.IDLE; save() }
                 }
                 CatMode.YARN -> when (e.actionMasked) {
                     MotionEvent.ACTION_DOWN -> if (hypot(x - yx, y - yy) < 60 * d) { dragging = true; lastTx = x; lastTy = y; lastTt = now }
@@ -143,8 +262,8 @@ class CatScreen(host: MainActivity, @Suppress("unused") private val mode: PlayMo
                 }
                 CatMode.FISH -> catX = (x - width / 2f).coerceIn(-width * 0.4f, width * 0.4f)
                 CatMode.IDLE -> if (onCat(x, y)) {
-                    if (e.actionMasked == MotionEvent.ACTION_MOVE) { cat.pet(); purrUntil = now + 800; if (Random.nextInt(6) == 0) hearts += Triple(x, y, now) }
-                    if (e.actionMasked == MotionEvent.ACTION_UP && purrUntil < now) jump()
+                    if (e.actionMasked == MotionEvent.ACTION_MOVE) { cat.pet(); delta("pet", 1f); purrUntil = now + 800; if (Random.nextInt(6) == 0) { hearts += Triple(x, y, now); fx("heart") } }
+                    if (e.actionMasked == MotionEvent.ACTION_UP && purrUntil < now) { jump(); fx("jump") }
                 }
             }
             return true
@@ -197,7 +316,7 @@ class CatScreen(host: MainActivity, @Suppress("unused") private val mode: PlayMo
                 lookX = yx; lookY = yy
                 val target = (yx - w / 2).coerceIn(-w * 0.35f, w * 0.35f)
                 catX += (target - catX) * (dt * 2.5f).coerceAtMost(1f)
-                if (abs(yvx) > 200 || abs(yvy) > 200) cat.play(0.002f)
+                if (abs(yvx) > 200 || abs(yvy) > 200) { cat.play(0.002f); delta("play", 0.002f) }
                 p.color = 0xFFE91E63.toInt(); c.drawCircle(yx, yy, 22 * d, p)
                 s.color = 0xFFAD1457.toInt(); s.strokeWidth = 2 * d
                 for (k in 0..3) c.drawArc(yx - 18 * d, yy - 18 * d, yx + 18 * d, yy + 18 * d, k * 45f, 160f, false, s)
@@ -242,7 +361,7 @@ class CatScreen(host: MainActivity, @Suppress("unused") private val mode: PlayMo
 
         private fun drawFishing(c: Canvas, w: Float, h: Float, now: Long, dt: Float) {
             if (now > fishUntil) {
-                mode = CatMode.IDLE; cat.earn(caught); save(); say("$caught ta baliq! +$caught 🪙")
+                mode = CatMode.IDLE; fishDone(caught)
                 return
             }
             if (Random.nextFloat() < dt * 1.6f) fish += floatArrayOf(Random.nextFloat() * w * 0.8f + w * 0.1f, -20f, 220f + Random.nextFloat() * 200f)

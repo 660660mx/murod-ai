@@ -12,7 +12,7 @@ import javax.microedition.khronos.opengles.GL10
  * Virtual sport zali uchun GL ko'rinish (kaft va barmoq rejimlari, tomoshabin). OpenGL ES 3.0, imkon bo'lsa 4× MSAA —
  * stol chiziqlari va to'r qirralari tishsiz. Kamera [TScene.fixedView] dan, proyeksiya ekran nisbatidan.
  */
-class TennisSurface(ctx: Context, private val gl: TennisGl) : GLSurfaceView(ctx) {
+class TennisSurface(ctx: Context, private val gl: uz.m1.v5.konter.ArOverlay) : GLSurfaceView(ctx) {
     /** Vertikal ko'rish burchagi (daraja). */
     @Volatile var fovY = 66f
     /** Kenglik / balandlik — kamera masofasini hisoblash uchun (asosiy oqim o'qiydi). */

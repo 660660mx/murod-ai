@@ -22,16 +22,16 @@ class KidsHubScreen(host: MainActivity, private val mode: PlayMode) : Screen(hos
         col.addFull(header(h, title))
         val b = LinearLayout(h).apply { orientation = LinearLayout.VERTICAL; setPadding(h.dp(20), 0, h.dp(20), 0) }
         col.addFull(b)
-        b.addFull(Ui.card(h, "🔢 Matematika: polda javob", "Savol chiqadi, javoblar polda. Yurib borib to'g'risiga turing. Osondan qiyinga.", null, true) { h.open(MathFloorScreen(h, mode)) }, 8)
+        b.addFull(Ui.card(h, "🔢 Matematika olami", "5 olam, 20 o'yin: sonlar, amallar, geometriya, mantiq, vaqt va do'kon. Xonangizda (AR), 3D olamda yoki joyda turib.", null, true) { h.open(uz.m1.v5.kids.math.MathHomeScreen(h, mode)) }, 8)
         b.addFull(Ui.card(h, "🐱 Mushuk Mosh", "Boqing, o'ynang, yuvintiring, uxlating. Baliq tutib tanga yig'ing, qalpoq oling.", null, true) { h.open(CatScreen(h, mode)) }, 10)
-        b.addFull(Ui.label(h, "Matematika uchun telefonni xonaga qaratib qo'ying: bola butun bo'yi bilan ko'rinsin (2–3 m).", 13f, Palette.textDim), 16)
+        b.addFull(Ui.label(h, "AR rejimida kattalar yonida, bo'sh joyda o'ynang. Natijalar faqat shu telefonda saqlanadi.", 13f, Palette.textDim), 16)
         return ScrollView(h).apply { addView(col) }
     }
 
     companion object {
         fun register() {
             Games.register("bolalar") { h, m -> KidsHubScreen(h, m) }
-            Games.register("matematika") { h, m -> MathFloorScreen(h, m) }
+            Games.register("matematika") { h, m -> uz.m1.v5.kids.math.MathHomeScreen(h, m) }
             Games.register("mushuk") { h, m -> CatScreen(h, m) }
         }
     }
