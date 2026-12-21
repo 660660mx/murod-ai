@@ -57,6 +57,8 @@ void main() {
     base = uBody; spec = 0.55;
   } else if (m == 9) {
     spec = 0.9;
+  } else if (m == 13) {
+    base = uBody; spec = 0.04;
   } else if (m == 11) {
     emis = vec3(1.0, 0.97, 0.86) * (0.15 + uHead * 2.2);
   } else if (m == 12) {
@@ -143,5 +145,27 @@ uniform float uSnow;
 void main() {
   if (uSnow > 0.5) { vec2 c = gl_PointCoord - 0.5; if (dot(c, c) > 0.25) discard; o = vec4(1.0, 1.0, 1.0, 0.85 * vA); }
   else o = vec4(0.75, 0.8, 0.88, 0.35 * vA);
+}"""
+
+    /** Ekran va ko'zgular: tekstura (xarita yoki ko'zgudagi tasvir), [uFlip] — ko'zgu uchun gorizontal aylantirish. */
+    const val TEX_VS = """#version 300 es
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec2 aUv;
+uniform mat4 uMVP;
+out vec2 vUv;
+void main() { vUv = aUv; gl_Position = uMVP * vec4(aPos, 1.0); }"""
+
+    const val TEX_FS = """#version 300 es
+precision mediump float;
+in vec2 vUv; out vec4 o;
+uniform sampler2D uTex; uniform float uFlip; uniform float uBright; uniform float uFlipV; uniform vec4 uSolid;
+void main() {
+  if (uSolid.a > 0.5) { o = vec4(uSolid.rgb, 1.0); return; }
+  vec2 uv = vec2(uFlip > 0.5 ? 1.0 - vUv.x : vUv.x, uFlipV > 0.5 ? 1.0 - vUv.y : vUv.y);
+  vec3 c = texture(uTex, uv).rgb * uBright;
+  // Ekran/ko'zgu cheti biroz qoraygan
+  vec2 e = min(vUv, 1.0 - vUv);
+  c *= smoothstep(0.0, 0.035, min(e.x, e.y)) * 0.25 + 0.75;
+  o = vec4(c, 1.0);
 }"""
 }

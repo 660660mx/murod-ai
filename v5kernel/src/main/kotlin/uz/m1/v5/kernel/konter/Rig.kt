@@ -69,6 +69,8 @@ class Rig {
         x: Float, z: Float, yaw: Float, speed: Float, crouch: Boolean, aimPitch: Float, shotAge: Float, deadAge: Float, helmet: Boolean,
         /** Berilsa (dunyo koordinatasi): o'ng qo'l shu nuqtaga cho'ziladi (masalan tennis raketkasi), qurol chizilmaydi. */
         handR: FloatArray? = null,
+        /** Piyoda odam: qurol yo'q, qo'llar osilib qadamga qarama-qarshi tebranadi. */
+        armsFree: Boolean = false,
     ): Pose {
         val out = Array(PARTS.size) { FloatArray(16) }
         val walk = moveAmt
@@ -101,7 +103,7 @@ class Rig {
         out[Part.HELMET.ordinal] = if (helmet) M.mul(neck, M.mul(M.translate(0f, 0.21f, 0f), M.scale(0.26f, 0.12f, 0.28f))) else M.scale(0f, 0f, 0f)
         // Qurol: ko'krak oldida, nishon tomonga.
         val gunF = M.mul(chest, M.mul(M.translate(0.06f, 0.36f, -0.42f + kick), M.rotX(aimPitch)))
-        out[Part.GUN.ordinal] = if (handR == null) M.mul(gunF, M.scale(0.07f, 0.11f, 0.62f)) else M.scale(0f, 0f, 0f)
+        out[Part.GUN.ordinal] = if (handR == null && !armsFree) M.mul(gunF, M.scale(0.07f, 0.11f, 0.62f)) else M.scale(0f, 0f, 0f)
         // Qo'llar: ikki bo'g'imli IK — o'ng qo'l dastada, chap qo'l qurol oldida; tirsak pastga va tashqariga bukiladi.
         val chestUp = norm3(chest[4], chest[5], chest[6])
         val chestRight = norm3(chest[0], chest[1], chest[2])
@@ -111,11 +113,17 @@ class Rig {
         )) {
             val sh = M.apply(chest, side * 0.22f, 0.44f, 0f)
             val hand = when {
+                armsFree -> {
+                    // Qo'l qarama-qarshi oyoq bilan birga oldinga: o'ng qo'l — chap son burchagi.
+                    val sw = (if (side > 0) tL0 else tR0) * 1.25f * walk
+                    M.apply(chest, side * 0.25f, 0.44f - 0.5f * cos(sw), -0.5f * sin(sw) - 0.04f)
+                }
                 handR == null -> M.apply(gunF, grip[0], grip[1], grip[2])
                 side > 0 -> handR
                 else -> M.apply(chest, -0.26f, 0.02f, -0.2f)   // bo'sh qo'l: bel oldida, bo'shashgan
             }
-            val pole = FloatArray(3) { -chestUp[it] + chestRight[it] * side * 0.7f }
+            val chestBack = norm3(chest[8], chest[9], chest[10])
+            val pole = if (armsFree) FloatArray(3) { chestBack[it] + chestRight[it] * side * 0.3f } else FloatArray(3) { -chestUp[it] + chestRight[it] * side * 0.7f }
             val elbow = ik(sh, hand, UPPER, FORE, pole)
             out[upper.ordinal] = bone(sh, elbow, 0.1f)
             out[fore.ordinal] = bone(elbow, hand, 0.09f)

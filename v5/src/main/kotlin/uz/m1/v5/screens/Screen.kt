@@ -46,5 +46,7 @@ abstract class Screen(protected val host: MainActivity) {
 
     /** Ilova orqa fonga ketdi / qaytdi (bo'lim ochiq turganda). Kamerani o'zi boshqaradigan bo'limlar uchun. */
     open fun onPauseScreen() {}
+    /** Orqaga tugmasi: bo'lim ichida yopiladigan narsa bo'lsa yopib true qaytaradi (bo'lim yopilmaydi). */
+    open fun onBack(): Boolean = false
     open fun onResumeScreen() {}
 }

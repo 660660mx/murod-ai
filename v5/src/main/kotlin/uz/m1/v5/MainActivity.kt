@@ -224,6 +224,8 @@ class MainActivity : ComponentActivity(), Choreographer.FrameCallback {
 
     /** @return orqaga qaytildi; stek boshida bo'lsa false. */
     fun back(): Boolean {
+        // Bo'lim ichidagi oyna (masalan mashina monitori) avval o'zi yopiladi.
+        if (stack.lastOrNull()?.onBack() == true) return true
         if (stack.size <= 1) return false
         stack.removeAt(stack.lastIndex).onHidden()
         show(stack.last())

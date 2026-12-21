@@ -110,4 +110,16 @@ class QualityTest {
         assertEquals(uz.m1.v5.kernel.konter.Profile.LOW, q.profile(hi.copy(thermal = 3)))
         assertEquals(uz.m1.v5.kernel.konter.Profile.MEDIUM, q.profile(hi.copy(thermal = 2)))
     }
+
+    @Test fun walkerArmsSwingWithoutGun() {
+        val rig = Rig()
+        rig.advance(0.5f, 1.6f)
+        val p = rig.pose(0f, 0f, 0f, 1.6f, false, 0f, 9f, -1f, false, armsFree = true)
+        val gun = p.parts[Rig.Part.GUN.ordinal]
+        assertTrue(gun[0] == 0f && gun[5] == 0f && gun[10] == 0f)
+        for (part in listOf(Rig.Part.FORE_ARM_L, Rig.Part.FORE_ARM_R)) {
+            val hand = M.apply(p.parts[part.ordinal], 0f, -0.5f, 0f)
+            assertTrue("qo'l bel atrofida: ${hand[1]}", hand[1] in 0.7f..1.15f)
+        }
+    }
 }
