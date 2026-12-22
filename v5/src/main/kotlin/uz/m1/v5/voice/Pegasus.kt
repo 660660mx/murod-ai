@@ -78,6 +78,19 @@ class Pegasus private constructor(private val app: Context) : SpeechInput.Listen
 
     var onChanged: (() -> Unit)? = null
 
+    /**
+     * Erkin suhbat (masalan suhbatdosh bo'limi): gap avval shu yerga beriladi.
+     * [Conversation.onHeard] true qaytarsa, gap buyruq sifatida bajarilmaydi.
+     */
+    interface Conversation {
+        fun onHeard(text: String): Boolean
+        /** Javob aytib bo'lingach mikrofon o'zi yana yoqilsinmi. */
+        val keepListening: Boolean
+    }
+    var conversation: Conversation? = null
+        set(v) { field = v; silentRetries = 0 }
+    private var silentRetries = 0
+
     init {
         store.load(brain)
         brain.onChanged = { store.save(brain); main.post { onChanged?.invoke() } }
@@ -145,12 +158,23 @@ class Pegasus private constructor(private val app: Context) : SpeechInput.Listen
         val tokens = UzText.tokens(text)
         if (wakeMode) {
             val (woke, rest) = parser.stripWake(tokens)
-            val awake = woke || t0 < awakeUntil || brain.waiting
+            val awake = woke || t0 < awakeUntil || brain.waiting || conversation?.keepListening == true
             if (!awake) return
             if (woke && rest.isEmpty()) { awakeUntil = t0 + 8000; say("Eshitaman."); return }
             awakeUntil = t0 + 8000
         }
         views.forEach { it.onText(text, null) }
+        silentRetries = 0
+        val conv = conversation
+        if (conv != null && !dictating) {
+            set(State.THINKING)
+            lastHeard = text
+            if (conv.onHeard(text)) {
+                Diag.voiceMs = (SystemClock.uptimeMillis() - t0).toInt()
+                if (!wakeMode && state == State.THINKING) set(State.IDLE)
+                return
+            }
+        }
         if (dictating) {
             val c = brain.matcher.rank(text, brain.ctx, 1).firstOrNull()
             if (c != null && c.score > 0.8f && (c.def.action == "DICTATE_STOP" || c.def.action == "STOP")) { dictating = false; reply(Replies.forIntent(Intent.DICTATE_STOP)) }
@@ -180,6 +204,11 @@ class Pegasus private constructor(private val app: Context) : SpeechInput.Listen
         set(State.IDLE)
         if (dictating && message.startsWith("Hech narsa")) { main.postDelayed({ if (dictating) listenOnce() }, 150); return }
         if (expectAnswer && message.startsWith("Hech narsa")) { expectAnswer = false; return }
+        // Suhbatda jim qolinsa: ikki marta qayta tinglaymiz, keyin tugma bilan.
+        if (conversation?.keepListening == true && message.startsWith("Hech narsa")) {
+            if (++silentRetries <= 2) main.postDelayed({ if (conversation?.keepListening == true) listenOnce() }, 300)
+            return
+        }
         views.forEach { it.onText(null, message) }
     }
 
@@ -292,6 +321,12 @@ class Pegasus private constructor(private val app: Context) : SpeechInput.Listen
 
     private fun say(s: String) { views.forEach { it.onText(null, s) }; speaker.say(s) }
 
+    /** Suhbat javobini aytish (matn ham ko'rinadi). */
+    fun talk(s: String) = reply(s)
+
+    /** Mikrofonni bir gapga yoqish (ruxsat bo'lsa). */
+    fun listen() { if (hasMic && state != State.LISTENING && !wakeMode) listenOnce() }
+
     private fun reply(s: String) {
         lastReply = s
         say(s)
@@ -303,6 +338,7 @@ class Pegasus private constructor(private val app: Context) : SpeechInput.Listen
             set(if (wakeMode) State.LISTENING else State.IDLE)
             // Savol berilgan bo'lsa — javobni o'zi tinglaydi (tugmani qayta bosish shart emas).
             if (expectAnswer && !wakeMode) { expectAnswer = false; main.postDelayed({ listenOnce() }, 250) }
+            else if (!wakeMode && conversation?.keepListening == true && hasMic) main.postDelayed({ if (state == State.IDLE) listenOnce() }, 250)
         }
     }
 

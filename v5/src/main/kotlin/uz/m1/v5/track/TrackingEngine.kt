@@ -85,6 +85,15 @@ class TrackingEngine(
 
     val running get() = bound
 
+    /**
+     * Yuz suratini so'raydigan bo'lim (suhbatdosh): yuz atrofidagi piksellar va 5 nuqta beriladi.
+     * MediaPipe oqimida chaqiriladi — qabul qiluvchi og'ir ishni o'z oqimida qilishi kerak.
+     */
+    @Volatile var faceCrop: ((FaceCrop) -> Unit)? = null
+    /** Yuz surati ko'pi bilan shuncha ms da bir marta olinadi. */
+    @Volatile var faceCropEveryMs = 400L
+    private var lastCropAt = 0L
+
     /** Asosiy oqimdan: qaysi modellar kerakligini aytish. Bo'sh to'plam = kamera o'chadi. */
     fun configure(want: Set<Feature>, newTier: QualityGovernor.Tier = tier) {
         val tierChanged = newTier != tier
@@ -303,7 +312,37 @@ class TrackingEngine(
                 uz.m1.v5.kernel.FaceDetailAnalysis.mouthPixels({ x, y -> bmp.getPixel(x, y) }, bmp.width, bmp.height, mesh)
             }
         }.getOrNull()
+        // Kadr Bitmap'i slot yopilguncha (put'dan oldin) yaroqli: surat shu yerda olinadi.
+        faceCrop?.let { sinkCrop -> runCatching { cropFace(r, sinkCrop) } }
         assembler.put(r.timestampMs(), Feature.FACE) { it.face = Convert.face(r, f, mouth) }
+    }
+
+    /** Yuz atrofini (35% zaxira bilan) nusxalab, 5 nuqtani shu bo'lakka nisbatan beradi. */
+    private fun cropFace(r: FaceLandmarkerResult, sinkCrop: (FaceCrop) -> Unit) {
+        val now = SystemClock.uptimeMillis()
+        if (now - lastCropAt < faceCropEveryMs) return
+        val pts = r.faceLandmarks().firstOrNull() ?: return
+        if (pts.size < 468) return
+        val bmp = assembler.bitmapOf(r.timestampMs()) ?: return
+        val w = bmp.width; val h = bmp.height
+        var x0 = 1f; var y0 = 1f; var x1 = 0f; var y1 = 0f
+        for (p in pts) { x0 = minOf(x0, p.x()); x1 = maxOf(x1, p.x()); y0 = minOf(y0, p.y()); y1 = maxOf(y1, p.y()) }
+        val mx = (x1 - x0) * 0.35f; val my = (y1 - y0) * 0.35f
+        val left = ((x0 - mx) * w).toInt().coerceIn(0, w - 1)
+        val top = ((y0 - my) * h).toInt().coerceIn(0, h - 1)
+        val right = ((x1 + mx) * w).toInt().coerceIn(left + 1, w)
+        val bottom = ((y1 + my) * h).toInt().coerceIn(top + 1, h)
+        val rw = right - left; val rh = bottom - top
+        if (rw < 24 || rh < 24) return
+        lastCropAt = now
+        val px = IntArray(rw * rh)
+        runCatching { bmp.getPixels(px, 0, rw, left, top, rw, rh) }.onFailure { return }
+        val five = FloatArray(10)
+        for ((k, i) in uz.m1.v5.kernel.companion.FaceChip.MESH5.withIndex()) {
+            five[k * 2] = pts[i].x() * w - left
+            five[k * 2 + 1] = pts[i].y() * h - top
+        }
+        sinkCrop(FaceCrop(px, rw, rh, five, now))
     }
 
     private fun onPose(r: PoseLandmarkerResult) {
@@ -313,6 +352,9 @@ class TrackingEngine(
 
     companion object { private const val TAG = "M1v5" }
 }
+
+/** Yuz bo'lagi: piksellar (ARGB), o'lchami va 5 nuqta (bo'lak koordinatalarida). */
+class FaceCrop(val px: IntArray, val w: Int, val h: Int, val five: FloatArray, val timeMs: Long)
 
 /** Kamera kadrini qayta ishlatiladigan Bitmap'ga ko'chiradi (qator kengligi to'ldirmasini hisobga olib). */
 private class BitmapRing(size: Int) {

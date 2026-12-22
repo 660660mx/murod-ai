@@ -285,6 +285,13 @@ class MainActivity : ComponentActivity(), Choreographer.FrameCallback {
         return f
     }
 
+    /** Yuz suratlarini olish (suhbatdosh bo'limi): null — o'chiq. */
+    fun setFaceCrop(sink: ((uz.m1.v5.track.FaceCrop) -> Unit)?, everyMs: Long = 400L) {
+        if (!::engine.isInitialized) return
+        engine.faceCropEveryMs = everyMs
+        engine.faceCrop = sink
+    }
+
     fun applyTracking() {
         if (!::engine.isInitialized) return
         val s = current

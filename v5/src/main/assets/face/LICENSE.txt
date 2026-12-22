@@ -1,0 +1,8 @@
+face_recognition_model (ResNet-29, 128-o'lchamli yuz belgisi)
+
+Manba va litsenziyalar:
+- Asl model: dlib "dlib_face_recognition_resnet_model_v1", muallif Davis E. King — CC0 1.0 (jamoat mulki).
+- TensorFlow.js formatiga o'tkazilgan og'irliklar: face-api.js (Vincent Mühler) — MIT.
+- Fayllar @vladmandic/face-api 1.7.15 npm paketidan olingan (model/face_recognition_model*) — MIT.
+
+Ilova bu og'irliklarni o'zgartirmasdan ishlatadi; hisob v5kernel/companion/FaceNet.kt da (toza Kotlin).

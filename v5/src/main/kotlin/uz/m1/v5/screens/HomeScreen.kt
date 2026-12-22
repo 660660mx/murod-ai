@@ -37,6 +37,10 @@ class HomeScreen(host: MainActivity) : Screen(host) {
             "Ilovani ovoz bilan boshqaring, matnni aytib yozdiring. Oflayn ishlaydi. Pastdagi mikrofon tugmasi har bo'limda bor.",
             "M2", true) { h.open(PegasusScreen(h)) }, 10)
 
+        col.addFull(Ui.card(h, "Suhbatdosh: yuz va ovozdan taniydi",
+            "Kameraga qarab gapiring: tanishadi, ismingiz va aytganlaringizni eslab qoladi, keyingi safar yuzingiz yoki ovozingizdan tanib, ismingiz bilan salomlashadi. Hammasi oflayn, faqat telefonda.",
+            "Yangi", true) { h.open(uz.m1.v5.companion.CompanionScreen(h)) }, 10)
+
         col.addFull(Ui.card(h, "3D brauzer",
             "Oynalar atrofingizda fazoda turadi: qo'l bilan ushlab joylashtiring. Video va musiqani kaft ishorasi va ovoz bilan boshqaring.",
             "M3", true) { h.open(uz.m1.v5.browser.BrowserScreen(h)) }, 10)
