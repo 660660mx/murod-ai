@@ -1,0 +1,18 @@
+# Talablar holati (0.1)
+- T1 Video yuklash: yozildi, brauzerda sinaldi, telefonda sinalmagan
+- T2 Oʻzi oʻrganishi: bajarildi, haqiqiy odamlar videosida sinaldi (inglizcha). Oʻzbekcha nutq modeli bu yerda sinalmagan
+- T3 Jonli subtitr: 2-bosqich
+- T4 Gapni moslash: 3-bosqich
+- T5 Ovozda aytish: 3-bosqich
+- T6 Xotira: qisman (yangi videolar eskisini unuttirmaydi, model saqlanadi)
+- T7 Fayl qilib olish: 2-bosqich (xom maʼlumot Malumot papkasida .lab boʻlib yoziladi)
+- T8 Tuzatishdan oʻrganish: 2-bosqich
+- T9 Halol oʻlchov: bajarildi, aralashtirilgan maʼlumot bilan tekshirildi
+- T10 Qoʻllanma va skill: 3-bosqich
+- T11 Katta hajm: navbat va davom etish bor; 1000 soatda sinalmagan
+- T12 Xotirani tejash: qisman, 1 daqiqaga 5 MB atrofida
+- T13 Saralash: bajarildi (yon yuz, uzoq, ovozsiz, notiniq gap, dublyaj, koʻp odam)
+- T14 Kim gapiryapti: hali yoʻq, bir nechta teng yuz boʻlsa rad etadi
+- T15 Ruxsat daftari: hali yoʻq, Yangi ichidagi papka nomi odam ismi boʻlib saqlanadi
+- T16 Katta model eksporti: hali yoʻq, .lab format tayyor
+- T17 Navbat va oʻchirish: yozildi, himoya qoidalari soxta papka bilan sinaldi, telefonda sinalmagan

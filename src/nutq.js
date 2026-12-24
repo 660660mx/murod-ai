@@ -1,0 +1,7 @@
+// Ovozdan soʻz va vaqt (Vosk, oflayn). Bitta xabarga bitta javob keladi, shuning uchun javoblar sanab boriladi.
+import { createModel } from "vosk-browser"; import { tozaSoz } from "./tovush.js";
+let model = null, kutish = null;
+export async function nutqTayyor(url) { if (model) return model; kutish ??= createModel(new URL(url, location.href).href, -1); try { model = await kutish; } catch (e) { kutish = null; throw new Error("Nutq modeli ochilmadi"); } return model; }
+export async function sozlar(pcm, sr, holat) { const R = new model.KaldiRecognizer(sr), W = []; let k = 0, bosh = null; const ol = (m) => { k++; for (const w of m?.result?.result ?? []) { const s = tozaSoz(w.word); if (s) W.push({ s, b: w.start, e: w.end, i: w.conf }); } bosh?.(); }; R.on("result", ol); R.on("partialresult", ol); let xato = null; R.on("error", (m) => { xato = m?.error ?? "nutq xatosi"; bosh?.(); }); R.setWords(true);
+  const Q = 8000, kut = async (n) => { const t = Date.now(); while (k < n && !xato) { if (Date.now() - t > 120000) throw new Error("Nutq qismi javob bermadi"); await new Promise((o) => { bosh = o; setTimeout(o, 1000); }); } if (xato) throw new Error(xato); }; let y = 0;
+  for (let i = 0; i < pcm.length; i += Q) { R.acceptWaveformFloat(pcm.slice(i, i + Q), sr); y++; if (y % 8 === 0) { await kut(y - 4); holat?.(i / pcm.length); } } await kut(y); R.retrieveFinalResult(); await kut(y + 1); R.remove(); return W; }

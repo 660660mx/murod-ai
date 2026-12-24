@@ -1,0 +1,8 @@
+node_modules/
+android/
+www/yuz/
+www/model/
+www/ilova.js*
+www/ishchi.js*
+*.apk
+*.LEGAL.txt
