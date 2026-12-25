@@ -1,13 +1,22 @@
-/* Android loyihasini sozlash: ruxsatlar, versiya, imzo, taklif havolasi */
-const fs = require('fs'), m = 'android/app/src/main/AndroidManifest.xml', b = 'android/app/build.gradle', cfg = JSON.parse(fs.readFileSync('capacitor.config.json')), admin = cfg.appId.endsWith('.admin'), n = parseInt(process.env.BUILD_NUMBER || '1', 10) || 1;
+/* Android loyihasini sozlash: ruxsatlar, versiya, imzo, havolalar, YouTube'dan «Ulashish», bildirishnoma */
+const fs = require('fs'), M = 'android/app/src/main/', m = M + 'AndroidManifest.xml', b = 'android/app/build.gradle', cfg = JSON.parse(fs.readFileSync('capacitor.config.json')), admin = cfg.appId.endsWith('.admin'), n = parseInt(process.env.BUILD_NUMBER || '1', 10) || 1;
 let x = fs.readFileSync(m, 'utf8');
-for (const p of admin ? [] : ['CAMERA', 'RECORD_AUDIO', 'MODIFY_AUDIO_SETTINGS', 'VIBRATE']) if (!x.includes('permission.' + p + '"')) x = x.replace('</manifest>', `    <uses-permission android:name="android.permission.${p}" />\n</manifest>`);
+for (const p of admin ? [] : ['CAMERA', 'RECORD_AUDIO', 'MODIFY_AUDIO_SETTINGS', 'VIBRATE', 'POST_NOTIFICATIONS']) if (!x.includes('permission.' + p + '"')) x = x.replace('</manifest>', `    <uses-permission android:name="android.permission.${p}" />\n</manifest>`);
 if (!admin && !x.includes('android.hardware.camera')) x = x.replace('</manifest>', '    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <uses-feature android:name="android.hardware.microphone" android:required="false" />\n</manifest>');
 if (!x.includes('android:screenOrientation')) x = x.replace('android:name=".MainActivity"', 'android:name=".MainActivity"\n            android:screenOrientation="portrait"');
-const host = (process.env.SERVER_URL || '').trim().replace(/^https:\/\//, '').replace(/\/$/, '');
-if (!admin && host && !x.includes('android:pathPrefix="/j/"')) x = x.replace('</activity>', `    <intent-filter>\n                <action android:name="android.intent.action.VIEW" />\n                <category android:name="android.intent.category.DEFAULT" />\n                <category android:name="android.intent.category.BROWSABLE" />\n                <data android:scheme="https" android:host="${host}" android:pathPrefix="/j/" />\n            </intent-filter>\n        </activity>`);
+const host = (process.env.SERVER_URL || '').trim().replace(/^https:\/\//, '').replace(/\/$/, ''), view = d => `    <intent-filter${d.includes('https') ? ' android:autoVerify="true"' : ''}>\n                <action android:name="android.intent.action.VIEW" />\n                <category android:name="android.intent.category.DEFAULT" />\n                <category android:name="android.intent.category.BROWSABLE" />\n                ${d}\n            </intent-filter>\n        `;
+if (!admin && host && !x.includes('android:pathPrefix="/j/"')) x = x.replace('</activity>', view(`<data android:scheme="https" android:host="${host}" android:pathPrefix="/j/" />\n                <data android:scheme="https" android:host="${host}" android:pathPrefix="/g/" />`) + '</activity>');
+if (!admin && !x.includes('android.intent.action.SEND')) {
+  x = x.replace('</activity>', `    <intent-filter android:label="108 GO">\n                <action android:name="android.intent.action.SEND" />\n                <category android:name="android.intent.category.DEFAULT" />\n                <data android:mimeType="text/plain" />\n            </intent-filter>\n        </activity>`);
+  const f = M + 'java/' + cfg.appId.replace(/\./g, '/') + '/MainActivity.java'; if (!fs.existsSync(f)) throw Error('MainActivity topilmadi: ' + f);
+  fs.writeFileSync(f, fs.readFileSync('scripts/MainActivity.java', 'utf8').replace('PACKAGE', cfg.appId));
+}
 x = x.replace('android:allowBackup="true"', 'android:allowBackup="false"'); fs.writeFileSync(m, x);
-let g = fs.readFileSync(b, 'utf8'); g = g.replace(/versionCode \d+/, 'versionCode ' + n).replace(/versionName "[^"]*"/, `versionName "1.0.${n}"`);
+/* Firebase: google-services.json matni muhit oʻzgaruvchisidan */
+if (!admin && process.env.GOOGLE_SERVICES_JSON) {
+  let j = process.env.GOOGLE_SERVICES_JSON.trim(); if (!j.startsWith('{')) j = Buffer.from(j, 'base64').toString(); const o = JSON.parse(j); if (!o.client?.some(c => c.client_info?.android_client_info?.package_name === cfg.appId)) throw Error('GOOGLE_SERVICES_JSON ichida ' + cfg.appId + ' yoʻq'); fs.writeFileSync('android/app/google-services.json', j); console.log('Firebase ulandi');
+}
+let g = fs.readFileSync(b, 'utf8'); g = g.replace(/versionCode \d+/, 'versionCode ' + n).replace(/versionName "[^"]*"/, `versionName "1.1.${n}"`);
 if (process.env.GO108_KEYSTORE && process.env.GO108_KEYSTORE_PASSWORD && !g.includes('signingConfigs')) {
   fs.writeFileSync('android/app/go108.jks', Buffer.from(process.env.GO108_KEYSTORE.replace(/\s/g, ''), 'base64'));
   g = g.replace(/(\n\s*release \{)/, '$1\n            signingConfig signingConfigs.go108').replace('    buildTypes {', `    signingConfigs {\n        go108 {\n            storeFile file('go108.jks')\n            storePassword System.getenv('GO108_KEYSTORE_PASSWORD')\n            keyAlias 'go108'\n            keyPassword System.getenv('GO108_KEYSTORE_PASSWORD')\n        }\n    }\n    buildTypes {\n        debug {\n            signingConfig signingConfigs.go108\n        }`); console.log('imzo: doimiy kalit');

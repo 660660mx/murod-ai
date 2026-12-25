@@ -11,10 +11,12 @@ export const str = (s, n) => String(s ?? '').replace(/[\u0000-\u0008\u000b-\u001
 export const int = (v, a, b, d = a) => { v = Math.floor(+v); return Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d; };
 /* Google Play xaridini tekshirish */
 const b64u = b => btoa(typeof b === 'string' ? b : String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-export async function playToken(sa) {
-  const now = Math.floor(Date.now() / 1000), h = b64u(JSON.stringify({ alg: 'RS256', typ: 'JWT' })), c = b64u(JSON.stringify({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/androidpublisher', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3000 }));
+const cache = new Map();
+export async function gToken(sa, scope, env) {
+  const k0 = sa.client_email + scope, c0 = cache.get(k0); if (c0 && c0.t > Date.now()) return c0.v;
+  const now = Math.floor(Date.now() / 1000), h = b64u(JSON.stringify({ alg: 'RS256', typ: 'JWT' })), c = b64u(JSON.stringify({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/' + scope, aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3000 }));
   const der = Uint8Array.from(atob(sa.private_key.replace(/-----[^-]+-----|\s/g, '')), x => x.charCodeAt(0)), k = await crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
   const s = b64u(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', k, enc.encode(h + '.' + c)));
-  const r = await (await fetch('https://oauth2.googleapis.com/token', { method: 'POST', body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${h}.${c}.${s}` }) })).json();
-  if (!r.access_token) throw Error('play token'); return r.access_token;
+  const r = await (await fetch(env.G_OAUTH || 'https://oauth2.googleapis.com/token', { method: 'POST', body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${h}.${c}.${s}` }) })).json();
+  if (!r.access_token) throw Error('google token'); cache.set(k0, { v: r.access_token, t: Date.now() + 3e6 }); return r.access_token;
 }

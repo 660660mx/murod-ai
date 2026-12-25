@@ -16,8 +16,14 @@ const ITEMS = [
   ...[['s1', 0], ['s2', 5000], ['s3', 15000], ['s4', 0, 50]].map(([id, b, s]) => ({ id, k: 'stick', b, s: s || 0 })),
   ...[['g1', 500], ['g2', 1500], ['g3', 5000], ['g4', 15000], ['g5', 0, 20], ['g6', 0, 60], ['g7', 0, 200], ['g8', 0, 500]].map(([id, b, s]) => ({ id, k: 'gift', b, s: s || 0 }))
 ];
+/* Pullik avatarlar: 20–30 ayollar, 31–41 erkaklar. AVT: nomining kaliti */
+const AVT = { 20: 'soldier', 21: 'chef', 22: 'ambul', 23: 'captain', 24: 'press', 25: 'opa', 26: 'opaxon', 27: 'ladyboss', 28: 'hokima', 29: 'queen', 30: 'empress', 31: 'soldier', 32: 'surgeon', 33: 'sport', 34: 'navy', 35: 'officer', 36: 'aka', 37: 'akaxon', 38: 'boss', 39: 'hokim', 40: 'king', 41: 'emperor' };
+const AB = [500000, 1000000, 2500000, 5000000, 10000000], AS = [400, 600, 3300, 6000, 10000, 20000];   // yulduz: taxminan 7, 10, 50, 90, 150, 299 dollar
+for (const o of [20, 31]) for (let i = 0; i < 11; i++) ITEMS.push({ id: 'a' + (o + i), k: 'ava', b: i < 5 ? AB[i] : 0, s: i < 5 ? 0 : AS[i - 5] });
+ITEMS.push({ id: 'prem', k: 'prem', b: 0, s: 34000 });                                                  // ism oxiriga ✅ va stiker, taxminan 500 dollar
+const EMO = ['👑', '🔥', '⚡', '💎', '🦁', '🐺', '🦅', '🐉', '🌹', '🌙', '⭐', '🎯', '🎮', '🎵', '⚽', '🏎', '🚀', '🏆', '💪', '😎', '😈', '🤴', '👸', '🇺🇿'];
 /* Google Playdagi mahsulotlar (narxni Play Console belgilaydi) */
-const SKU = { stars_55: { s: 55 }, stars_165: { s: 165 }, stars_560: { s: 560 }, stars_1900: { s: 1900 }, stars_6800: { s: 6800 }, vip_month: { vip: 31, sub: true } };
+const SKU = { stars_55: { s: 55 }, stars_165: { s: 165 }, stars_560: { s: 560 }, stars_1900: { s: 1900 }, stars_6800: { s: 6800 }, stars_20000: { s: 20000 }, stars_34000: { s: 34000 }, vip_month: { vip: 31, sub: true } };
 /* Turnirga kirish: sovringa nisbatan foiz */
 const FEE = [[2, 50], [4, 20], [8, 8], [10, 5], [16, 3], [32, 1.5]];
 const feePct = n => { for (const [k, p] of FEE) if (n <= k) return p; return Math.round(4800 / n) / 100; };
@@ -26,6 +32,7 @@ const DAILY = [500, 700, 900, 1000, 1200, 1500, 3000];
 const TASKS = [['play', 3, 300], ['win', 2, 500], ['big', 1, 300]];
 const refSum = n => n <= 0 ? 0 : n === 1 ? 10000 : n === 2 ? 25000 : n === 3 ? 40000 : n === 4 ? 45000 : n * 10000;
 const BOOST = { n: 200, s: 20, max: 1000 };    // kunlik reytingga ⭐ ball: 200 ball = 20 yulduz, kuniga koʻpi 1000
-const api = { bot, mixPct, RANKS, rankOf, RENT, ITEMS, SKU, feePct, PRIZE, DAILY, TASKS, refSum, BOOST };
+const ECO = { start: 10000, free: 500, vip: 10000, org: 30 };
+const api = { ECO, AVT, EMO, bot, mixPct, RANKS, rankOf, RENT, ITEMS, SKU, feePct, PRIZE, DAILY, TASKS, refSum, BOOST };
 if (typeof module !== 'undefined') module.exports = api; root.CAT = api;
 })(typeof self !== 'undefined' ? self : globalThis);

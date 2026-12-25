@@ -1,1 +1,1 @@
-const o={};for(const k of ['ADMIN_PASSWORD','PLAY_SA','TURN_KEY_ID','TURN_KEY_TOKEN'])if(process.env[k])o[k]=process.env[k];console.log(JSON.stringify(o));
+const o={};for(const k of ['ADMIN_PASSWORD','PLAY_SA','FCM_SA','TURN_KEY_ID','TURN_KEY_TOKEN','SFU_APP_ID','SFU_APP_TOKEN','YT_KEY'])if(process.env[k])o[k]=process.env[k];console.log(JSON.stringify(o));

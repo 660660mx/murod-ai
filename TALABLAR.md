@@ -1,3 +1,4 @@
-# 108 GO talablari (1.0)
-Bajarildi va shu yerda sinaldi: T1 qoidalar (21 test) | T2 botlar 10–100%, boyligi, 🤖 | T3 tezkor | T4 oʻyin yaratish | T5 jamoa | T6 T7 turnir (60/30/10, VIP tashkilotchi +30%, bot qoʻshish) | T8 doʻstlar, qidiruv qiz/yigit | T9 guruh va kanal | T10 chat, fayl 8 MB gacha | T12 oʻyin ichida suhbat | T14 profil, 20 avatar | T15 T16 foiz, reyting | T17 sovgʻalar | T18 31 medal | T19 homiylar | T20 yangilik | T21 buyumlar | T22 millionerlar | T23 unvonlar | T24 sozlama | T25 koʻrinish, ranglar | T27 admin panel | T30 murojaat | T31 5 til
-Qisman: T11 ovoz/video 8 kishigacha (katta stolda 10 mikrofon uchun media server kerak) | T13 bildirishnoma faqat ilova ochiqligida | T26 APK loyihasi tayyor, Codemagicda yigʻilmagan | T28 Google Play toʻlovi yozilgan, haqiqiy Play bilan sinalmagan | T29 Google kirish yozilgan, kalit kerak | T32 musiqa: telefon fayllari koʻrinmasdan, YouTube faqat kichik oynada
+# 108 GO talablari (1.1)
+Yangi (26.12.2026): Y1 har yurishga 15 s | Y2 oʻz navbatida jarima = navbat oʻtadi | Y3 22 pullik avatar | Y4 ✅ premium + stiker | Y5 oltin unvon | Y6 yulduz sovgʻasi, reyting | Y7 musiqa | Y8 ovoz va video, katta stolda SFU | Y9 bildirishnoma | Y10 Google kirish | Y11 toʻlov | Y12 Play Market va yangilash | Y13 kuchli bot | Y14 guruh va kanalga taklif | Y15 admin panel | Y16 yulduz tikilgan stol
+Sinov: 24 qoida, 27 server, 6 Google (soxta server), 3 telefonli ekran sinovi, admin panel.
+Haqiqiy xizmatda sinalmagan: APK yigʻish, Google kirish, Play toʻlovi, Firebase, Cloudflare SFU/TURN.

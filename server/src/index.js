@@ -21,7 +21,10 @@ export default {
         return J({ err: 'yoʻq' }, 404);
       }
       if (p.startsWith('/j/')) return Response.redirect(`${u.origin}/?j=${encodeURIComponent(p.slice(3))}`, 302);
-      if (p === '/privacy' || p === '/delete-account') return new Response(page(p), { headers: { 'content-type': 'text/html;charset=utf-8' } });
+      if (p === '/js/config.js') return new Response(`self.GO108 = { server: '', google: ${JSON.stringify(env.GOOGLE_CLIENT_ID || '')}, build: 0 };\n`, { headers: { 'content-type': 'text/javascript', 'cache-control': 'no-cache' } });
+      if (p.startsWith('/g/')) return Response.redirect(`${u.origin}/?g=${encodeURIComponent(p.slice(3))}`, 302);
+      if (p === '/.well-known/assetlinks.json') return new Response(JSON.stringify((env.CERT_SHA256 || '').split(',').map(x => x.trim()).filter(Boolean).length ? [{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: env.ANDROID_PACKAGE, sha256_cert_fingerprints: env.CERT_SHA256.split(',').map(x => x.trim()) } }] : []), { headers: { 'content-type': 'application/json' } });
+      if (p === '/safety' || p === '/privacy' || p === '/delete-account') return new Response(page(p), { headers: { 'content-type': 'text/html;charset=utf-8' } });
       return env.ASSETS.fetch(req);
     } catch (e) { console.error(e.stack || e); return J({ err: 'server' }, 500); }
   }

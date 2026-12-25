@@ -4,6 +4,6 @@ if (url && !/^https:\/\/[a-z0-9.-]+$/i.test(url)) { console.error('SERVER_URL xa
 if (!url) console.warn(app === 'admin' ? 'DIQQAT: SERVER_URL yoʻq, admin panel ishlamaydi' : 'DIQQAT: SERVER_URL yoʻq, faqat mashq oʻyini ishlaydi');
 const out = app === 'admin' ? 'dist-admin' : 'dist'; fs.cpSync(app === 'admin' ? 'admin' : 'www', out, { recursive: true });
 if (app === 'admin') { fs.copyFileSync('www/js/catalog.js', out + '/catalog.js'); fs.writeFileSync(out + '/config.js', `self.GO108 = { server: ${JSON.stringify(url)} };\n`); }
-else fs.writeFileSync(out + '/js/config.js', `self.GO108 = { server: ${JSON.stringify(url)}, google: ${JSON.stringify(process.env.GOOGLE_CLIENT_ID || '')}, build: ${n} };\n`);
+else fs.writeFileSync(out + '/js/config.js', `self.GO108 = { server: ${JSON.stringify(url)}, google: ${JSON.stringify(process.env.GOOGLE_CLIENT_ID || '')}, push: ${!!process.env.GOOGLE_SERVICES_JSON}, build: ${n} };\n`);
 fs.writeFileSync('capacitor.config.json', JSON.stringify({ appId: app === 'admin' ? 'uz.go108.admin' : 'uz.go108.app', appName: app === 'admin' ? '108 GO admin' : '108 GO', webDir: out, backgroundColor: app === 'admin' ? '#16302e' : '#082c2a' }, null, 2) + '\n');
 console.log(app, 'tayyor, server:', url || 'yoʻq', 'versiya:', n);
