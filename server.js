@@ -598,6 +598,7 @@ wss.on('connection', (ws) => {
           type: 'welcome',
           self: serializePlayerSummary(client),
           token: client.token,
+          proto: Catalog.PROTO,
         });
         broadcastLobby();
         break;

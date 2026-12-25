@@ -19,5 +19,6 @@
   const TASKS = [{ id: 'play', name: '3 ta o‘yin o‘ynang', stat: 'play', need: 3, coins: 200 }, { id: 'win', name: '1 marta yuting', stat: 'win', need: 1, coins: 200 }, { id: 'rally', name: '8 zarbali almashuv qiling', stat: 'rally', need: 8, coins: 150 }], TASK_ALL = 250;
   const AVATARS = 12, FEES = [0, 100, 500, 1000], SCORES = [5, 7, 11, 21], GIFTS = [0, 500, 1000, 5000];
   const level = (xp) => Math.floor(Math.sqrt(Math.max(0, xp) / 60)) + 1, levelAt = (l) => 60 * (l - 1) * (l - 1);
-  return { ACH, ITEMS, DAILY, FREE_MS, FREE, TASKS, TASK_ALL, AVATARS, FEES, SCORES, GIFTS, level, levelAt };
+  const PROTO = 1; // server va ilova mosligi: xabarlar o'zgarsa oshiriladi
+  return { PROTO, ACH, ITEMS, DAILY, FREE_MS, FREE, TASKS, TASK_ALL, AVATARS, FEES, SCORES, GIFTS, level, levelAt };
 }));

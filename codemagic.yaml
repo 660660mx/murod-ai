@@ -1,0 +1,34 @@
+workflows:
+  stol-tennisi-apk:
+    name: Stol Tennisi — Android APK
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      node: 20
+      java: 17
+      vars:
+        COPYFILE_DISABLE: "1"
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: stol-tennisi
+          include: true
+    scripts:
+      - name: Kutubxonalar
+        script: npm ci && cd apk && npm ci
+      - name: Fizika va qoʻl kuzatuvi sinovi
+        script: node test/fizika.test.js && node test/qol.test.mjs
+      - name: Oʻyin fayllari
+        script: cd apk && npm run www
+      - name: Android loyihasi
+        script: cd apk && npm run android
+      - name: APK yigʻish
+        script: |
+          set -e
+          cd apk/android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "app/build/outputs/apk/debug/StolTennisi-1.0.${BUILD_NUMBER:-1}.apk"
+    artifacts:
+      - apk/android/app/build/outputs/apk/debug/StolTennisi-*.apk

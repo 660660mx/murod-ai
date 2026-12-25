@@ -1,6 +1,7 @@
 import { soundEngine } from './audio.js';
 import { HandTracker } from './handTracker.js';
 import { VideoLink } from './videoLink.js';
+import { APK, wsUrl, havola, ilovaniUla } from './ilova.js';
 import { SocialUI, h, setAv } from './social.js';
 import { Arena3D, TIERS } from './arena3d.js';
 import * as THREE from 'three';
@@ -105,6 +106,8 @@ class TableTennisApp {
     this.bindUI();
     this.syncPrefsToUI();
     this.connectWebSocket();
+    ilovaniUla({ orqaga: () => this.goBack(), havolaKeldi: (q) => this.openLink(q), faol: (on) => this.setActive(on) });
+    if (APK) setTimeout(() => { if (!this.wsConnected) this.showToast(navigator.onLine ? 'Server uyg‘onyapti, 1 daqiqagacha. Hozircha bot bilan o‘ynang.' : 'Internet yo‘q. Bot bilan o‘ynasa bo‘ladi.'); }, 5000);
 
     this.lastFrameMs = performance.now();
     requestAnimationFrame((t) => this.frameLoop(t));
@@ -319,7 +322,7 @@ class TableTennisApp {
 
     this.el.btnCopyRoomLink.addEventListener('click', async () => {
       if (!this.waitingRoomCode) return;
-      const url = `${location.origin}${location.pathname}?room=${this.waitingRoomCode}`;
+      const url = havola(`?room=${this.waitingRoomCode}`);
       this.social.share(`Stol tennisi o‘ynaymiz! Xona kodi: ${this.waitingRoomCode}`, url);
     });
 
@@ -499,7 +502,7 @@ class TableTennisApp {
   /** O'yin paytida ekran o'chib qolmasin va to'liq ekran bo'lsin */
   async enterPlayScreen() {
     try { this.wake = await navigator.wakeLock?.request('screen'); } catch {}
-    try { if (matchMedia('(pointer:coarse)').matches && !document.fullscreenElement) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); } catch {}
+    try { if (!APK && matchMedia('(pointer:coarse)').matches && !document.fullscreenElement) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); } catch {}
   }
 
   calibrateCamera() {
@@ -562,8 +565,7 @@ class TableTennisApp {
 
   // --- WebSocket & Multiplayer ---
   connectWebSocket() {
-    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const url = `${proto}//${location.host}`;
+    const url = wsUrl();
     try {
       this.ws = new WebSocket(url);
     } catch {
@@ -572,7 +574,7 @@ class TableTennisApp {
 
     this.ws.binaryType = 'blob';
     this.ws.addEventListener('open', () => {
-      this.wsConnected = true;
+      this.wsConnected = true; this.wsTry = 0;
       const token = this.savedToken();
       if (token) this.wsSend({ type: 'resume', token });
       this.social.login();
@@ -602,7 +604,7 @@ class TableTennisApp {
       this.el.hudPingBadge.textContent = '-- ms';
       this.link.end();
       if (this.onlineMatch) this.showToast('Aloqa uzildi, qayta ulanyapman...');
-      setTimeout(() => this.connectWebSocket(), 1200);
+      this.wsTry = (this.wsTry || 0) + 1; setTimeout(() => this.connectWebSocket(), this.wsTry > 20 ? 5000 : 1200);
     });
   }
 
@@ -669,6 +671,7 @@ class TableTennisApp {
       case 'welcome':
         this.selfId = msg.self.id;
         this._token = msg.token || this._token;
+        if (APK && msg.proto > window.Catalog.PROTO && !this.oldApk) { this.oldApk = true; this.showToast('Ilovaning yangi versiyasi chiqdi. Yangi APK ni o‘rnating.'); }
         break;
 
       case 'ping_res': {
@@ -1022,6 +1025,33 @@ class TableTennisApp {
     soundEngine.applause(4.5, 63);
     this.arena.opp?.gesture(iWon ? 'm_gestic_shrug_01' : 'm_cheer_01');
     try { this.wake?.release(); } catch {}
+  }
+
+  /** APK fonga o'tdi yoki qaytdi: fonda kamera va ovoz o'chadi */
+  async setActive(on) {
+    const ctx = soundEngine.O?.ctx;
+    if (!on) { this.camWas = this.tracker.cameraReady; if (this.camWas) this.tracker.stopCamera(); ctx?.suspend?.().catch(() => {}); return; }
+    ctx?.resume?.().catch(() => {});
+    if (this.camWas) { this.camWas = false; await this.tracker.startCamera(); }
+  }
+
+  /** Telefonning "orqaga" tugmasi (APK). false: ilova yig'iladi */
+  goBack() {
+    const E = this.el, open = (e) => e && !e.classList.contains('hidden');
+    if (open(document.getElementById('sheet'))) { this.social.close(); return true; }
+    if (open(E.settingsModal)) { E.settingsModal.classList.add('hidden'); return true; }
+    if (open(document.getElementById('search-box'))) { document.getElementById('btn-search-stop').click(); return true; }
+    if (open(E.waitingRoomBox)) { E.btnCancelRoom.click(); return true; }
+    if (open(E.matchOverModal)) { E.btnBackLobby.click(); return true; }
+    if (!open(E.lobbyOverlay)) { E.btnHudLobby.click(); return true; }
+    return this.social.back();
+  }
+
+  /** Taklif havolasi ilova ichida ochildi: ?room= ?dost= ?turnir= */
+  openLink(q) {
+    if (q.get('room')) { const code = q.get('room').trim().toUpperCase(); if (this.wsConnected) this.wsSend({ type: 'join_room', code }); else this.pendingRoomFromUrl = code; }
+    this.social.wantFriend = q.get('dost') || this.social.wantFriend; this.social.wantTour = q.get('turnir') || this.social.wantTour;
+    if (this.wsConnected && this.social.me) this.social.wants();
   }
 
   openLobby(canResume) {

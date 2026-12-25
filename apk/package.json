@@ -1,0 +1,9 @@
+{
+  "name": "stol-tennisi-apk",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "www": "node scripts/www.mjs", "android": "rm -rf android && cap add android && capacitor-assets generate --android --assetPath assets && node scripts/patch-android.mjs && cap sync android" },
+  "dependencies": { "@capacitor/android": "6.2.1", "@capacitor/app": "6.0.3", "@capacitor/clipboard": "6.0.3", "@capacitor/core": "6.2.1", "@capacitor/share": "6.0.4" },
+  "devDependencies": { "@capacitor/assets": "3.0.5", "@capacitor/cli": "6.2.1" }
+}
