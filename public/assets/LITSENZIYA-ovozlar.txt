@@ -1,0 +1,48 @@
+Tabiat va shahar ovozlari / Sound recordings
+Freesound recordings, all CC0 (public domain), taken from the ESC-50 collection (K. J. Piczak, https://github.com/karolpiczak/ESC-50) by their own licence entry.
+
+shamol: 111224_04 wind.WAV, by toiletrolltube, http://www.freesound.org/people/toiletrolltube/sounds/179496/ [CC0]
+barglar: wind3.wav, by eliasheuninck, http://www.freesound.org/people/eliasheuninck/sounds/29532/ [CC0]
+yomgir: raininwoods.aiff, by klangfabrik, http://www.freesound.org/people/klangfabrik/sounds/157149/ [CC0]
+yomgirmayin: Louisiana Rain 1.wav, by uberhuberman, http://www.freesound.org/people/uberhuberman/sounds/21189/ [CC0]
+chigirtka: crickets.wav, by Sclolex, http://www.freesound.org/people/Sclolex/sounds/210540/ [CC0]
+dengiz: Waves in sea.wav, by Ryding, http://www.freesound.org/people/Ryding/sounds/125966/ [CC0]
+gulxan: Fire Crackling 01.mp3, by kingsrow, http://www.freesound.org/people/kingsrow/sounds/182369/ [CC0]
+dvigatel: Diesel-drive.wav, by fastson, http://www.freesound.org/people/fastson/sounds/243783/ [CC0]
+pashsha: Flies, by miklovan, http://www.freesound.org/people/miklovan/sounds/198278/ [CC0]
+suv: Filling Teapot, by LanDub, http://www.freesound.org/people/LanDub/sounds/182839/ [CC0]
+poyezd: Between two wagons on a train in Argentina, by felix.blume, http://www.freesound.org/people/felix.blume/sounds/165791/ [CC0]
+vertolyot: Helicopter landing, by peridactyloptrix, http://www.freesound.org/people/peridactyloptrix/sounds/188822/ [CC0]
+sirena: siren.mp3, by radiopassiveboy, http://www.freesound.org/people/radiopassiveboy/sounds/150409/ [CC0]
+qarsak: Small Crowd Clapping 2, by snakebarney, http://www.freesound.org/people/snakebarney/sounds/138114/ [CC0]
+qush: Song thrush (pevchiy drozd), by urupin, http://www.freesound.org/people/urupin/sounds/122616/ [CC0]
+bulbul: binaural-birds-06-05-2013.flac, by dwareing, http://www.freesound.org/people/dwareing/sounds/187769/ [CC0]
+qarga: Birds-Crow & Song Birds.wav, by Bansemer, http://www.freesound.org/people/Bansemer/sounds/117293/ [CC0]
+it: Dog bark2.wav, by MisterTood, http://www.freesound.org/people/MisterTood/sounds/9032/ [CC0]
+mushuk: Cat meowing x5, by peridactyloptrix, http://www.freesound.org/people/peridactyloptrix/sounds/214759/ [CC0]
+xoroz: rooster_crows_inside.aif, by jsbarrett, http://www.freesound.org/people/jsbarrett/sounds/200334/ [CC0]
+sigir: ambience-Blaafarveverket 02-090721.wav, by ra_gun, http://www.freesound.org/people/ra_gun/sounds/81269/ [CC0]
+qoy: A herd of sheep are bleating, some dogs are barking and the horses are neighing... in a field in patagonia (Tierra del Fuego, Argentina)., by felix.blume, http://www.freesound.org/people/felix.blume/sounds/140199/ [CC0]
+signal: 120216_02 car horn with vehicle noise (4).wav, by toiletrolltube, http://www.freesound.org/people/toiletrolltube/sounds/175856/ [CC0]
+taqillatish: door knock.wav, by semccab, http://www.freesound.org/people/semccab/sounds/154378/ [CC0]
+eshik: door hinge squeak creak o,c.aiff, by kyles, http://www.freesound.org/people/kyles/sounds/51805/ [CC0]
+shisha: Window breaking.MP3, by m1a2t3z4, http://www.freesound.org/people/m1a2t3z4/sounds/112213/ [CC0]
+kulgi: laugh5_woman.wav, by sagetyrtle, http://www.freesound.org/people/sagetyrtle/sounds/72695/ [CC0]
+yotal: Cough, by poorenglishjuggler, http://www.freesound.org/people/poorenglishjuggler/sounds/155650/ [CC0]
+momaqaldiroq: 20120202 Bangkok Thunderstorm, by kijjaz, http://www.freesound.org/people/kijjaz/sounds/144891/ [CC0]
+tomchi: Splashing Water.wav, by rafael45, http://www.freesound.org/people/rafael45/sounds/241846/ [CC0]
+qadam_tosh: Footsteps in Factory Hall on Wood and Concrete.wav, by RutgerMuller, http://www.freesound.org/people/RutgerMuller/sounds/155858/ [CC0]
+qadam_shagal: 01-21 Footsteps, sneakers on gravel and leaves.wav, by MentalSanityOff, http://www.freesound.org/people/MentalSanityOff/sounds/218304/ [CC0]
+qadam_asfalt: Fotsteg på asfalt.wav, by Ryding, http://www.freesound.org/people/Ryding/sounds/94343/ [CC0]
+qadam_barg: Fotsteg i på våta löv.wav, by Ryding, http://www.freesound.org/people/Ryding/sounds/94342/ [CC0]
+qadam_qor: footsteps wet snow.wav, by lwdickens, http://www.freesound.org/people/lwdickens/sounds/263501/ [CC0]
+qadam_yogoch: footsteps on wood, by Mydo1, http://www.freesound.org/people/Mydo1/sounds/198962/ [CC0]
+qadam_hol: Wet Footsteps in Small Shower Cabin.wav, by RutgerMuller, http://www.freesound.org/people/RutgerMuller/sounds/51147/ [CC0]
+qadam_gilam: Footsteps_Carpet.wav, by mlsulli, http://www.freesound.org/people/mlsulli/sounds/234855/ [CC0]
+
+Ears / HRTF: assets/quloq.bin is made from "HRTF Measurements of a KEMAR Dummy-Head Microphone", Bill Gardner and Keith Martin, MIT Media Lab, 1994.
+Copyright 1994 by the MIT Media Laboratory. Provided free with no restrictions on use, provided the authors are cited. http://sound.media.mit.edu/resources/KEMAR.html
+assets/quloq_katta.bin: the large pinna of the same KEMAR measurements, same terms.
+
+assets/quloq_odam1.bin (subject NH2) and assets/quloq_odam2.bin (subject NH898) are made from the ARI HRTF Database, Acoustics Research Institute, Austrian Academy of Sciences, https://www.oeaw.ac.at/isf/hrtf, licence CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/).
+Changes: brought to minimum phase, a grid of 14 heights by 72 directions, shorter filters and 16-bit numbers. These two files stay under CC BY-SA 3.0; they are separate files and are not needed by the engine, so a product that cannot carry this licence simply leaves them out (and out of STANDART in runtime/bosh.js).

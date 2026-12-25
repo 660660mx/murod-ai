@@ -1,0 +1,1 @@
+{ "name":"stol-tennisi-3d","version":"1.0.0","private":true,"description":"Kamera bilan boshqariladigan 3D stol tennisi","main":"server.js","engines":{"node":">=18"},"scripts":{"start":"node server.js","test":"node test/fizika.test.js && node test/server.test.js && node test/ijtimoiy.test.js && node test/qol.test.mjs"},"dependencies":{"ws":"8.23.4"}}

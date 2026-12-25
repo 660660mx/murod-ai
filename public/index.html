@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Stol Tennisi 3D — Kamera Qo‘l Boshqaruvi va Onlayn O‘yin</title>
+  <meta name="description" content="Kamera orqali qo‘l harakatini 1:1 kuzatuvchi real vaqtdagi 3D stol tennisi o‘yini. Bot va onlayn o‘yinchilar bilan bellashing." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%230ea5e9'/%3E%3Ccircle cx='21' cy='11' r='5' fill='%23f97316'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/css/styles.css" />
+  <link rel="stylesheet" href="/css/menu.css" />
+</head>
+<body>
+  <!-- Full-bleed 3D Arena Viewport -->
+  <div id="arena-container" class="arena-container" aria-label="3D Stol Tennisi maydoni"></div>
+
+  <!-- Top Broadcast Scoreboard HUD -->
+  <header class="hud-top">
+    <div class="hud-brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-title">PINGPONG<span class="brand-accent">CAM</span></span>
+    </div>
+
+    <div class="scoreboard" id="scoreboard" aria-live="polite">
+      <div class="score-side score-left">
+        <span class="serve-indicator" id="serve-dot-p1" title="To‘p berish navbati"></span>
+        <span class="player-chip" id="hud-p1-chip"></span>
+        <span class="player-name" id="hud-p1-name">Siz</span>
+        <span class="score-num" id="hud-p1-score">0</span>
+      </div>
+
+      <div class="score-center">
+        <span class="match-meta" id="hud-match-meta">11 ochko</span>
+        <span class="ping-badge" id="hud-ping-badge">-- ms</span>
+      </div>
+
+      <div class="score-side score-right">
+        <span class="score-num" id="hud-p2-score">0</span>
+        <span class="player-name" id="hud-p2-name">Bot</span>
+        <span class="player-chip" id="hud-p2-chip"></span>
+        <span class="serve-indicator" id="serve-dot-p2" title="To‘p berish navbati"></span>
+      </div>
+    </div>
+
+    <div class="hud-actions">
+      <button id="btn-hud-camera" class="hud-btn" type="button" title="Kamerani yoqish / o‘chirish">
+        <span class="status-dot" id="cam-btn-dot"></span>
+        <span id="cam-btn-label">Kamera</span>
+      </button>
+      <button id="btn-hud-video" class="hud-btn hidden" type="button">Video: o‘chiq</button>
+      <button id="btn-hud-settings" class="hud-btn" type="button" title="Sozlamalar">Sozlamalar</button>
+      <button id="btn-hud-lobby" class="hud-btn hud-btn-primary" type="button">Menyu</button>
+    </div>
+  </header>
+
+  <div id="loading-bar" class="loading-bar" role="status">Zal va o‘yinchilar yuklanmoqda…</div>
+
+  <!-- Point / Event Banner -->
+  <div id="point-banner" class="point-banner hidden" role="status" aria-live="polite">
+    <span id="point-banner-title" class="point-banner-title"></span>
+    <span id="point-banner-sub" class="point-banner-sub"></span>
+  </div>
+
+  <!-- Opponent Reaction Toast -->
+  <div id="reaction-toast" class="reaction-toast hidden" aria-live="polite"></div>
+
+  <!-- Serve & Reaction Footer Bar (visible in active match) -->
+  <div id="match-footer" class="match-footer hidden">
+    <div id="serve-prompt" class="serve-prompt hidden">
+      <span id="serve-prompt-text">Qo‘lingizni oldinga siltang yoki bosing</span>
+      <button id="btn-quick-serve" class="btn btn-primary btn-sm" type="button">To‘p berish</button>
+    </div>
+
+    <div id="reaction-bar" class="reaction-bar hidden" aria-label="Tezkor reaksiya">
+      <button class="react-btn" data-react="Zo‘r zarba!" type="button">Zo‘r!</button>
+      <button class="react-btn" data-react="Olov!" type="button">Olov!</button>
+      <button class="react-btn" data-react="Kuchli!" type="button">Kuchli!</button>
+      <button class="react-btn" data-react="Omad!" type="button">Omad!</button>
+    </div>
+  </div>
+
+  <!-- Floating Camera & Hand Tracking PiP Monitor -->
+  <aside id="cam-pip" class="cam-pip cam-off">
+    <div class="cam-pip-header">
+      <div class="cam-pip-title">
+        <span class="status-dot" id="pip-status-dot"></span>
+        <span id="pip-status-text">Kamera o‘chiq</span>
+      </div>
+      <div class="cam-pip-controls">
+        <button id="btn-calibrate" class="pip-mini-btn" type="button" title="Markazni moslash (C)">Markazlash</button>
+        <button id="btn-pip-collapse" class="pip-mini-btn" type="button" title="Yig‘ish / Ochish">_</button>
+      </div>
+    </div>
+
+    <div id="cam-pip-body" class="cam-pip-body">
+      <div class="cam-stage">
+        <video id="webcam-video" playsinline muted autoplay></video>
+        <canvas id="hand-overlay"></canvas>
+        <div id="cam-placeholder" class="cam-placeholder">
+          <p>Kamera o‘chiq. Qo‘l bilan boshqarish uchun kamerani yoqing.</p>
+          <button id="btn-pip-start-cam" class="btn btn-primary btn-sm" type="button">Kamerani yoqish</button>
+        </div>
+      </div>
+      <div class="cam-pip-footer">
+        <span id="pip-fps-label">Kuzatuv: Tayyor</span>
+        <span id="pip-hand-label">Barmoq / sichqoncha</span>
+      </div>
+    </div>
+  </aside>
+
+  <main id="lobby-overlay" class="menu" data-page="home">
+    <!-- ASOSIY -->
+    <section class="pg" data-p="home">
+      <header class="top">
+        <button class="me" type="button" data-go="profile" aria-label="Profil"><span class="av" id="m-av"></span><span class="me-t"><strong id="m-name">…</strong><span id="m-sub"></span></span></button>
+        <button class="purse" type="button" data-go="gifts"><span id="m-coins">0</span><i data-coin></i></button>
+        <button class="rbtn" type="button" data-go="bell" aria-label="Bildirishnomalar"><i data-ic="qongiroq"></i><b class="dot-n" id="n-bell"></b></button>
+      </header>
+      <div class="home-gap"><button id="btn-resume-game" class="btn btn-ghost hidden" type="button">O‘yinga qaytish</button></div>
+      <div class="table-menu">
+        <button id="btn-quick-match" class="t-main" type="button"><i data-ic="play"></i><span><strong>Tezkor o‘yin</strong><small id="q-sub">Kuchi yaqin onlayn raqib</small></span></button>
+        <div class="t-net" aria-hidden="true"></div>
+        <div class="t-grid">
+          <button type="button" data-go="bot"><i data-ic="bot"></i>Bot bilan</button>
+          <button type="button" data-go="friends"><i data-ic="dost"></i>Do‘stlar<b class="on-n" id="n-friends"></b></button>
+          <button type="button" data-go="tours"><i data-ic="kubok"></i>Turnirlar<b class="on-n" id="n-tours"></b></button>
+          <button type="button" data-go="gifts"><i data-ic="sovga"></i>Sovg‘alar<b class="dot-n" id="n-gifts"></b></button>
+          <button type="button" data-go="shop"><i data-ic="javon"></i>Buyumlar</button>
+          <button type="button" data-go="board"><i data-ic="podium"></i>Faxriy taxta</button>
+          <button type="button" data-go="ach"><i data-ic="medal"></i>Yutuqlar<em id="n-ach"></em></button>
+          <button type="button" data-go="more"><i data-ic="yana"></i>Yana</button>
+        </div>
+      </div>
+      <div class="cam-card"><i data-ic="kamera"></i><div class="cam-t"><strong>Kamera boshqaruvi</strong><span id="lobby-cam-status">Hozir: Barmoq / sichqoncha</span></div><button id="btn-lobby-camera" class="btn btn-primary btn-sm" type="button">Kamerani yoqish</button><button id="btn-lobby-calibrate" class="btn btn-ghost btn-sm" type="button">Markazlash</button></div>
+      <div id="camera-error-box" class="alert-box hidden" role="alert"></div>
+    </section>
+
+    <!-- OCHIQ -->
+    <section class="pg" data-p="open"><header class="bar"><h1>Ochiq o‘yinlar</h1></header><div class="in">
+      <p class="hint" id="online-count-label">Serverga ulanmoqda...</p>
+      <div id="rooms-list" class="list"></div>
+      <h2>Onlayn o‘yinchilar</h2>
+      <label class="search"><i data-ic="izla"></i><input id="input-player-search" type="search" placeholder="O‘yinchi ismi" /></label>
+      <div id="online-players-list" class="list" role="list"></div>
+    </div></section>
+
+    <!-- XUSUSIY -->
+    <section class="pg" data-p="private"><header class="bar"><h1>Xususiy o‘yin</h1></header><div class="in">
+      <h2>Kod bilan kirish</h2><div class="row"><input id="input-room-code" class="text-input code-input" type="text" maxlength="6" autocomplete="off" placeholder="ST48K2" aria-label="Xona kodi" /><button id="btn-join-room" class="btn btn-primary" type="button">Kirish</button></div>
+      <p class="hint">Do‘stingiz yuborgan 6 belgili kodni yozing. Havola orqali kirsa, kod kerak emas.</p>
+      <h2>Do‘stni chaqirish</h2><div id="priv-friends" class="list"></div>
+      <button class="btn btn-secondary btn-block" type="button" id="btn-priv-create">Xususiy xona ochish</button>
+    </div></section>
+
+    <!-- O'YIN YARATISH -->
+    <section class="pg" data-p="create"><header class="bar"><h1>O‘yin yaratish</h1></header><div class="in">
+      <h2>Necha ochkogacha</h2><div class="seg" data-seg="score"></div>
+      <h2>Kirish narxi</h2><div class="seg" data-seg="fee"></div><p class="hint">G‘olib ikkala kirish tangasini oladi. Tangalar faqat o‘yin ichida ishlatiladi.</p>
+      <h2>Zarba rejimi</h2><div class="seg" data-seg="assist"></div>
+      <label class="chk"><input id="chk-private" type="checkbox" /><span>Xususiy o‘yin: faqat kod yoki havola bilan</span></label>
+      <button id="btn-create-room" class="btn btn-accent btn-block big" type="button">Yaratish</button>
+    </div></section>
+
+    <!-- BOT -->
+    <section class="pg" data-p="bot"><header class="bar"><button class="back" type="button" aria-label="Orqaga"><i data-ic="orqa"></i></button><h1>Bot bilan o‘ynash</h1></header><div class="in">
+      <h2>Qiyinlik</h2><div class="segmented-row" id="bot-diff-group" role="group" aria-label="Bot qiyinligi"><button class="seg-btn" data-diff="easy" type="button">Oson</button><button class="seg-btn active" data-diff="medium" type="button">O‘rta</button><button class="seg-btn" data-diff="hard" type="button">Qiyin</button></div>
+      <h2>Zarba rejimi</h2><div class="segmented-row segmented-compact" id="assist-mode-group"><button class="seg-btn active" data-assist="comfort" type="button">Qulay (tavsiya)</button><button class="seg-btn" data-assist="pro" type="button">Realistik Pro</button></div>
+      <p class="hint">Bot internetsiz ishlaydi, o‘yiningizni o‘rganadi va kuchini sizga moslaydi.</p>
+      <button id="btn-play-bot" class="btn btn-accent btn-block big" type="button">Botga qarshi boshlash</button>
+      <button id="btn-practice" class="card-btn" type="button"><i data-ic="kubok"></i><span><strong>Mashq turniri</strong><small id="practice-sub">3 bot: chorak final, yarim final, final</small></span><i data-ic="ong"></i></button>
+    </div></section>
+
+    <!-- PROFIL -->
+    <section class="pg" data-p="profile"><header class="bar"><button class="back" type="button" aria-label="Orqaga"><i data-ic="orqa"></i></button><h1>Profil</h1></header><div class="in">
+      <div class="p-head"><span class="av xl" id="p-av"></span><div><input id="input-player-name" class="text-input" type="text" maxlength="22" aria-label="Ismingiz" placeholder="Ismingiz" /><p class="hint" id="p-level"></p><div class="bar-p"><i id="p-xp"></i></div></div></div>
+      <div class="stats" id="p-stats"></div>
+      <h2>Avatar</h2><div class="avs" id="p-avatars"></div><div class="row"><button class="btn btn-secondary" id="btn-photo" type="button"><i data-ic="rasm"></i>Rasm yuklash</button><input id="in-photo" type="file" accept="image/*" hidden /></div><p class="hint">Yuklangan rasmingizni faqat do‘stlaringiz ko‘radi.</p>
+      <h2>Hisob</h2><div class="kv"><span>User</span><strong id="p-user"></strong><button class="btn btn-ghost btn-sm" id="btn-user" type="button"><i data-ic="qalam"></i>O‘zgartirish</button></div><div class="kv"><span>ID</span><strong id="p-id"></strong><button class="btn btn-ghost btn-sm" id="btn-id" type="button"><i data-ic="nusxa"></i>Nusxa</button></div>
+      <h2>Raketka rangi</h2><div class="swatch-row" id="lobby-paddle-swatches"></div>
+      <h2>Hisobni saqlash</h2><p class="hint">Telefon almashsa ham tangalar, do‘stlar va yutuqlar yo‘qolmasligi uchun zaxira kodni saqlab qo‘ying. Uni hech kimga bermang.</p><div class="row"><button class="btn btn-secondary" id="btn-backup" type="button"><i data-ic="kalit"></i>Zaxira kod</button><button class="btn btn-ghost" id="btn-restore" type="button"><i data-ic="chiq"></i>Boshqa hisobga kirish</button></div>
+    </div></section>
+
+    <section class="pg" data-p="friends"><header class="bar"><button class="back" type="button" aria-label="Orqaga"><i data-ic="orqa"></i></button><h1>Do‘stlar</h1></header><div class="in"><div class="mycard"><div><small>Sizning useringiz</small><strong id="f-user"></strong></div><button class="btn btn-ghost btn-sm" id="btn-f-copy" type="button"><i data-ic="nusxa"></i>Nusxa</button><button class="btn btn-primary btn-sm" id="btn-f-share" type="button"><i data-ic="ulash"></i>Ulashish</button></div><label class="search"><i data-ic="izla"></i><input id="f-search" type="search" autocomplete="off" placeholder="Do‘stingizning useri yoki ismi" /></label><div id="f-body"></div></div></section>
+    <section class="pg" data-p="chat"><header class="bar"><button class="back" type="button" aria-label="Orqaga"><i data-ic="orqa"></i></button><h1 id="c-name"></h1><button class="btn btn-accent btn-sm" id="c-play" type="button">O‘ynash</button></header><div class="chat" id="c-list" aria-live="polite"></div><form class="c-form" id="c-form"><input id="c-in" class="text-input" maxlength="300" autocomplete="off" placeholder="Xabar yozing" aria-label="Xabar" /><button class="btn btn-primary" type="submit">Yuborish</button></form></section>
+    <section class="pg" data-p="tours"><header class="bar"><button class="back" type="button" aria-label="Orqaga"><i data-ic="orqa"></i></button><h1>Turnirlar</h1></header><div class="in" id="t-body"></div></section>
+    <section class="pg" data-p="tour"><header class="bar"><button class="back" type="button" aria-label="Orqaga"><i data-ic="orqa"></i></button><h1 id="tt-name">Turnir</h1></header><div class="in" id="tt-body"></div></section>
+    <section class="pg" data-p="gifts"><header class="bar"><button class="back" type="button" aria-label="Orqaga"><i data-ic="orqa"></i></button><h1>Sovg‘alar</h1></header><div class="in" id="g-body"></div></section>
+    <section class="pg" data-p="ach"><header class="bar"><button class="back" type="button" aria-label="Orqaga"><i data-ic="orqa"></i></button><h1>Yutuqlar</h1></header><div class="in" id="a-body"></div></section>
+    <section class="pg" data-p="shop"><header class="bar"><button class="back" type="button" aria-label="Orqaga"><i data-ic="orqa"></i></button><h1>Buyumlar</h1><span class="purse sm"><span data-coins>0</span><i data-coin></i></span></header><div class="in" id="s-body"></div></section>
+    <section class="pg" data-p="board"><header class="bar"><button class="back" type="button" aria-label="Orqaga"><i data-ic="orqa"></i></button><h1>Faxriy taxta</h1></header><div class="in"><div class="seg" data-seg="board"></div><div id="b-body" class="list"></div></div></section>
+    <section class="pg" data-p="bell"><header class="bar"><button class="back" type="button" aria-label="Orqaga"><i data-ic="orqa"></i></button><h1>Bildirishnomalar</h1></header><div class="in" id="n-body"></div></section>
+    <section class="pg" data-p="more"><header class="bar"><button class="back" type="button" aria-label="Orqaga"><i data-ic="orqa"></i></button><h1>Yana</h1></header><div class="in"><button class="card-btn" id="btn-more-settings" type="button"><i data-ic="tish"></i><span><strong>Sozlamalar</strong><small>Kamera, grafika, ovoz, tebranish</small></span><i data-ic="ong"></i></button><button class="card-btn" type="button" data-go="news"><i data-ic="karnay"></i><span><strong>Yangiliklar</strong><small>O‘yinga nimalar qo‘shildi</small></span><i data-ic="ong"></i></button><button class="card-btn" type="button" data-go="rules"><i data-ic="kitob"></i><span><strong>Qoidalar</strong><small>Hisob, podacha va kamera bilan o‘ynash</small></span><i data-ic="ong"></i></button><button class="card-btn" id="btn-share" type="button"><i data-ic="ulash"></i><span><strong>Ulashish</strong><small>O‘yin havolasini do‘stlarga yuborish</small></span><i data-ic="ong"></i></button><button class="card-btn" type="button" data-go="privacy"><i data-ic="qulf"></i><span><strong>Maxfiylik</strong><small>Kamera va ma’lumotlaringiz haqida</small></span><i data-ic="ong"></i></button></div></section>
+    <section class="pg" data-p="news"><header class="bar"><button class="back" type="button" aria-label="Orqaga"><i data-ic="orqa"></i></button><h1>Yangiliklar</h1></header><div class="in text"><h2>Hisob va do‘stlar</h2><p>User orqali do‘st toping, xabar yozing va bir bosishda o‘yinga chaqiring.</p><h2>Turnirlar</h2><p>4 yoki 8 kishilik turnir oching. Har kuni soat 21:00 da katta turnir.</p><h2>Raqibni jonli ko‘rish</h2><p>Raqib ruxsat bersa, uning haqiqiy tasviri stol ortida turadi. Xona ko‘rinmaydi.</p><h2>Haqiqiy to‘p</h2><p>Aylanish, havo qarshiligi va sakrash rasmiy to‘p o‘lchovlariga moslandi. Ovoz to‘p turgan joydan eshitiladi.</p></div></section>
+    <section class="pg" data-p="rules"><header class="bar"><button class="back" type="button" aria-label="Orqaga"><i data-ic="orqa"></i></button><h1>Qoidalar</h1></header><div class="in text"><h2>Hisob</h2><p>Belgilangan ochkoga birinchi yetgan yutadi, lekin farq kamida 2 bo‘lishi kerak. Podacha har 2 ochkoda almashadi, hisob teng bo‘lib oxirlasa har ochkoda.</p><h2>Podacha</h2><p>To‘p avval o‘z tomoningizga, keyin raqib tomoniga tushadi. To‘rga tegib o‘tsa, podacha qaytariladi.</p><h2>Ochko</h2><p>To‘p tomoningizda ikki marta sakrasa, to‘rdan o‘tmasa yoki stolga tushmay chiqib ketsa, raqib ochko oladi.</p><h2>Kamera bilan</h2><p>Telefonni tik qo‘ying, 60–100 sm uzoqda turing, kaftingizni kameraga ko‘rsating va «Markazlash»ni bosing. Zarba uchun qo‘lni oldinga siltang. Kaftni o‘girsangiz, chap tomon bilan urasiz.</p><h2>Barmoq bilan</h2><p>Barmoqni suring, zarba uchun tepaga tez torting.</p></div></section>
+    <section class="pg" data-p="privacy"><header class="bar"><button class="back" type="button" aria-label="Orqaga"><i data-ic="orqa"></i></button><h1>Maxfiylik</h1></header><div class="in text"><h2>Kamera</h2><p>Qo‘lni topish telefoningizning o‘zida bajariladi. Video hech qayerda yozib olinmaydi.</p><h2>Raqibga video</h2><p>Faqat har o‘yinda alohida ruxsat bersangiz yuboriladi. Fon telefonda kesiladi, chetlarida mayda bo‘lak qolishi mumkin. Mikrofon ishlatilmaydi. To‘g‘ridan ulanishda raqib qurilmasi IP manzilingizni ko‘ra oladi.</p><h2>Hisob</h2><p>Serverda ism, user, avatar, natijalar, do‘stlar ro‘yxati va oxirgi xabarlar turadi. Xabarlar server qayta yonganda o‘chadi.</p></div></section>
+
+    <nav class="tabs" aria-label="Bo‘limlar"><button type="button" data-tab="home"><i data-ic="uy"></i>Asosiy</button><button type="button" data-tab="open"><i data-ic="dunyo"></i>Ochiq</button><button type="button" data-tab="private"><i data-ic="qulf"></i>Xususiy</button><button type="button" data-tab="create"><i data-ic="plus"></i>O‘yin yaratish</button></nav>
+  </main>
+
+  <div id="waiting-room-box" class="modal-backdrop hidden" role="dialog" aria-label="Raqib kutilmoqda"><div class="dialog-card"><h2 class="dialog-title">Raqib kutilmoqda</h2><p class="muted-text" id="wait-sub"></p><strong id="waiting-room-code" class="room-code-text">------</strong><div class="dialog-actions"><button id="btn-copy-room-link" class="btn btn-primary" type="button">Havolani yuborish</button><button id="btn-cancel-room" class="btn btn-ghost" type="button">Bekor qilish</button></div></div></div>
+  <div id="search-box" class="modal-backdrop hidden" role="dialog" aria-label="Raqib qidirilmoqda"><div class="dialog-card"><h2 class="dialog-title">Raqib qidirilmoqda</h2><div class="rally" aria-hidden="true"><i></i></div><p class="muted-text" id="search-sub"></p><div class="dialog-actions"><button id="btn-search-bot" class="btn btn-secondary hidden" type="button">Kutguncha bot bilan</button><button id="btn-search-stop" class="btn btn-ghost" type="button">To‘xtatish</button></div></div></div>
+  <div id="sheet" class="modal-backdrop hidden" role="dialog" aria-modal="true"><div class="dialog-card" id="sheet-card"></div></div>
+
+  <!-- Incoming / Outgoing Invite Modal Toast -->
+  <div id="invite-toast" class="invite-toast hidden" role="dialog" aria-live="assertive">
+    <div class="invite-toast-body">
+      <strong id="invite-toast-title">O‘yin taklifi</strong>
+      <p id="invite-toast-desc"></p>
+    </div>
+    <div id="invite-toast-actions" class="invite-toast-actions"></div>
+  </div>
+
+  <!-- Match Over Overlay -->
+  <div id="match-over-modal" class="modal-backdrop hidden" role="dialog" aria-labelledby="match-over-title">
+    <div class="dialog-card">
+      <span id="match-over-badge" class="result-badge">O‘yin yakunlandi</span>
+      <h2 id="match-over-title" class="dialog-title">Siz g‘olib bo‘ldingiz!</h2>
+      <div class="final-score-box">
+        <div class="final-player">
+          <span id="final-p1-name">Siz</span>
+          <strong id="final-p1-score">11</strong>
+        </div>
+        <span class="final-sep">:</span>
+        <div class="final-player">
+          <strong id="final-p2-score">7</strong>
+          <span id="final-p2-name">Bot</span>
+        </div>
+      </div>
+      <p id="match-over-reward" class="reward hidden"></p>
+      <p id="match-over-note" class="muted-text"></p>
+      <div class="dialog-actions">
+        <button id="btn-rematch" class="btn btn-primary" type="button">Qayta o‘ynash</button>
+        <button id="btn-back-lobby" class="btn btn-ghost" type="button">Menyuga qaytish</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Drawer Modal -->
+  <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-labelledby="settings-title">
+    <div class="dialog-card settings-card">
+      <div class="dialog-header">
+        <h2 id="settings-title" class="panel-title">Kamera va O‘yin sozlamalari</h2>
+        <button id="btn-close-settings" class="btn btn-ghost btn-sm" type="button">Yopish</button>
+      </div>
+
+      <div class="settings-list">
+        <div class="setting-item">
+          <div class="setting-label-row">
+            <label for="range-sensitivity">Qo‘l sezgirligi</label>
+            <span id="val-sensitivity" class="mono-val">1.15x</span>
+          </div>
+          <input id="range-sensitivity" type="range" min="0.65" max="2.0" step="0.05" value="1.15" />
+        </div>
+
+        <div class="setting-item">
+          <label class="field-label" for="select-smoothing">Kuzatuv filtri (Silliqlik / Tezlik)</label>
+          <select id="select-smoothing" class="text-input">
+            <option value="fast">Ultra-tez (minimal kechikish)</option>
+            <option value="balanced" selected>Muvozanatli (Tavsiya)</option>
+            <option value="smooth">Juda silliq (titrashsiz)</option>
+          </select>
+        </div>
+
+        <div class="setting-item">
+          <label class="field-label" for="select-quality">Grafika sifati</label>
+          <select id="select-quality" class="text-input">
+            <option value="auto" selected>Avtomatik (tavsiya)</option>
+            <option value="0">Tejamkor</option>
+            <option value="1">Yengil</option>
+            <option value="2">O‘rta</option>
+            <option value="3">Yuqori</option>
+          </select>
+          <span id="perf-label" class="muted-text"></span>
+        </div>
+
+        <div class="setting-item setting-inline">
+          <label for="chk-mirror">Kamerani ko‘zgudek aks ettirish (Mirror)</label>
+          <input id="chk-mirror" type="checkbox" checked />
+        </div>
+
+        <div class="setting-item setting-inline">
+          <label for="chk-hide-opp">Raqib videosini ko‘rsatmaslik (3D odam)</label>
+          <input id="chk-hide-opp" type="checkbox" />
+        </div>
+
+        <div class="setting-item setting-inline">
+          <label for="chk-ball-orange">To‘q sariq to‘p</label>
+          <input id="chk-ball-orange" type="checkbox" />
+        </div>
+
+        <div class="setting-item setting-inline">
+          <label for="chk-vibro">Tebranishni yoqish</label>
+          <input id="chk-vibro" type="checkbox" checked />
+        </div>
+
+        <div class="setting-item setting-inline">
+          <label for="chk-muted">Ovoz effektlarini o‘chirish</label>
+          <input id="chk-muted" type="checkbox" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- General Toast Notification -->
+  <div id="global-toast" class="global-toast hidden" role="status"></div>
+
+  <script type="importmap">{"imports":{"three":"/vendor/three/three.module.js"}}</script>
+  <script src="/shared/physics.js"></script>
+  <script src="/shared/bot.js"></script>
+  <script src="/shared/catalog.js"></script>
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>
