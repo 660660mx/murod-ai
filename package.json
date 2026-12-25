@@ -1,0 +1,6 @@
+{
+  "name": "go108", "version": "0.1.0", "private": true, "description": "108 GO karta oʻyini",
+  "scripts": { "test": "node test/rules.js", "assets": "capacitor-assets generate --android --iconBackgroundColor '#0d3f3c' --iconBackgroundColorDark '#0d3f3c' --splashBackgroundColor '#082c2a' --splashBackgroundColorDark '#082c2a'" },
+  "dependencies": { "@capacitor/android": "^6.2.0", "@capacitor/app": "^6.0.2", "@capacitor/core": "^6.2.0", "@capacitor/share": "^6.0.3" },
+  "devDependencies": { "@capacitor/assets": "^3.0.5", "@capacitor/cli": "^6.2.0" }
+}

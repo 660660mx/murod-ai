@@ -1,0 +1,151 @@
+/* 108 GO — qoidalar dvigateli. Ekranga bogʻliq emas: telefon ham, keyin server ham shu faylni ishlatadi.
+   Karta: butun son. tur = 0♠ 1♥ 2♣ 3♦, daraja = 0:6 1:7 2:8 3:9 4:10 5:J 6:Q 7:K 8:A */
+(function (root) {
+'use strict';
+const R6 = 0, R7 = 1, R8 = 2, R10 = 4, RQ = 6, RK = 7, RA = 8;
+const suitOf = c => Math.floor((c % 36) / 9), rankOf = c => c % 9;
+const isKS = c => rankOf(c) === RK && suitOf(c) === 0;
+const PTS = [6, 7, 8, 0, 10, 2, 3, 4, 11];
+const pointsOf = c => (rankOf(c) === RQ && suitOf(c) === 0 ? 4 : PTS[rankOf(c)]);
+const sum = h => h.reduce((a, c) => a + pointsOf(c), 0);
+/* Eng kam pachka: hammaga karta, 1 ta ochiq karta va ozgina zaxira */
+const minPacks = (n, deal) => Math.ceil((n * deal + 1 + Math.max(6, Math.ceil(n * 1.5))) / 36);
+
+function shuffle(a, rnd) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+class Game {
+  constructor(opts, players, rnd = Math.random) {
+    this.o = Object.assign({ deal: 5, packs: 1, mode: 'single', teams: 0, wrongPenalty: true }, opts);
+    this.rnd = rnd;
+    this.p = players.map((x, i) => Object.assign({}, x, { hand: [], unit: this.o.teams ? i % this.o.teams : i }));
+    const units = this.o.teams || players.length;
+    this.score = Array(units).fill(0); this.out = Array(units).fill(false);
+    this.round = 0; this.starter = Math.floor(rnd() * players.length); this.ev = [];
+    this.deal();
+  }
+  static load(json, rnd = Math.random) { const g = Object.create(Game.prototype); Object.assign(g, json); g.rnd = rnd; g.ev = []; return g; }
+  toJSON() { const o = Object.assign({}, this); delete o.rnd; delete o.ev; return o; }
+  emit(t, d) { if (this.ev) this.ev.push(Object.assign({ t }, d)); }
+  active(i) { return !this.out[this.p[i].unit]; }
+  get nActive() { let n = 0; for (let i = 0; i < this.p.length; i++) if (this.active(i)) n++; return n; }
+  next(i = this.turn) { const n = this.p.length; do { i = (i + this.dir + n) % n; } while (!this.active(i)); return i; }
+  get top() { return this.pile[this.pile.length - 1]; }
+  get suit() { return this.wild ?? suitOf(this.top); }
+
+  deal() {
+    this.round++; this.dir = 1; this.wild = null; this.pend = null; this.cover = false; this.drew = false;
+    this.unsaid = null; this.said = null; this.stuck = 0; this.phase = 'play'; this.result = null;
+    this.deck = shuffle(Array.from({ length: this.o.packs * 36 }, (_, i) => i), this.rnd);
+    this.p.forEach((q, i) => { q.hand = this.active(i) ? this.deck.splice(-this.o.deal) : []; });
+    this.pile = [this.deck.pop()];               // ochilgan birinchi karta kuchsiz
+    this.turn = this.starter; if (!this.active(this.turn)) this.turn = this.next(this.turn);
+    this.starter = this.next(this.turn);
+    this.emit('deal', { first: this.turn });
+  }
+  take(i, n, why) {
+    const got = [];
+    while (got.length < n) {
+      if (!this.deck.length) {
+        if (this.pile.length < 2) break;
+        const top = this.pile.pop(); this.deck = shuffle(this.pile, this.rnd); this.pile = [top]; this.emit('shuffle', {});
+      }
+      const c = this.deck.pop(); this.p[i].hand.push(c); got.push(c);
+    }
+    if (got.length) this.emit('take', { i, cards: got, why });
+    return got;
+  }
+  legal(c) {
+    if (this.pend) return this.pend.k === 7 ? rankOf(c) === R7 : isKS(c);
+    return rankOf(c) === RQ || rankOf(c) === rankOf(this.top) && this.wild === null || suitOf(c) === this.suit;
+  }
+  legalCards(i = this.turn) { return this.p[i].hand.filter(c => this.legal(c)); }
+  /* «1 ta qoldi» */
+  say(i) { if (this.unsaid === i) { this.unsaid = null; this.said = i; this.emit('say', { i }); return true; } return false; }
+  checkSaid(actor) {                            // boshqa oʻyinchi harakat qilsa, aytmagan jarima oladi
+    const u = this.unsaid;
+    if (u !== null && u !== actor) { this.unsaid = null; this.take(u, 2, 'unsaid'); }
+  }
+  play(i, c, suit) {
+    if (this.phase !== 'play' || i !== this.turn) return { err: 'turn' };
+    const h = this.p[i].hand, k = h.indexOf(c); if (k < 0) return { err: 'card' };
+    this.checkSaid(i);
+    if (!this.legal(c)) {
+      if (this.o.wrongPenalty) { this.emit('wrong', { i, c }); this.take(i, 2, 'wrong'); }
+      return { err: 'illegal' };
+    }
+    if (h.length === 1 && this.unsaid === i) {  // aytmasdan oxirgi kartani yurdi
+      this.unsaid = null; this.emit('late', { i, c }); this.take(i, 2, 'unsaid'); return { err: 'unsaid' };
+    }
+    h.splice(k, 1); this.pile.push(c); this.said = null; this.unsaid = null;
+    const r = rankOf(c);
+    this.wild = null; this.cover = false; this.drew = false; this.stuck = 0;
+    if (r === RQ) this.wild = suit ?? this.bestSuit(i);
+    this.emit('play', { i, c, suit: this.wild });
+    if (h.length === 1) this.unsaid = i;
+    const last = h.length === 0, two = this.nActive === 2;
+    if (r === R7 || isKS(c)) this.pend = { k: r === R7 ? 7 : 13, n: (this.pend ? this.pend.n : 0) + (r === R7 ? 2 : 4) };
+    if (r === R10 && !two) { this.dir = -this.dir; this.emit('dir', {}); }
+    if (last && r !== R8 && !(r === RA && two)) {
+      const nx = this.next();
+      if (r === R6) this.take(nx, 1, 'six');
+      if (this.pend) { this.take(nx, this.pend.n, 'pend'); this.pend = null; }
+      this.endRound(i, c); return { ok: 1, end: 1 };
+    }
+    if (r === R8) { this.cover = true; this.emit('cover', { i }); }
+    else if (r === R6) { const nx = this.next(); this.take(nx, 1, 'six'); this.emit('skip', { i: nx }); this.turn = this.next(nx); }
+    else if (r === RA) { const nx = this.next(); this.emit('skip', { i: nx }); this.turn = this.next(nx); }
+    else this.turn = this.next();
+    return { ok: 1 };
+  }
+  draw(i) {
+    if (this.phase !== 'play' || i !== this.turn) return { err: 'turn' };
+    if (this.pend) {
+      this.checkSaid(i);
+      const n = this.pend.n; this.pend = null; this.take(i, n, 'pend'); this.emit('skip', { i }); this.go(); return { ok: 1 };
+    }
+    if (this.legalCards(i).length) return { err: 'have' };
+    if (this.drew && !this.cover) return { err: 'drew' };
+    this.checkSaid(i); if (this.unsaid === i) this.unsaid = null;
+    if (this.cover) {                           // 8 ni yopish: topguncha oladi
+      let any = false;
+      for (;;) { const g = this.take(i, 1, 'cover'); if (!g.length) break; any = true; if (this.legal(g[0])) return { ok: 1 }; }
+      this.stuck = any ? 0 : this.stuck + 1; this.go(); return { ok: 1, pass: 1 };
+    }
+    const g = this.take(i, 1, 'draw'); this.drew = true;
+    if (!g.length) this.stuck++; else this.stuck = 0;
+    if (!g.length || !this.legal(g[0])) { this.emit('pass', { i }); this.go(); return { ok: 1, pass: 1 }; }
+    return { ok: 1 };
+  }
+  pass(i) {
+    if (this.phase !== 'play' || i !== this.turn || !this.drew || this.cover || this.pend) return { err: 'pass' };
+    this.emit('pass', { i }); this.go(); return { ok: 1 };
+  }
+  go() {
+    this.drew = false; this.cover = false;
+    if (this.stuck > this.nActive * 2) {        // hech kim yura olmaydi: eng kam ochkoli yutadi
+      let b = -1; this.p.forEach((q, i) => { if (this.active(i) && (b < 0 || sum(q.hand) < sum(this.p[b].hand))) b = i; });
+      return this.endRound(b, null);
+    }
+    this.turn = this.next();
+  }
+  bestSuit(i) { const n = [0, 0, 0, 0]; for (const c of this.p[i].hand) if (rankOf(c) !== RQ) n[suitOf(c)] += 1 + pointsOf(c) / 40; return n.indexOf(Math.max(...n)); }
+  static settle(s) { return s === 108 ? 0 : s === 107 ? 54 : s; }
+  endRound(w, c) {
+    const wu = this.p[w].unit, U = this.score.length, add = Array(U).fill(0), before = this.score.slice(), note = Array(U).fill(null);
+    this.p.forEach((q, i) => { if (this.active(i) && q.unit !== wu) add[q.unit] += sum(q.hand); });
+    if (c !== null && rankOf(c) === RQ && this.score[wu] !== 0) add[wu] = suitOf(c) === 0 ? -40 : -20;
+    const wasOut = this.out.slice();
+    for (let u = 0; u < U; u++) if (!wasOut[u]) {
+      const raw = this.score[u] + add[u], s = Game.settle(raw); if (s !== raw) note[u] = raw; this.score[u] = s;
+      if (this.o.mode === '108' && s > 108) this.out[u] = true;
+    }
+    const left = this.out.map((o, u) => o ? -1 : u).filter(u => u >= 0);
+    const over = this.o.mode === 'single' || left.length < 2;
+    this.phase = over ? 'over' : 'roundEnd'; this.unsaid = null; this.cover = false;
+    this.result = { winner: w, unit: wu, card: c, add, before, note, wasOut, over, champion: over ? (this.o.mode === 'single' ? wu : left[0]) : null };
+    this.emit('end', this.result);
+  }
+}
+const api = { Game, suitOf, rankOf, pointsOf, isKS, sum, minPacks, shuffle, R6, R7, R8, R10, RQ, RK, RA };
+if (typeof module !== 'undefined') module.exports = api; root.E108 = api;
+})(typeof self !== 'undefined' ? self : globalThis);
