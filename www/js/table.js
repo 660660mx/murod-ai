@@ -1,159 +1,147 @@
-/* Oʻyin stoli */
+/* Oʻyin stoli. Bitta ekran, ikki manba: telefonning oʻzi (mashq) yoki server (onlayn).
+   Ikkalasi ham bir xil holat beradi: V = { st, cfg, host, me, seats, v, ev, left, pay } */
 (function () {
 'use strict';
-const $ = s => document.querySelector(s), { Game, rankOf, suitOf, pointsOf, sum, isKS } = E108, C = CARDS, S = STORE;
-const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-const NAMES = ['Jasur', 'Malika', 'Sardor', 'Nodira', 'Botir', 'Zuhra', 'Ulugʻbek', 'Dildora', 'Anvar', 'Kamola', 'Temur', 'Shahlo', 'Rustam', 'Gulnora', 'Aziz', 'Feruza', 'Doniyor', 'Lola', 'Otabek', 'Sevara'];
-let g, cfg, ms, t0, tm, up = null, tip = null, busy = false, watch = false, done = false, endT;
-const nick = i => i === 0 ? (S.me.nick || t('you')) : g.p[i].name;
-const fmt = n => Math.round(n).toLocaleString('ru-RU').replace(/\u00a0/g, ' ');
-const myUnit = () => g.p[0].unit, units = () => g.score.length;
-const skill = () => cfg.level === 'auto' ? S.me.skill : BOT108.LEVEL[cfg.level];
+const $ = s => document.querySelector(s), { Game, rankOf, suitOf, sum } = E108, C = CARDS, S = STORE;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), fmt = n => { n = Math.round(n); return String(Math.abs(n)).replace(/\B(?=(\d{3})+$)/g, ' ').replace(/^/, n < 0 ? '−' : ''); };
+const short = n => n >= 1e6 ? (n / 1e6).toFixed(n < 1e7 ? 1 : 0) + ' mln' : n >= 1e4 ? Math.round(n / 1e3) + ' ming' : fmt(n);
+let V = null, D = null, up = null, busy = false, framed = '', endT, say = [], rtc = null, unread = 0;
+const v = () => V.v, me = () => V.me, seat = i => V.seats[i], name = i => i === me() ? (S.me.nick || t('you')) : seat(i)?.name || '';
+const open = () => !$('#game').hidden, mine = () => V.st === 'play' && v().phase === 'play' && v().turn === me() && !busy;
+const wp = i => { const x = seat(i); return x.bot ? x.pct : x.wp; };
 
-function start(c) {
-  cfg = Object.assign({}, c); const team = cfg.team, n = team ? cfg.ts * 2 : cfg.n; cfg.n = n;
-  const nm = E108.shuffle(NAMES.slice(), Math.random);
-  const pl = Array.from({ length: n }, (_, i) => i ? { name: nm[(i - 1) % nm.length] + (i > nm.length ? ' ' + (Math.floor((i - 1) / nm.length) + 1) : ''), av: (S.me.av === i % 12 ? i + 6 : i) % 12, bot: true } : { name: '', bot: false });
-  S.me.bit -= cfg.stake; ms = 0; done = false; watch = false;
-  g = new Game({ deal: cfg.deal, packs: cfg.packs, mode: cfg.mode, teams: team ? 2 : 0, wrongPenalty: S.set.wrong }, pl);
-  S.save(); show();
+/* ---- 1. Mashq: oʻyin telefonning oʻzida ---- */
+function Local(cfg, sv) {
+  let g, ms = sv ? sv.ms : 0, t0 = Date.now(), tm, done = false, watch = false; const L = this; L.on = false;
+  if (sv) { g = Game.load(sv.g); L.seats = sv.seats; } else {
+    const n = cfg.team ? cfg.ts * 2 : cfg.n, off = Math.floor(Math.random() * 20); cfg.n = n; const k = [...Array(20).keys()].map(x => (x + off) % 20).filter(x => x !== S.me.av);
+    const pct = () => cfg.level === 'auto' ? Math.round(S.me.skill * 20) * 5 : cfg.level === 'pct' ? cfg.pct : CAT.mixPct(Math.random);
+    L.seats = [{ me: 1 }, ...Array.from({ length: n - 1 }, (_, i) => CAT.bot(k[i % k.length] + 20 * Math.floor(i / k.length), pct(), Math.random))];
+    S.me.bit -= cfg.stake; g = new Game({ deal: cfg.deal, packs: cfg.packs, mode: cfg.mode, teams: cfg.team ? 2 : 0 }, L.seats.map(() => ({}))); S.save();
+  }
+  const N = g.p.length, U = g.score.length, u = g.p[0].unit; let pay;
+  const mySeat = () => { const c = S.calc(); return { name: S.me.nick, av: S.me.av, wp: c.pct, rich: S.me.bit, uid: 'me' }; };
+  const save = () => S.game.save(done ? null : { g: g.toJSON(), cfg, seats: L.seats, ms: ms + Date.now() - t0 });
+  function push() { const ev = g.evFor(0); g.ev = []; if (g.phase === 'over') record(g.result.champion === u); else if (g.phase === 'roundEnd' && g.out[u] && !done) record(false); L.seats[0] = mySeat(); save(); show({ st: g.phase === 'over' ? 'done' : 'play', cfg, me: 0, seats: L.seats, v: g.view(0), ev, watch, pay }); loop(); }
+  function record(win) { if (done) return; done = true; const share = cfg.team ? N / 2 : 1; pay = win ? (cfg.stake ? Math.floor(cfg.stake * N / share) : 500) : 0; S.me.bit += pay; const r = g.result, qs = win && r.winner === 0 && r.card !== null && r.card % 36 === 6;
+    S.addLog({ t: Date.now(), ms: Math.min(108e5, ms + Date.now() - t0), w: win ? 1 : 0, b: win ? 10 + 5 * Math.min(18, U - 2) : 1, d: pay - cfg.stake, n: N, tm: cfg.team, qs: qs ? 1 : 0 }); S.me.skill = Math.min(1, Math.max(.1, S.me.skill + ((win ? 1 : 0) - 1 / U) * .1)); S.game.save(null); S.save(); }
+  function loop() {
+    clearTimeout(tm); if (g.phase !== 'play') return; const i = g.turn; if (!i && g.active(0)) return;
+    let d = [1500, 950, 450][S.set.speed] * (N > 12 ? .4 : N > 6 ? .65 : 1); if (g.unsaid === 0) d = Math.max(d, 2600); if (watch) d = 60;
+    tm = setTimeout(() => { if (document.hidden) return loop(); BOT108.step(g, i, L.seats[i].pct / 100, watch ? 4 : 45, watch ? 10 : 400); push(); }, d);
+  }
+  L.act = (a, x = {}) => { if (a === 'play') g.play(0, x.c, x.s); else if (a === 'draw') g.draw(0); else if (a === 'pass') g.pass(0); else if (a === 'say') g.say(0); else if (a === 'next') { if (g.phase !== 'roundEnd') return; g.deal(); } else if (a === 'watch') { watch = true; g.deal(); } push(); };
+  L.again = () => { L.stop(); if (S.me.bit < cfg.stake) { APP.toast(t('noFunds')); return hide(); } start(cfg); };
+  L.stop = () => { clearTimeout(tm); if (!done) { ms += Date.now() - t0; t0 = Date.now(); save(); } }; L.quit = () => { if (!done) { g.result = null; record(false); } clearTimeout(tm); };
+  L.go = push;
 }
-function resume(sv) { g = Game.load(sv.g); cfg = sv.cfg; ms = sv.ms; done = false; watch = !!sv.watch; g.o.wrongPenalty = S.set.wrong; show(); if (g.phase !== 'play') result(); }
-const saved = () => S.game.load();
-const store = () => { if (!done || watch) S.game.save(watch ? null : { g: g.toJSON(), cfg, ms: ms + Date.now() - t0, watch }); };
-function show() { up = tip = null; busy = false; t0 = Date.now(); $('#game').hidden = false; frame(); update(); store(); loop(); }
-function hide() { clearTimeout(tm); clearTimeout(endT); $('#game').hidden = true; $('#game').innerHTML = ''; APP.dlg(); APP.home(); }
+/* ---- 2. Onlayn: server stoli ---- */
+function Online(id) {
+  const L = this; L.on = true; L.id = id; let ws, dead = false, tries = 0, pg; say = []; unread = 0;
+  function conn() {
+    ws = NET.table(id); ws.onopen = () => { tries = 0; clearInterval(pg); pg = setInterval(() => ws.readyState === 1 && ws.send('{"a":"ping"}'), 25000); };
+    ws.onmessage = e => { const d = JSON.parse(e.data); if (d.t === 'v') { show(d); voice(); } else if (d.t === 'chat') { if (d.all) say = d.all; else { say.push(d.one); say = say.slice(-60); if (d.one.i !== me() && !$('#tc')) { unread++; bubble(d.one); } } chatDraw(); badge(); } else if (d.t === 'rtc') rtcGot(d); else if (d.t === 'err') APP.toast(NET.why(d.e)); else if (d.t === 'bye') { dead = true; if (d.r !== 'boshqa') { APP.toast(NET.why(d.r === 'money' ? 'money' : d.r)); hide(); } } };
+    ws.onclose = e => { clearInterval(pg); if (dead || e.code === 4000 || e.code === 4001 || D !== L) return; if (++tries > 12) { APP.toast(t('offl')); return hide(); } setTimeout(() => D === L && !dead && conn(), Math.min(6000, 500 * tries)); };
+  }
+  const send = L.send = o => { if (ws?.readyState === 1) ws.send(JSON.stringify(o)); else APP.toast(t('offl')); };
+  L.act = (a, x = {}) => send({ a, ...x }); L.again = () => { const c = V.cfg; L.stop(); hide(); if (c.quick) APP.quick(); else APP.go('create'); }; L.stop = () => { dead = true; clearInterval(pg); rtc?.close(); rtc = null; ws?.close(); }; L.quit = () => { send({ a: 'leave' }); L.stop(); }; L.go = conn;
+}
+function rtcMake() { return rtc ||= new RTC(NET.me.id, (to, d) => D?.send?.({ a: 'rtc', to, d }), () => faces()); }
+const humans = () => V.seats.filter(x => x.uid && !x.bot && x.on && !x.quit);
+async function rtcGot(d) { if (humans().length > 8) return; await rtcMake().got(d.from, d.d); faces(); }
+function voice() { if (!rtc) return; if (rtc.tr.audio || rtc.tr.video) { const h = humans(); if (h.length <= 8) rtc.sync(h.map(x => x.uid)); } else { const ids = humans().map(x => x.uid); for (const i of [...rtc.p.keys()]) if (!ids.includes(i)) rtc.drop(i); } }
+async function media(k) { if (humans().length > 8) return APP.toast(t('micMax')); const r = rtcMake(), on = !r.tr[k]; if (await r.set(k, on) === false && on) return; D.send({ a: 'av', mic: !!r.tr.audio, cam: !!r.tr.video }); voice(); top(); }
+function faces() { if (!V || !open()) return; V.seats.forEach((x, i) => { const el = $('#p' + i + ' .av'); if (!el) return; const own = i === me(), st = own ? rtc?.local() : rtc?.hasVideo(x.uid) ? rtc.st.get(x.uid) : null; let vd = el.querySelector('video'); if (st) { if (!vd) { vd = document.createElement('video'); vd.playsInline = vd.muted = vd.autoplay = true; if (own) vd.style.transform = 'scaleX(-1)'; el.append(vd); } if (vd.srcObject !== st && (!own || vd.srcObject?.getTracks()[0] !== st.getTracks()[0])) { vd.srcObject = st; vd.play().catch(() => { }); } } else vd?.remove(); }); }
 
+/* ---- 3. Ekran ---- */
+function start(c) { if (D) D.stop(); D = new Local({ ...c }); framed = ''; up = null; busy = false; $('#game').hidden = false; D.go(); }
+function resume(sv) { D = new Local(sv.cfg, sv); framed = ''; $('#game').hidden = false; D.go(); }
+function enter(id) { if (!NET.ok && !NET.has) return APP.toast(t('noServer')); if (D) D.stop(); APP.dlg(); D = new Online(id); V = null; framed = ''; up = null; busy = false; $('#game').hidden = false; $('#game').innerHTML = '<div class="spin"></div>'; D.go(); }
+function hide() { clearTimeout(endT); const d = D; D = null; d?.stop(); V = null; framed = ''; $('#game').hidden = true; $('#game').innerHTML = ''; APP.dlg(); APP.home(); }
+const saved = () => { const s = S.game.load(); return s && s.seats ? s : null; };
+function show(n) {
+  const first = !V || V.st !== n.st || V.id !== n.id; V = n; if (!open()) return; if (n.st === 'lobby') return lobby(); if (!n.v) return;
+  const key = n.st === 'lobby' ? 'l' : 'g' + n.seats.length + n.me; if (framed !== key) { frame(); framed = key; } if (first && $('#dlg .lob')) APP.dlg();
+  if (n.v.phase === 'play' && $('#dlg .rs')) APP.dlg(); events(); draw(); clearTimeout(endT); if (n.v.phase !== 'play') endT = setTimeout(result, first ? 60 : 900);
+}
+const bar = x => `<div class="gt"><button class="bk" id="gx" aria-label="${t('leave')}">‹</button><span id="gr">${x}</span><span class="sp"></span><span id="gi"></span></div>`;
+function top() { const e = $('#gi'); if (!e) return; const on = D.on, r = rtc?.tr || {}; e.innerHTML = `${on ? `<button class="ib ${r.audio ? 'ac' : ''}" data-t="mic" aria-label="${t('mic')}">${C.ln('mic')}</button><button class="ib ${r.video ? 'ac' : ''}" data-t="cam" aria-label="${t('cam')}">${C.ln('cam')}</button><button class="ib" data-t="chat" aria-label="${t('chat')}">${C.ln('chat')}<i id="un" class="un"></i></button>` : ''}<button class="ib ${MUSIC.on ? 'ac' : ''}" data-t="mus" aria-label="${t('music')}">${C.ln('note')}</button>`; e.onclick = z => { const k = z.target.closest('[data-t]')?.dataset.t; if (k === 'mic') media('audio'); if (k === 'cam') media('video'); if (k === 'chat') chat(); if (k === 'mus') MUSIC.open(); }; badge(); }
+const badge = () => { const e = $('#un'); if (e) { e.textContent = unread || ''; e.style.display = unread ? '' : 'none'; } };
 function frame() {
-  const many = g.p.length > 9;
-  $('#game').innerHTML = `<div class="gt"><button class="bk" id="gx" aria-label="${t('leave')}">‹</button><span id="gr"></span><span class="sp"></span><span id="gb"></span></div>
-  <div class="op ${many ? 'many' : ''}" id="ops">${g.p.map((q, i) => i ? `<div class="pl ${g.o.teams ? 't' + q.unit : ''}" id="p${i}">${C.avatar(q.av)}<span class="ct"></span><span class="nm">${esc(q.name)}</span><small></small></div>` : '').join('')}</div>
-  <div class="mt"><div class="ctr"><button class="dk" id="dk" aria-label="${t('take')}"><span id="dn"></span><div class="card bck"></div></button><div class="pi" id="pi"></div></div><svg class="dir" id="dir" width="44" height="44" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 24a16 16 0 0 1 29-9M40 24a16 16 0 0 1-29 9" fill="none" stroke="currentColor" stroke-width="4"/><path d="m40 6-1 12-11-4ZM8 42l1-12 11 4Z" fill="currentColor"/></svg></div>
-  <div class="ms" id="ms" aria-live="polite"></div>
-  <div class="ab"><button class="btn gh" id="ht">${t('hint')}</button><button class="btn" id="ac"></button><button class="btn gh" id="ps">${t('pass')}</button></div>
-  <div class="hd" id="hd"></div>
-  <div class="own ${g.o.teams ? 't' + myUnit() : ''}" id="p0">${C.avatar(S.me.av)}<div><b>${esc(nick(0))} <span class="pc">${S.calc().pct}%</span></b><small id="os"></small></div><div class="r"><b id="oh"></b><small id="oc"></small></div></div>`;
-  $('#gx').onclick = back; $('#ht').onclick = hint; $('#ps').onclick = () => act(() => g.pass(0));
-  $('#ac').onclick = () => g.unsaid === 0 ? say() : take(); $('#dk').onclick = () => { if (g.turn === 0) take(); };
-  $('#hd').onclick = e => { const el = e.target.closest('[data-c]'); if (el) tap(+el.dataset.c); };
+  const n = V.seats.length, many = n > 9, tm = V.v.o.teams, ord = [...Array(n - 1).keys()].map(k => (me() + 1 + k) % n), mm = V.seats[me()];
+  $('#game').innerHTML = bar('') + `<div class="op ${many ? 'many' : ''}" id="ops">${ord.map(i => { const x = seat(i); return `<button class="pl ${tm ? 't' + V.v.p[i].u : ''}" id="p${i}" data-p="${i}">${C.avatar(x.av, '', x.frame)}<span class="ct"></span><span class="nm">${esc(x.name)}</span><small></small></button>`; }).join('')}</div>
+  <div class="mt"><div class="ctr"><button class="dk" id="dk" aria-label="${t('take')}"><span id="dn"></span><div class="card bck"></div></button><div class="pi" id="pi"></div></div><svg class="dir" id="dir" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 24a16 16 0 0 1 29-9M40 24a16 16 0 0 1-29 9" fill="none" stroke="currentColor" stroke-width="4"/><path d="m40 6-1 12-11-4ZM8 42l1-12 11 4Z" fill="currentColor"/></svg></div>
+  <div class="ms" id="ms" aria-live="polite"></div><div class="ab"><button class="btn" id="ac">${t('take')}</button><button class="btn one" id="o1">${t('say1')}</button><button class="btn" id="ps">${t('pass')}</button></div>
+  <div class="hd" id="hd"></div><div class="own ${tm ? 't' + V.v.p[me()].u : ''}" id="p${me()}">${C.avatar(mm.uid === 'me' ? S.me.av : mm.av, '', mm.frame)}<div><b>${esc(name(me()))} <span class="pc">${wp(me())}%</span></b><small id="os"></small></div><div class="r"><b id="oh"></b><small id="oc"></small></div></div>`;
+  $('#gx').onclick = back; $('#ps').onclick = () => mine() && act('pass'); $('#ac').onclick = $('#dk').onclick = () => { if (mine()) act('draw'); }; $('#o1').onclick = () => { S.buzz(25); act('say'); };
+  $('#hd').onclick = e => { const el = e.target.closest('[data-c]'); if (el) tap(+el.dataset.c); }; $('#ops').onclick = e => { const b = e.target.closest('[data-p]'), x = b && seat(+b.dataset.p); if (x?.uid && NET.ok) APP.prof(x.uid); }; top();
 }
-const mine = () => g.phase === 'play' && g.turn === 0 && !busy;
-function msg() {
-  if (g.phase !== 'play') return '';
-  if (g.turn) return t('turnOf', { n: esc(nick(g.turn)) });
-  if (g.pend) return t(g.pend.k === 7 ? 'mP7' : 'mPK', { n: g.pend.n });
-  const has = g.legalCards(0).length; let m = g.cover ? t('mCover') : g.drew ? t('mDrew') : has ? t('yourTurn') : t('mNone');
-  return m;
+function draw() {
+  const g = v(), my = mine(), i0 = me(), c108 = g.o.mode === '108';
+  $('#gr').innerHTML = `<b>${c108 ? `${t('round')} ${g.round} · 108` : t('one')}</b>${V.cfg.stake ? `<br>${t('bank')} ${short(V.cfg.stake * V.seats.length)}` : ''}`;
+  V.seats.forEach((x, i) => { if (i === i0) return; const e = $('#p' + i), q = g.p[i], c = e.querySelector('.ct'); e.classList.toggle('on', g.turn === i && g.phase === 'play'); e.classList.toggle('gone', !!(q.out || x.quit)); c.textContent = q.out ? '–' : q.n;
+    e.querySelector('small').innerHTML = `${c108 ? `<b>${g.score[q.u]}</b> · ` : ''}${x.on === false && !x.bot ? t('away') : (x.bot ? x.pct : x.wp) + '%'}<br>${short(x.rich || 0)}`; });
+  if (V.seats.length > 9 && g.turn !== i0 && g.phase === 'play') { const o = $('#ops'), e = $('#p' + g.turn); o.scrollTo({ left: e.offsetLeft - o.clientWidth / 2 + 38 }); }
+  $('#dn').textContent = g.deck; $('#pi').innerHTML = g.pile.map((c, k, a) => `<div class="pp" style="transform:rotate(${k === a.length - 1 ? 0 : ((c * 47) % 25) - 12}deg)">${C.card(c)}</div>`).join('') + (g.wild !== null ? `<span class="wild">${C.suit(g.wild)}</span>` : '') + (g.pend ? `<span class="pen">+${g.pend.n}</span>` : '');
+  const d = $('#dir'); d.classList.toggle('rv', g.dir < 0); d.style.display = g.act > 2 ? '' : 'none';
+  $('#ms').innerHTML = g.phase !== 'play' ? '' : `<span>${g.turn === i0 ? t('yourTurn') : t('turnOf', { n: esc(name(g.turn)) })}</span>${D.on && V.left ? `<i class="tb" style="animation-duration:${V.left}ms"></i>` : ''}`;
+  $('#ac').disabled = !my || !(g.pend || (g.cover ? true : !g.drew)); $('#ac').textContent = my && g.pend ? t('takeN', { n: g.pend.n }) : t('take'); $('#ps').disabled = !(my && g.drew && !g.cover && !g.pend); $('#o1').disabled = g.phase !== 'play' || g.p[i0].out;
+  hand(); $('#p' + i0).classList.toggle('on', g.turn === i0 && g.phase === 'play'); $('#os').textContent = c108 ? `${t('sBall')}: ${g.score[g.p[i0].u]}` : ''; $('#oh').textContent = `${g.hand.length} ${t('cards')}`; $('#oc').textContent = S.set.count ? `${sum(g.hand)} ${t('sBall').toLowerCase()}` : ''; faces();
 }
-function sorted() { const h = g.p[0].hand.slice(); return h.sort(S.set.sortV ? (a, b) => rankOf(a) - rankOf(b) || suitOf(a) - suitOf(b) : (a, b) => [0, 1, 2, 3][suitOf(a)] - suitOf(b) || rankOf(a) - rankOf(b)); }
-function update() {
-  const my = mine(), sc = i => g.o.mode === '108' ? g.score[g.p[i].unit] : null;
-  $('#gr').innerHTML = `${g.o.mode === '108' ? `<b>${t('round')} ${g.round}</b> · 108` : `<b>${t('one')}</b>`}`;
-  $('#gb').innerHTML = cfg.stake ? `${t('bank')} <b>${fmt(cfg.stake * g.p.length)}</b>` : t('free');
-  g.p.forEach((q, i) => { if (!i) return; const e = $('#p' + i), n = q.hand.length, c = e.querySelector('.ct');
-    e.classList.toggle('on', g.turn === i && g.phase === 'play'); e.classList.toggle('gone', !g.active(i)); c.textContent = g.active(i) ? n : '–'; c.classList.toggle('w', n === 1 && g.active(i));
-    e.querySelector('small').textContent = sc(i) === null ? t('bot') : `${t('bot')} · ${sc(i)}`; });
-  if (g.p.length > 9 && g.turn && g.phase === 'play') { const o = $('#ops'), e = $('#p' + g.turn); o.scrollTo({ left: e.offsetLeft - o.clientWidth / 2 + 38 }); }
-  $('#dn').textContent = g.deck.length;
-  $('#pi').innerHTML = g.pile.slice(-4).map((c, k, a) => `<div style="position:absolute;inset:0;transform:rotate(${k === a.length - 1 ? 0 : ((c * 47) % 25) - 12}deg)">${C.card(c)}</div>`).join('') + (g.wild !== null ? `<span class="wild">${C.suit(g.wild)}</span>` : '') + (g.pend ? `<span class="pen">+${g.pend.n}</span>` : '');
-  $('#dir').classList.toggle('rv', g.dir < 0); $('#dir').style.display = g.nActive > 2 ? '' : 'none';
-  $('#ms').innerHTML = msg();
-  const a = $('#ac'), un = g.unsaid === 0; a.className = 'btn' + (un ? ' say' : my && !g.legalCards(0).length && !g.drew ? ' gold' : '');
-  a.textContent = un ? t('say1') : my && g.pend ? t('takeN', { n: g.pend.n }) : t('take'); a.disabled = !un && !(my && (g.pend || !g.legalCards(0).length && !g.drew));
-  $('#ps').disabled = !(my && g.drew && !g.cover); $('#ht').disabled = !my;
-  hand();
-  $('#p0').classList.toggle('on', g.turn === 0 && g.phase === 'play');
-  $('#os').textContent = sc(0) === null ? '' : `${t('sBall')}: ${sc(0)}`; $('#oh').textContent = `${g.p[0].hand.length} ${t('cards')}`; $('#oc').textContent = S.set.count ? `${sum(g.p[0].hand)} ${t('sBall').toLowerCase()}` : '';
-}
+const css = getComputedStyle(document.documentElement);
 function hand() {
-  const h = sorted(), my = mine(), el = $('#hd'), w = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--w')), W = el.clientWidth - 18;
-  if (up !== null && !h.includes(up)) up = null;
-  const per = Math.max(1, Math.floor((W - w) / 27) + 1), rows = Math.ceil(h.length / per) || 1, size = Math.ceil(h.length / rows); let out = '';
-  for (let r = 0; r < rows; r++) { const a = h.slice(r * size, (r + 1) * size), step = a.length > 1 ? Math.min(w + 5, (W - w) / (a.length - 1)) : w;
-    out += `<div class="hr">${a.map((c, k) => C.card(c, (c === up ? 'up ' : '') + (c === tip ? 'tip ' : '') + (my && S.set.glow && !g.legal(c) ? 'dim' : ''), `data-c="${c}" role="button" aria-label="${C.NAME(c)}" style="margin-left:${k ? (step - w).toFixed(1) : 0}px"`)).join('')}</div>`; }
-  el.innerHTML = out;
+  const h = v().hand.slice().sort(S.set.sortV ? (a, b) => rankOf(a) - rankOf(b) || suitOf(a) - suitOf(b) : (a, b) => suitOf(a) - suitOf(b) || rankOf(a) - rankOf(b)), el = $('#hd'), w = parseFloat(css.getPropertyValue('--w')), W = el.clientWidth - 18; if (up !== null && !h.includes(up)) up = null;
+  const per = Math.max(1, Math.floor((W - w) / 27) + 1), rows = Math.ceil(h.length / per) || 1, size = Math.ceil(h.length / rows); let o = '';
+  for (let r = 0; r < rows; r++) { const a = h.slice(r * size, (r + 1) * size), st = a.length > 1 ? Math.min(w + 5, (W - w) / (a.length - 1)) : w; o += `<div class="hr">${a.map((c, k) => C.card(c, c === up ? 'up' : '', `data-c="${c}" role="button" aria-label="${C.NAME(c)}" style="margin-left:${k ? (st - w).toFixed(1) : 0}px"`)).join('')}</div>`; } el.innerHTML = o;
 }
-/* Uchadigan karta */
-const calm = matchMedia('(prefers-reduced-motion:reduce)');
+/* Uchadigan kartalar */
+const calm = matchMedia('(prefers-reduced-motion:reduce)'); let from = null;
 function fly(html, a, b, d = 260, wait = 0) {
-  if (!a || !b || calm.matches || !a.width || !b.width) return; const box = document.createElement('div'); box.className = 'fly'; box.innerHTML = html; const w = 76;
-  box.style.cssText = `left:${b.left + b.width / 2 - w / 2}px;top:${b.top + b.height / 2 - w * .735}px`; document.body.append(box);
-  const dx = a.left + a.width / 2 - b.left - b.width / 2, dy = a.top + a.height / 2 - b.top - b.height / 2;
-  box.animate([{ transform: `translate(${dx}px,${dy}px) rotate(-14deg) scale(.8)` }, { transform: `translate(${dx * .4}px,${dy * .4 - 18}px) rotate(5deg) scale(1.08)`, offset: .6 }, { transform: 'none' }], { duration: d, delay: wait, easing: 'cubic-bezier(.3,.6,.3,1)', fill: 'backwards' }).onfinish = () => box.remove(); setTimeout(() => box.remove(), d + wait + 400);
+  if (!a || !b || calm.matches || !a.width || !b.width) return; const x = document.createElement('div'); x.className = 'fly'; x.innerHTML = html; const w = 76; x.style.cssText = `left:${b.left + b.width / 2 - w / 2}px;top:${b.top + b.height / 2 - w * .735}px`; $('#game').append(x); const dx = a.left + a.width / 2 - b.left - b.width / 2, dy = a.top + a.height / 2 - b.top - b.height / 2;
+  x.animate([{ transform: `translate3d(${dx}px,${dy}px,0) rotate(-14deg) scale(.8)` }, { transform: `translate3d(${dx * .4}px,${dy * .4 - 18}px,0) rotate(5deg) scale(1.08)`, offset: .6 }, { transform: 'none' }], { duration: d, delay: wait, easing: 'cubic-bezier(.3,.6,.3,1)', fill: 'backwards' }).onfinish = () => x.remove(); setTimeout(() => x.remove(), d + wait + 400);
 }
 const rect = s => { const e = $(s); return e && e.getBoundingClientRect(); };
-function events(from) {
-  const quiet = g.p.length > 9 && !watch ? false : watch;
-  for (const e of g.ev) {
-    if (e.t === 'play') { S.sfx('play'); if (!quiet) fly(C.card(e.c), e.i ? rect('#p' + e.i + ' .av') : from, rect('#pi')); }
-    else if (e.t === 'take') { S.sfx('take'); if (!e.i) S.buzz(30); if (!quiet) for (let k = 0; k < Math.min(4, e.cards.length); k++) fly('<div class="card bck"></div>', rect('#dk'), rect(e.i ? '#p' + e.i + ' .av' : '#hd'), 280, k * 80);
-      if (e.why === 'unsaid') APP.toast(t('unsaid', { n: nick(e.i) })); }
-    else if (e.t === 'say') S.sfx('say');
-    else if (e.t === 'wrong') { S.sfx('bad'); S.buzz([40, 40, 40]); APP.toast(t('wrong')); }
-  }
-  g.ev = [];
+function events() {
+  const i0 = me(); for (const e of V.ev || []) {
+    if (e.t === 'play') { S.sfx('play'); if (!V.watch) fly(C.card(e.c), e.i === i0 ? from : rect('#p' + e.i + ' .av'), rect('#pi')); from = null; }
+    else if (e.t === 'take') { const n = e.cards ? e.cards.length : e.n; S.sfx('take'); if (e.i === i0) S.buzz(30); if (!V.watch) for (let k = 0; k < Math.min(4, n); k++) fly('<div class="card bck"></div>', rect('#dk'), rect(e.i === i0 ? '#hd' : '#p' + e.i + ' .av'), 280, k * 80); if (['unsaid', 'false', 'wrong'].includes(e.why)) { if (e.i === i0) { S.sfx('bad'); S.buzz([40, 40, 40]); } APP.toast(`${name(e.i)}: +${n}`); } }
+    else if (e.t === 'say') { S.sfx('say'); bubble({ i: e.i, x: t('say1') }); }
+  } V.ev = []; if (v().turn === i0 && v().phase === 'play' && V.last !== i0 && V.seats.length > 2) S.sfx('turn'); V.last = v().turn;
 }
-function act(f, from) { if (!mine()) return; const r = f(); tip = null; up = null; after(from); return r; }
-function after(from) { events(from); update(); if (g.phase !== 'play') { store(); clearTimeout(tm); endT = setTimeout(result, 900); } else { store(); loop(); } }
+function bubble(o) { const e = $('#p' + o.i); if (!e) return; const r = e.getBoundingClientRect(), g = $('#game').getBoundingClientRect(), b = document.createElement('div'); b.className = 'bub'; if (o.k === 's') b.innerHTML = C.sticker(o.x); else b.textContent = o.x; $('#game').append(b); const low = r.top > g.height * .6; b.style.left = Math.max(6, Math.min(g.width - b.offsetWidth - 6, r.left - g.left + 20)) + 'px'; b.style.top = (low ? r.top - g.top - b.offsetHeight - 6 : r.bottom - g.top + 2) + 'px'; setTimeout(() => b.remove(), 3200); }
+const act = (a, x) => { up = null; D.act(a, x); };
 function tap(c) {
-  if (!mine()) { up = up === c ? null : c; hand(); return; }
-  if (!S.set.oneTap && up !== c) { up = c; hand(); return; }
-  const from = $(`[data-c="${c}"]`)?.getBoundingClientRect(), go = s => { const r = act(() => g.play(0, c, s), from); if (r && r.err === 'illegal' && !g.o.wrongPenalty) { S.sfx('bad'); APP.toast(t('wrongSoft')); } };
-  if (g.legal(c) && rankOf(c) === 6 && g.p[0].hand.length > 1) { busy = true; APP.dlg(`<h2>${t('pick')}</h2><div class="su4 ${S.set.four ? 'four' : ''}">${[0, 1, 2, 3].map(s => `<button data-s="${s}" aria-label="${'♠♥♣♦'[s]}">${C.suit(s)}</button>`).join('')}</div><button class="btn gh" data-x>${t('cancel')}</button>`, e => { const b = e.target.closest('button'); if (!b) return; busy = false; APP.dlg(); if (b.dataset.s) go(+b.dataset.s); else update(); }); return; }
-  go();
+  if (!mine() || (!S.set.oneTap && up !== c)) { up = up === c ? null : c; hand(); return; }
+  from = $(`[data-c="${c}"]`)?.getBoundingClientRect(); const g = v();
+  if (rankOf(c) === 6 && !g.pend && g.hand.length > 1) { busy = true; APP.dlg(`<h2>${t('pick')}</h2><div class="su4 ${S.set.four ? 'four' : ''}">${[0, 1, 2, 3].map(s => `<button data-s="${s}" aria-label="${'♠♥♣♦'[s]}">${C.suit(s)}</button>`).join('')}</div><button class="btn gh" data-x>${t('cancel')}</button>`, e => { const b = e.target.closest('button'); if (!b) return; busy = false; APP.dlg(); if (b.dataset.s) act('play', { c, s: +b.dataset.s }); else draw(); }); return; }
+  act('play', { c });
 }
-function take() { if (!mine()) return; const r = act(() => g.draw(0)); if (r && r.err === 'have') APP.toast(t('have')); }
-function say() { if (g.say(0)) { S.buzz(25); events(); update(); store(); } }
-function hint() {
-  if (!mine()) return; const m = BOT108.search(g, 0, Math.random, 60, () => performance.now()); let k = 'hDraw', v;
-  if (m.a === 'pass') k = 'hPass'; else if (m.a === 'play') { const r = rankOf(m.c); tip = up = m.c; k = isKS(m.c) ? 'hK' : ['h6', 'h7', 'h8', 'hN', 'h10', 'hN', 'hQ', 'hN', 'hA'][r]; if (r === 6) v = { s: '♠♥♣♦'[m.s ?? g.bestSuit(0)] }; }
-  hand(); APP.toast(t(k, v));
+/* Lobbi */
+function lobby() {
+  const c = V.cfg, host = V.host === NET.me?.id, max = c.team ? c.ts * 2 : c.n; framed = 'l'; if (c.quick) { $('#game').innerHTML = bar(`<b>${t('quick')}</b>`) + `<div class="lb0"><div class="spin"></div><p>${t('lobby')}</p></div>`; $('#gx').onclick = back; top(); return; }
+  const seats = [...Array(Math.min(max, V.seats.length + 1))].map((_, i) => { const x = V.seats[i]; return x ? `<div class="ls ${c.team ? 't' + i % 2 : ''}">${C.avatar(x.av, '', x.frame)}<b>${esc(x.name)}</b><small>${x.bot ? x.pct + '% · ' + short(x.rich) : (x.wp ?? 0) + '%'}</small>${host && i !== me() ? `<button data-k="${i}" aria-label="${t('delG')}">${C.ln('x')}</button>` : ''}</div>` : `<div class="ls em">${C.ln('plus')}</div>`; }).join('');
+  $('#game').innerHTML = bar(`<b>${esc(c.name)}</b><br>${V.seats.length}/${max}`) + `<div class="lb1"><div class="li"><span>${c.team ? `${c.ts}×${c.ts}` : t('solo')}</span><span>${c.deal} ${t('cards')}</span><span>${c.mode === '108' ? t('to108') : t('one')}</span><span>${c.stake ? short(c.stake) + ' ' + t('bit') : t('free')}</span></div><div class="lg">${seats}</div></div>
+  <div class="lf"><div class="rw"><button class="btn gh" data-l="inv">${t('invite')}</button><button class="btn gh" data-l="link">${t('code')}: ${V.id}</button></div>${host ? `<label class="lb" for="bp">${t('botPct')}<output id="bpo">${S.last.pct}%</output></label><input type="range" id="bp" min="10" max="100" step="5" value="${S.last.pct}"><div class="rw"><button class="btn gh" data-l="bot">${t('addBot')}</button><button class="btn gh" data-l="fill">${t('fillBot')}</button></div><button class="btn go" data-l="go">${t('start')}</button>` : `<p class="nt2">${t('waitHost')}</p>`}</div>`;
+  $('#gx').onclick = back; top(); const bp = $('#bp'); if (bp) bp.oninput = () => { S.last.pct = +bp.value; $('#bpo').textContent = bp.value + '%'; S.save(); };
+  $('.lb1').onclick = e => { const k = e.target.closest('[data-k]'); if (k) D.send({ a: 'kick', i: +k.dataset.k }); }; $('.lf').onclick = e => { const l = e.target.closest('[data-l]')?.dataset.l; if (l === 'bot' || l === 'fill') D.send({ a: l, pct: S.last.pct }); if (l === 'go') D.send({ a: 'start' }); if (l === 'link') APP.share(NET.link(V.id), t('shareT')); if (l === 'inv') invite(); };
 }
-function loop() {
-  clearTimeout(tm); if (g.phase !== 'play') return;
-  const i = g.turn; if (!i && g.active(0)) { if (g.p.length > 2) S.sfx('turn'); return; }
-  let d = [1500, 900, 420][S.set.speed] * (g.p.length > 12 ? .4 : g.p.length > 6 ? .65 : 1); if (g.unsaid === 0) d = Math.max(d, 2600); if (watch) d = 70;
-  tm = setTimeout(() => {
-    if (document.hidden) return loop();
-    const k = skill(), m = BOT108.choose(g, i, k, Math.random, watch ? 4 : 30);
-    if (m.a === 'play') g.play(i, m.c, m.s); else if (m.a === 'draw') g.draw(i); else g.pass(i);
-    if (g.unsaid !== null && g.unsaid !== 0 && Math.random() < .72 + .28 * k) g.say(g.unsaid);
-    after();
-  }, d);
-}
+async function invite() { const r = await NET.run('friends'); if (!r) return; const on = r.list.filter(x => x.on); if (!on.length) { APP.toast(t('noFr')); return APP.share(NET.link(V.id), t('shareT')); } APP.dlg(`<h2 class="lob">${t('invite')}</h2><div class="rs">${on.map(x => `<div style="grid-template-columns:40px 1fr auto">${C.avatar(x.av)}<span>${esc(x.nick)}</span><button class="btn sm" data-i="${x.id}">${t('invite').split(' ')[0]}</button></div>`).join('')}</div><button class="btn gh" data-x>${t('close')}</button>`, async e => { if (e.target.closest('[data-x]')) return APP.dlg(); const b = e.target.closest('[data-i]'); if (b) { b.disabled = true; await NET.do('invite', { id: V.id, ids: [b.dataset.i] }); b.textContent = '✓'; } }); }
+/* Stol suhbati */
+function chat() { unread = 0; badge(); const inv = NET.me?.inv || [], pk = ['s1', ...['s2', 's3', 's4'].filter(x => inv.includes(x))]; APP.dlg(`<h2>${t('chat')}</h2><div class="tc" id="tc"></div><div class="sts">${pk.flatMap(p => [...Array(6)].map((_, i) => `<button data-st="${p}-${i}">${C.sticker(p + '-' + i)}</button>`)).join('')}</div><div class="rw"><input class="in dk0" id="ti" maxlength="200" placeholder="${t('write')}" autocomplete="off"><button class="btn sm go" data-go2 aria-label="${t('send')}">${C.ln('send')}</button></div><button class="btn gh" data-x>${t('close')}</button>`, e => { if (e.target.closest('[data-x]')) return APP.dlg(); const s = e.target.closest('[data-st]'); if (s) { D.send({ a: 'chat', k: 's', x: s.dataset.st }); return APP.dlg(); } if (e.target.closest('[data-go2]')) go(); }); const go = () => { const x = $('#ti').value.trim(); if (x) D.send({ a: 'chat', x }); $('#ti').value = ''; }; $('#ti').onkeydown = e => { if (e.key === 'Enter') go(); }; chatDraw(); }
+function chatDraw() { const e = $('#tc'); if (e) { e.innerHTML = say.map(o => `<p><b>${esc(o.n)}</b> ${o.k === 's' ? C.sticker(o.x) : esc(o.x)}</p>`).join('') || `<p class="nt">${t('noMsgs')}</p>`; e.scrollTop = 1e6; } }
 /* Yakun */
-function record(win, qs) {
-  if (done) return; done = true; const N = g.p.length, U = units(), share = g.o.teams ? N / 2 : 1, pay = win ? (cfg.stake ? Math.floor(cfg.stake * N / share) : 500) : 0;
-  S.me.bit += pay; const e = Math.max(0, Math.min(36e5 * 3, ms + Date.now() - t0));
-  S.addLog({ t: Date.now(), ms: e, w: win ? 1 : 0, b: win ? 10 + 5 * Math.min(18, U - 2) : 1, d: pay - cfg.stake, n: N, tm: g.o.teams ? 1 : 0, qs: qs ? 1 : 0 });
-  S.me.skill = Math.min(1, Math.max(.1, S.me.skill + ((win ? 1 : 0) - 1 / U) * .1)); S.game.save(null); S.save(); return pay;
-}
 function result() {
-  if (!g || g.phase === 'play' || $('#game').hidden) return; const r = g.result, u = myUnit(), over = r.over, meOut = g.out[u] && !over;
-  const win = over && r.champion === u, first = !done && (over || meOut); let pay = 0;
-  const qs = r.winner === 0 && r.card !== null && rankOf(r.card) === 6 && suitOf(r.card) === 0;
-  if (first) { pay = record(win, qs); S.sfx(win ? 'win' : 'lose'); S.buzz(win ? [60, 50, 60, 50, 120] : 80); }
-  const rows = g.score.map((s, k) => ({ k, s, i: g.p.findIndex(q => q.unit === k) })).filter(x => !r.wasOut[x.k]).sort((a, b) => (b.k === r.unit && g.o.mode === 'single') - (a.k === r.unit && g.o.mode === 'single') || a.s - b.s);
-  const nm = x => g.o.teams ? `${t('team')} ${x.k + 1}${x.k === u ? ' · ' + t('you') : ''}` : esc(nick(x.i));
-  const title = over ? t(win ? 'win' : 'lose') : meOut ? t('outYou') : t('roundWin', { n: g.o.teams ? t('team') + ' ' + (r.unit + 1) : esc(nick(r.winner)) });
-  APP.dlg(`<h2>${title}</h2>${pay ? `<p><b>+${fmt(pay)} ${t('bit')}</b></p>` : ''}<div class="rs">${rows.map(x => `<div class="${x.k === r.unit ? 'w' : ''}">${C.avatar(x.i ? g.p[x.i].av : S.me.av)}<span>${nm(x)}</span><span class="n">${r.add[x.k] > 0 ? '+' : ''}${r.add[x.k] || (x.k === r.unit ? '✓' : 0)}${r.note[x.k] !== null ? ` (${r.note[x.k]}→${x.s})` : ''}</span><b class="${g.out[x.k] ? 'x' : ''}">${x.s}</b></div>`).join('')}</div>
-  ${over ? (watch ? '' : `<button class="btn go" data-a="again">${t('again')}</button>`) : meOut || watch ? `<button class="btn go" data-a="watch">${t('watch')}</button>` : `<button class="btn go" data-a="next">${t('nextR')}</button>`}
-  <button class="btn gh" data-a="home">${over || meOut || watch ? t('home') : t('saveExit')}</button>`, e => {
-    const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return; APP.dlg();
-    if (a === 'home') { if (!over && !meOut && !watch) { ms += Date.now() - t0; t0 = Date.now(); store(); } hide(); }
-    else if (a === 'again') { if (S.me.bit < cfg.stake) { APP.toast(t('noMoney')); return hide(); } start(cfg); }
-    else { if (a === 'watch') watch = true; g.deal(); g.ev = []; up = null; update(); store(); loop(); }
-  });
-  if (watch && !over) endT = setTimeout(() => { if (!$('#dlg').hidden && g.phase === 'roundEnd') { APP.dlg(); g.deal(); g.ev = []; update(); loop(); } }, 1200);
+  if (!open() || !V?.v || V.v.phase === 'play') return; const g = v(), r = g.result, u = g.p[me()].u, over = g.phase === 'over', win = over && r.champion === u, meOut = g.p[me()].out && !over, pay = D.on ? V.pay : V.pay, key = g.round + g.phase; if (over && V.snd !== key) { V.snd = key; S.sfx(win ? 'win' : 'lose'); S.buzz(win ? [60, 50, 60, 50, 120] : 80); }
+  const rows = g.score.map((s, k) => ({ k, s, i: g.p.findIndex(q => q.u === k) })).filter(x => !r.wasOut[x.k]).sort((a, b) => g.o.mode === 'single' ? (b.k === r.unit) - (a.k === r.unit) || a.s - b.s : a.s - b.s), nm = x => g.o.teams ? `${t('team')} ${x.k + 1}${x.k === u ? ' · ' + t('you') : ''}` : esc(name(x.i)), wn = g.o.teams ? t('team') + ' ' + (r.unit + 1) : esc(name(r.winner));
+  APP.dlg(`<h2>${over ? t(win ? 'win' : 'lose') : meOut ? t('outYou') : t('roundWin', { n: wn })}</h2>${pay && win ? `<p class="pay">+${fmt(pay)} ${t('bit')}</p>` : ''}<div class="rs">${rows.map(x => `<div class="${x.k === r.unit ? 'w' : ''}">${C.avatar(x.i === me() && !D.on ? S.me.av : seat(x.i).av)}<span>${nm(x)}</span><span class="n">${r.add[x.k] > 0 ? '+' : ''}${r.add[x.k] || (x.k === r.unit ? '✓' : 0)}${r.note[x.k] !== null ? ` (${r.note[x.k]}→${x.s})` : ''}</span><b class="${x.s > 108 ? 'x' : ''}">${x.s}</b></div>`).join('')}</div>
+  ${over ? (V.watch || V.cfg.tour ? '' : `<button class="btn go" data-a="again">${t('again')}</button>`) : D.on ? `<i class="tb dk" style="animation-duration:${V.left}ms"></i>` : meOut || V.watch ? `<button class="btn go" data-a="watch">${t('watch')}</button>` : `<button class="btn go" data-a="next">${t('nextR')}</button>`}${!D.on || over ? `<button class="btn gh" data-a="home">${over || meOut || V.watch ? t('home') : t('saveExit')}</button>` : ''}`, e => { const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return; const tr = V.cfg.tour; APP.dlg(); if (a === 'home') { hide(); if (tr) APP.go('tour-' + tr.id); } else if (a === 'again') D.again(); else D.act(a); });
+  if (V.watch && !over) endT = setTimeout(() => { if (D && !D.on && V.v.phase === 'roundEnd') { APP.dlg(); D.act('next'); } }, 900);
 }
 function back() {
-  if (watch) return hide(); if (g.phase !== 'play') return;
-  clearTimeout(tm); APP.dlg(`<h2>${t('leave')}</h2><p>${t('leaveT')}</p><button class="btn go" data-a="s">${t('saveExit')}</button><button class="btn" data-a="g">${t('giveUp')}</button><button class="btn gh" data-a="c">${t('cancel')}</button>`, e => {
-    const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return; APP.dlg(); if (a === 's') { store(); hide(); } else if (a === 'g') { record(false); hide(); } else loop();
-  });
+  if (!V || V.st === 'done') return hide(); if (V.st === 'lobby') { D.quit(); return hide(); } if (V.watch) return hide(); if (v().phase !== 'play' && !D.on) return; const on = D.on;
+  APP.dlg(`<h2>${t('leave')}</h2><p>${on ? t('leftT') : t('leaveT')}</p>${on ? '' : `<button class="btn go" data-a="s">${t('saveExit')}</button>`}<button class="btn" data-a="g">${on ? t('leave') : t('giveUp')}</button><button class="btn gh" data-a="c">${t('cancel')}</button>`, e => { const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return; APP.dlg(); if (a === 's') hide(); else if (a === 'g') { D.quit(); D = null; hide(); } });
 }
-function forfeit() { const s = saved(); if (!s) return; g = Game.load(s.g); cfg = s.cfg; ms = s.ms; t0 = Date.now(); done = false; record(false); }
-addEventListener('resize', () => { if (g && !$('#game').hidden) hand(); });
-document.addEventListener('visibilitychange', () => { if (!g || $('#game').hidden) return; if (document.hidden) { ms += Date.now() - t0; t0 = Date.now(); if (!done) store(); } else { t0 = Date.now(); loop(); } });
-self.TABLE = { start, resume, saved, forfeit, back, fmt, esc, get open() { return !$('#game').hidden; }, get g() { return g; }, set g(x) { g = x; }, refresh: () => { up = null; events(); update(); loop(); } };
+function forfeit() { const s = saved(); if (s) new Local(s.cfg, s).quit(); else S.game.save(null); }
+addEventListener('resize', () => { if (open() && V?.v && $('#hd')) hand(); }); document.addEventListener('visibilitychange', () => { if (D && !D.on && V && !document.hidden && V.st === 'play') D.act('_'); });
+self.TABLE = { start, resume, saved, forfeit, back, enter, fmt, short, esc, get open() { return open(); }, get V() { return V; }, get D() { return D; } };
 })();

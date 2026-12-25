@@ -1,4 +1,12 @@
 node_modules/
 android/
+dist/
+dist-admin/
+server/public/
+server/.wrangler/
+server/.dev.vars
 *.apk
+*.aab
+*.jks
 test/shots/
+capacitor.config.json

@@ -1,0 +1,13 @@
+{
+  "name": "go108-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "rm -rf public && mkdir public && cp -r ../www/. public/ && cp -r ../admin public/admin && cp ../www/js/catalog.js public/admin/",
+    "dev": "npm run build && wrangler dev --port 8787",
+    "deploy": "npm run build && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}

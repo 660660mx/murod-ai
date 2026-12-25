@@ -1,17 +1,73 @@
 workflows:
-  android-apk:
-    name: 108 GO — Android APK
-    max_build_duration: 60
+  server:
+    name: 108 GO - 1. Server
     instance_type: mac_mini_m2
-    environment: { node: 20, java: 17 }
-    triggering:
-      events: [push]
-      branch_patterns: [{ pattern: go108, include: true }]
+    max_build_duration: 20
+    environment:
+      groups:
+      - go108
+      node: 22
     scripts:
-      - npm install
-      - if [ ! -d android ]; then npx cap add android; fi
-      - npm run assets
-      - node scripts/patch-android.js
-      - npx cap sync android
-      - cd android && chmod +x gradlew && ./gradlew assembleDebug && cp app/build/outputs/apk/debug/app-debug.apk "app/build/outputs/apk/debug/108-GO-${BUILD_NUMBER:-1}.apk"
-    artifacts: [android/app/build/outputs/apk/debug/108-GO-*.apk]
+    - test -n "$CLOUDFLARE_API_TOKEN" || { echo "CLOUDFLARE_API_TOKEN kiritilmagan"; exit 1; }
+    - test ${#ADMIN_PASSWORD} -ge 8 || { echo "ADMIN_PASSWORD kiritilmagan yoki 8 belgidan qisqa"; exit 1; }
+    - cd server && npm install && npm run build && npx wrangler deploy --var "GOOGLE_CLIENT_ID:$GOOGLE_CLIENT_ID"
+    - cd server && node secrets.cjs | npx wrangler secret bulk
+  game-apk:
+    name: 108 GO - 2. Oyin APK
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      groups:
+      - go108
+      node: 22
+      java: 21
+    scripts:
+    - npm install
+    - node scripts/config.js game
+    - npx cap add android
+    - npm run assets
+    - node scripts/patch-android.js
+    - npx cap sync android
+    - cd android && chmod +x gradlew && ./gradlew assembleDebug && cp app/build/outputs/apk/debug/app-debug.apk "../108-GO-${BUILD_NUMBER:-1}.apk"
+    artifacts:
+    - 108-GO-*.apk
+  admin-apk:
+    name: 108 GO - 3. Admin APK
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      groups:
+      - go108
+      node: 22
+      java: 21
+    scripts:
+    - npm uninstall cordova-plugin-purchase @capgo/capacitor-social-login
+    - node scripts/config.js admin
+    - npx cap add android
+    - npm run assets
+    - node scripts/patch-android.js
+    - npx cap sync android
+    - cd android && chmod +x gradlew && ./gradlew assembleDebug && cp app/build/outputs/apk/debug/app-debug.apk "../108-GO-admin-${BUILD_NUMBER:-1}.apk"
+    artifacts:
+    - 108-GO-admin-*.apk
+  play:
+    name: 108 GO - 4. Play Market AAB
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      groups:
+      - go108
+      node: 22
+      java: 21
+    scripts:
+    - test -n "$GO108_KEYSTORE" && test -n "$SERVER_URL"
+    - npm install
+    - node test/rules.js
+    - node scripts/config.js game
+    - npx cap add android
+    - npm run assets
+    - node scripts/patch-android.js
+    - npx cap sync android
+    - cd android && chmod +x gradlew && ./gradlew bundleRelease && cp app/build/outputs/bundle/release/app-release.aab "../108-GO-${BUILD_NUMBER:-1}.aab"
+    artifacts:
+    - 108-GO-*.aab

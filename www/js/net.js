@@ -1,0 +1,29 @@
+/* Server bilan aloqa: bitta doimiy ulanish, soʻrov-javob va xabarlar */
+(function () {
+'use strict';
+const S = STORE, on = {}, q = new Map(); let ws, k = 0, wait = 0, tm, pg, dead = false;
+const web = /^https?:$/.test(location.protocol) && !self.Capacitor?.isNativePlatform?.() && !/claude|anthropic/.test(location.hostname);
+const N = self.NET = {
+  base: (GO108.server || (web ? location.origin : '')).replace(/\/$/, ''), ok: false, me: null, conf: {}, unread: 0, get has() { return !!N.base; }, get token() { return S.get('token', ''); },
+  on(e, f) { (on[e] ||= []).push(f); }, fire(e, d) { (on[e] || []).forEach(f => f(d)); },
+  setMe(m) { if (!m) return; N.me = m; S.put('meOn', m); N.fire('me', m); },
+  async post(p, b) { const c = new AbortController(), t = setTimeout(() => c.abort(), 15000); try { const r = await fetch(N.base + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b), signal: c.signal }); return await r.json(); } catch { return { err: 'net' }; } finally { clearTimeout(t); } },
+  async start(google) {
+    if (!N.has || !S.me.ok) return false; dead = false; const m = S.me, r = await N.post('/api/auth', { token: N.token, google, nick: m.nick, adult: true, gender: m.gender, age: m.age, region: m.region, av: typeof m.av === 'number' ? m.av : 10, ref: S.get('ref', '') });
+    if (r.err) { if (r.err === 'ban') { dead = true; APP.toast(t('blocked')); } else if (r.err !== 'net') APP.toast(N.why(r.err)); else retry(); return false; }
+    S.put('token', r.token); N.setMe(r.me); open(); return true;
+  },
+  do(m, o = {}) { return new Promise(r => { if (!N.ok) return r({ err: 'net' }); const id = ++k, x = setTimeout(() => { q.delete(id); r({ err: 'net' }); }, 15000); q.set(id, d => { clearTimeout(x); if (d.me) N.setMe(d.me); r(d); }); ws.send(JSON.stringify({ ...o, m, r: id })); }); },
+  async run(m, o) { const r = await N.do(m, o); if (r.err) { APP.toast(N.why(r.err)); return null; } return r; },
+  why: e => t({ net: 'offl', slow: 'slow', money: 'noFunds', band: 'taken', user: 'badUser', full: 'bFull', mute: 'muted', ban: 'blocked', gone: 'bGone', auth: 'bAuth', kick: 'bKick', started: 'bGone', left: 'bGone', few: 'few', chegara: 'limit', big: 'tooBig', quota: 'tooBig', nopay: 'noPay' }[e] || 'err'),
+  async upload(f, name) { if (f.size > 8e6) { APP.toast(t('tooBig')); return null; } try { const r = await (await fetch(N.base + '/api/media', { method: 'POST', headers: { authorization: 'Bearer ' + N.token, 'content-type': (f.type || 'application/octet-stream').split(';')[0], 'x-name': encodeURIComponent(name || f.name || 'fayl') }, body: f })).json(); if (r.err) { APP.toast(N.why(r.err)); return null; } return r; } catch { APP.toast(t('offl')); return null; } },
+  table: id => new WebSocket(`${N.base.replace(/^http/, 'ws')}/t/${id}?k=${N.token}`), link: id => `${N.base}/j/${id}`, off() { dead = true; ws?.close(); }
+};
+function open() {
+  clearTimeout(tm); if (ws) { ws.onclose = null; ws.close(); } ws = new WebSocket(`${N.base.replace(/^http/, 'ws')}/ws?k=${N.token}`);
+  ws.onmessage = e => { const d = JSON.parse(e.data); if (d.r) { const f = q.get(d.r); q.delete(d.r); return f?.(d); } if (d.e === 'p') return; if (d.e === 'hi') { N.ok = true; wait = 0; N.conf = d.conf; N.unread = d.unread; N.setMe(d.me); N.fire('up'); clearInterval(pg); pg = setInterval(() => { try { ws.send('p'); } catch { } }, 40000); return; } if (d.e === 'bye') { S.put('token', ''); return; } if (d.e === 'me') return N.setMe(d.me); N.fire(d.e, d); };
+  ws.onclose = e => { const was = N.ok; N.ok = false; clearInterval(pg); for (const f of q.values()) f({ err: 'net' }); q.clear(); if (was) N.fire('down'); if (e.code === 4003 || dead) return; retry(); };
+}
+function retry() { clearTimeout(tm); wait = Math.min(30000, (wait || 700) * 1.7); tm = setTimeout(() => N.token ? open() : N.start(), wait); }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && N.has && S.me.ok && !N.ok && !dead) { wait = 0; retry(); } });
+})();

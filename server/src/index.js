@@ -1,0 +1,28 @@
+/* 108 GO serveri: kirish eshigi. Hisoblar Hub obyektida, har bir stol alohida Table obyektida. */
+import { page } from './pages.js';
+export { Hub } from './hub.js';
+export { Table } from './table.js';
+const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization,content-type,x-name', 'access-control-allow-methods': 'GET,POST,OPTIONS' };
+const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', ...cors } });
+export default {
+  async fetch(req, env) {
+    const u = new URL(req.url), p = u.pathname, hub = env.HUB.get(env.HUB.idFromName('hub'));
+    if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
+    try {
+      if (p === '/ws' || p.startsWith('/m/')) return hub.fetch(req);
+      if (p.startsWith('/t/')) return env.TABLE.get(env.TABLE.idFromName(p.slice(3))).fetch(req);
+      if (p === '/api/media') return hub.fetch(req);
+      if (p === '/api/health') return J({ ok: 1 });
+      if (p.startsWith('/api/') && req.method === 'POST') {
+        const len = +req.headers.get('content-length') || 0; if (len > 200000) return J({ err: 'big' }, 413);
+        const ip = req.headers.get('cf-connecting-ip') || 'local', body = await req.json().catch(() => ({})), tok = (req.headers.get('authorization') || '').replace('Bearer ', '');
+        if (p === '/api/auth') return J(await hub.auth(body, ip));
+        if (p === '/api/admin') return J(await hub.admin(tok, body, ip));
+        return J({ err: 'yoʻq' }, 404);
+      }
+      if (p.startsWith('/j/')) return Response.redirect(`${u.origin}/?j=${encodeURIComponent(p.slice(3))}`, 302);
+      if (p === '/privacy' || p === '/delete-account') return new Response(page(p), { headers: { 'content-type': 'text/html;charset=utf-8' } });
+      return env.ASSETS.fetch(req);
+    } catch (e) { console.error(e.stack || e); return J({ err: 'server' }, 500); }
+  }
+};

@@ -1,0 +1,321 @@
+/* Markaz: hisoblar, doʻstlar, chatlar, xonalar roʻyxati, turnirlar, doʻkon, admin */
+import { DurableObject } from 'cloudflare:workers';
+import '../../www/js/engine.js';
+import '../../www/js/bot.js';
+import '../../www/js/catalog.js';
+import { rid, code, sha, same, pw, day, str, int, playToken } from './util.js';
+const { Game, minPacks } = globalThis.E108, B = globalThis.BOT108, C = globalThis.CAT;
+const DAY = 864e5, E = e => { throw { err: e }; };
+const PERMS = ['users', 'money', 'chat', 'news', 'tours', 'shop', 'stats'];
+export class Hub extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env); this.q = (s, ...a) => ctx.storage.sql.exec(s, ...a).toArray(); this.one = (s, ...a) => this.q(s, ...a)[0];
+    this.rate = new Map(); this.rooms = new Map();
+    ctx.blockConcurrencyWhile(async () => {
+      ctx.storage.sql.exec(`
+      CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, nick TEXT, user TEXT UNIQUE, gender TEXT DEFAULT '', age INT DEFAULT 0, region TEXT DEFAULT '', av TEXT DEFAULT '10', frame TEXT DEFAULT '', bit INT DEFAULT 10000, star INT DEFAULT 0, vip INT DEFAULT 0, rk INT DEFAULT 0, rkt INT DEFAULT 0, ball INT DEFAULT 0, games INT DEFAULT 0, wins INT DEFAULT 0, streak INT DEFAULT 0, best INT DEFAULT 0, qs INT DEFAULT 0, ms INT DEFAULT 0, adj INT, ref TEXT, refn INT DEFAULT 0, gid TEXT UNIQUE, created INT, seen INT, ban INT DEFAULT 0, mute INT DEFAULT 0, inv TEXT DEFAULT '[]', d TEXT DEFAULT '{}');
+      CREATE INDEX IF NOT EXISTS u1 ON users(nick COLLATE NOCASE); CREATE INDEX IF NOT EXISTS u2 ON users(seen);
+      CREATE TABLE IF NOT EXISTS tokens(h TEXT PRIMARY KEY, uid TEXT, t INT); CREATE INDEX IF NOT EXISTS t1 ON tokens(uid);
+      CREATE TABLE IF NOT EXISTS days(uid TEXT, day TEXT, games INT DEFAULT 0, wins INT DEFAULT 0, ball INT DEFAULT 0, ms INT DEFAULT 0, money INT DEFAULT 0, buy INT DEFAULT 0, PRIMARY KEY(uid, day)); CREATE INDEX IF NOT EXISTS d1 ON days(day);
+      CREATE TABLE IF NOT EXISTS friends(a TEXT, b TEXT, st INT, PRIMARY KEY(a, b)); CREATE INDEX IF NOT EXISTS f1 ON friends(b);
+      CREATE TABLE IF NOT EXISTS blocks(a TEXT, b TEXT, PRIMARY KEY(a, b));
+      CREATE TABLE IF NOT EXISTS chats(id TEXT PRIMARY KEY, k TEXT, name TEXT, open INT, owner TEXT, t INT, code TEXT);
+      CREATE TABLE IF NOT EXISTS mem(chat TEXT, uid TEXT, role INT DEFAULT 0, seen INT DEFAULT 0, PRIMARY KEY(chat, uid)); CREATE INDEX IF NOT EXISTS m1 ON mem(uid);
+      CREATE TABLE IF NOT EXISTS msgs(id INTEGER PRIMARY KEY AUTOINCREMENT, chat TEXT, uid TEXT, k TEXT, x TEXT, m TEXT, t INT, del INT DEFAULT 0); CREATE INDEX IF NOT EXISTS ms1 ON msgs(chat, id);
+      CREATE TABLE IF NOT EXISTS media(id TEXT, part INT, type TEXT, name TEXT, size INT, uid TEXT, keep INT DEFAULT 0, t INT, data BLOB, PRIMARY KEY(id, part));
+      CREATE TABLE IF NOT EXISTS tours(id TEXT PRIMARY KEY, j TEXT, st TEXT, t INT);
+      CREATE TABLE IF NOT EXISTS buys(token TEXT PRIMARY KEY, uid TEXT, sku TEXT, ord TEXT, t INT, st TEXT);
+      CREATE TABLE IF NOT EXISTS led(id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, bit INT, star INT, why TEXT, by TEXT, t INT); CREATE INDEX IF NOT EXISTS l1 ON led(uid, id);
+      CREATE TABLE IF NOT EXISTS news(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, body TEXT, img TEXT, t INT);
+      CREATE TABLE IF NOT EXISTS app(id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, x TEXT, t INT, reply TEXT, st INT DEFAULT 0);
+      CREATE TABLE IF NOT EXISTS rep(id INTEGER PRIMARY KEY AUTOINCREMENT, by TEXT, uid TEXT, msg INT, why TEXT, t INT, st INT DEFAULT 0);
+      CREATE TABLE IF NOT EXISTS staff(login TEXT PRIMARY KEY, h TEXT, salt TEXT, perms TEXT, t INT, off INT DEFAULT 0);
+      CREATE TABLE IF NOT EXISTS sess(h TEXT PRIMARY KEY, login TEXT, t INT);
+      CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT, who TEXT, act TEXT, x TEXT, t INT);
+      CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);`);
+      const r = await ctx.storage.get('rooms'); if (r) this.rooms = new Map(r);
+      if (!await ctx.storage.getAlarm()) await ctx.storage.setAlarm(Date.now() + 6 * 36e5);
+    });
+  }
+  kv(k, d) { const r = this.one('SELECT v FROM kv WHERE k=?', k); return r ? JSON.parse(r.v) : d; }
+  setkv(k, v) { this.q('INSERT INTO kv VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v', k, JSON.stringify(v)); }
+  limit(k, n, ms) { const t = Date.now(); let a = this.rate.get(k); if (!a || a.t < t) { if (this.rate.size > 20000) this.rate.clear(); a = { n: 0, t: t + ms }; this.rate.set(k, a); } if (++a.n > n) E('slow'); }
+  async alarm() { const t = Date.now(); this.q('DELETE FROM media WHERE keep=0 AND t<?', t - 30 * DAY); this.q('DELETE FROM sess WHERE t<?', t - 7 * DAY); this.q("DELETE FROM tours WHERE t<? AND st='done'", t - 14 * DAY); this.q('DELETE FROM audit WHERE t<?', t - 365 * DAY); await this.ctx.storage.setAlarm(t + 6 * 36e5); }
+
+  /* ---- hisob ---- */
+  user(id) { return this.one('SELECT * FROM users WHERE id=?', id); }
+  pub(u, full) { const r = { id: u.id, nick: u.nick, user: u.user, av: u.av, frame: u.frame, gender: u.gender, region: u.region, ball: u.ball, games: u.games, wins: u.wins, wp: u.adj ?? (u.games ? Math.round(u.wins / u.games * 100) : 0), wpx: u.adj !== null, rank: C.rankOf(u.ball, u.rk, u.rkt, Date.now()), vip: u.vip > Date.now(), bit: u.bit, star: u.star, on: this.online(u.id), seen: u.seen }; if (full) Object.assign(r, { age: u.age, vipT: u.vip, rkt: u.rkt, streak: u.streak, best: u.best, qs: u.qs, ms: u.ms, refn: u.refn, inv: JSON.parse(u.inv), mute: u.mute, google: !!u.gid, daily: this.daily(u) }); return r; }
+  online(id) { return this.ctx.getWebSockets(id).some(w => w.readyState === 1); }
+  daily(u) { const d = JSON.parse(u.d), t = day(); return { can: d.day !== t, n: d.day === day(Date.now() - DAY) || d.day === t ? d.n || 0 : 0, box: Math.max(0, (d.box || 0) + 4 * 36e5 - Date.now()), task: d.td === t ? d.task || {} : {}, got: d.td === t ? d.got || [] : [] }; }
+  money(uid, bit, star, why, by = '') { this.q('UPDATE users SET bit=MAX(0,bit+?), star=MAX(0,star+?) WHERE id=?', bit, star, uid); this.q('INSERT INTO led(uid,bit,star,why,by,t) VALUES(?,?,?,?,?,?)', uid, bit, star, why, by, Date.now()); }
+  async auth(b, ip) {
+    try {
+      this.limit('auth' + ip, 40, 6e5); const now = Date.now(); let u, gid = null;
+      if (b.google) { if (!this.env.GOOGLE_CLIENT_ID) E('nogoogle'); const r = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(b.google)), g = await r.json(); if (!r.ok || g.aud !== this.env.GOOGLE_CLIENT_ID || +g.exp * 1000 < now) E('google'); gid = g.sub; u = this.one('SELECT * FROM users WHERE gid=?', gid); }
+      if (!u && b.token) { const t = this.one('SELECT uid FROM tokens WHERE h=?', await sha(b.token)); if (t) { u = this.user(t.uid); if (u && gid && !u.gid) this.q('UPDATE users SET gid=? WHERE id=?', gid, u.id); if (u && u.ban > now) E('ban'); if (u && !gid) return { ok: 1, token: b.token, me: this.pub(u, true) }; } }
+      if (!u) {
+        this.limit('new' + ip, 8, 36e5); const nick = str(b.nick, 20); if (!nick || !b.adult) E('nick'); let id; do id = String(1e7 + Math.floor(Math.random() * 9e7)); while (this.user(id));
+        const ref = b.ref && this.user(String(b.ref)) ? String(b.ref) : null;
+        this.q('INSERT INTO users(id,nick,user,gender,age,region,av,gid,ref,created,seen) VALUES(?,?,?,?,?,?,?,?,?,?,?)', id, nick, 'u' + id, ['m', 'f'].includes(b.gender) ? b.gender : '', int(b.age, 0, 120, 0), str(b.region, 30), String(int(b.av, 0, 19, 10)), gid, ref, now, now); u = this.user(id);
+      }
+      if (u.ban > now) E('ban'); const token = rid(24); this.q('INSERT INTO tokens VALUES(?,?,?)', await sha(token), u.id, now); return { ok: 1, token, me: this.pub(this.user(u.id), true) };
+    } catch (e) { if (e.err) return e; throw e; }
+  }
+  async who(k) { if (!k) return null; const t = this.one('SELECT uid FROM tokens WHERE h=?', await sha(k)); const u = t && this.user(t.uid); return u && u.ban < Date.now() ? this.pub(u) : null; }
+  muted(id) { return (this.user(id)?.mute || 0) > Date.now(); }
+
+  async fetch(req) {
+    const u = new URL(req.url);
+    if (u.pathname.startsWith('/m/')) {
+      const p = this.q('SELECT type,name,size,data FROM media WHERE id=? ORDER BY part', u.pathname.slice(3)); if (!p.length) return new Response('yoʻq', { status: 404 });
+      const n = p.reduce((a, x) => a + x.data.byteLength, 0), o = new Uint8Array(n); let k = 0; for (const x of p) { o.set(new Uint8Array(x.data), k); k += x.data.byteLength; }
+      const safe = /^(image\/(jpeg|png|gif|webp)|video\/(mp4|webm)|audio\/(mpeg|mp4|webm|ogg|wav))$/.test(p[0].type), h = { 'content-type': safe ? p[0].type : 'application/octet-stream', 'cache-control': 'public,max-age=2592000,immutable', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*', 'accept-ranges': 'bytes', 'content-security-policy': "default-src 'none'" };
+      if (!safe) h['content-disposition'] = `attachment; filename*=UTF-8''${encodeURIComponent(p[0].name)}`;
+      const r = /^bytes=(\d+)-(\d*)$/.exec(req.headers.get('range') || ''); if (r) { const a = +r[1], b = Math.min(n - 1, r[2] ? +r[2] : n - 1); if (a <= b) return new Response(o.slice(a, b + 1), { status: 206, headers: { ...h, 'content-range': `bytes ${a}-${b}/${n}` } }); }
+      return new Response(o, { headers: h });
+    }
+    if (u.pathname === '/api/media') {
+      const cors = { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: cors }), tok = (req.headers.get('authorization') || '').replace('Bearer ', '');
+      const w = await this.who(tok), st = w ? null : await this.sessOf(tok); if (!w && !st) return J({ err: 'auth' }, 401); try { this.limit('med' + (w?.id || st.login), 40, 6e5); } catch { return J({ err: 'slow' }, 429); }
+      if (w && this.muted(w.id)) return J({ err: 'mute' }, 403); const b = await req.arrayBuffer(); if (!b.byteLength || b.byteLength > 8e6) return J({ err: 'big' }, 413);
+      if (w && this.one('SELECT COALESCE(SUM(LENGTH(data)),0) s FROM media WHERE uid=? AND t>?', w.id, Date.now() - DAY).s > 6e7) return J({ err: 'quota' }, 413);
+      const id = rid(12), type = str(req.headers.get('content-type'), 60).split(';')[0]; let nm = 'fayl'; try { nm = str(decodeURIComponent(req.headers.get('x-name') || 'fayl'), 80); } catch { }
+      for (let i = 0, k = 0; i < b.byteLength; i += 1e6, k++) this.q('INSERT INTO media(id,part,type,name,size,uid,keep,t,data) VALUES(?,?,?,?,?,?,?,?,?)', id, k, type, nm, b.byteLength, w?.id || 'admin', w ? 0 : 1, Date.now(), b.slice(i, i + 1e6));
+      return J({ ok: 1, id, type, name: nm, size: b.byteLength });
+    }
+    if (req.headers.get('upgrade') !== 'websocket') return new Response('ws', { status: 426 });
+    const w = await this.who(u.searchParams.get('k')), [c, s] = Object.values(new WebSocketPair());
+    if (!w) { s.accept(); s.send('{"e":"bye","r":"auth"}'); s.close(4003, 'auth'); return new Response(null, { status: 101, webSocket: c }); }
+    const was = this.online(w.id); this.ctx.acceptWebSocket(s, [w.id]); s.serializeAttachment({ uid: w.id }); this.q('UPDATE users SET seen=? WHERE id=?', Date.now(), w.id);
+    s.send(JSON.stringify({ e: 'hi', me: this.pub(this.user(w.id), true), conf: this.conf(), unread: this.unread(w.id) })); if (!was) this.presence(w.id, true);
+    return new Response(null, { status: 101, webSocket: c });
+  }
+  conf() { return this.kv('conf', { min: 0, last: 0, note: '', shop: {}, off: [] }); }
+  presence(id, on) { const u = this.user(id); for (const f of this.friends(id)) this.send(f, { e: 'on', id, on, nick: u?.nick }); }
+  friends(id) { return this.q('SELECT b FROM friends WHERE a=? AND st=1', id).map(x => x.b); }
+  send(uid, o) { const x = JSON.stringify(o); let n = 0; for (const w of this.ctx.getWebSockets(uid)) try { w.send(x); n++; } catch { } return n; }
+  unread(id) { return this.one('SELECT COUNT(*) n FROM mem m JOIN msgs x ON x.chat=m.chat AND x.id>m.seen AND x.uid<>m.uid WHERE m.uid=?', id).n + this.one('SELECT COUNT(*) n FROM friends WHERE b=? AND st=0', id).n; }
+  async webSocketClose(w) { const a = w.deserializeAttachment(); if (a && !this.ctx.getWebSockets(a.uid).some(o => o !== w && o.readyState === 1)) { this.q('UPDATE users SET seen=? WHERE id=?', Date.now(), a.uid); this.presence(a.uid, false); } }
+  async webSocketError(w) { return this.webSocketClose(w); }
+  async webSocketMessage(w, m) {
+    const a = w.deserializeAttachment(); if (!a || typeof m !== 'string' || m.length > 40000) return; if (m === 'p') return w.send('{"e":"p"}'); let d; try { d = JSON.parse(m); } catch { return; }
+    let r; try { this.limit('ws' + a.uid, 240, 6e4); const u = this.user(a.uid); if (!u || u.ban > Date.now()) { w.close(4003, 'ban'); return; } const f = Object.hasOwn(API, d.m) && API[d.m]; if (!f) E('yoʻq'); r = await f.call(this, u, d) || {}; r.ok = 1; } catch (e) { if (!e.err) console.error(d.m, e.stack || e); r = { err: e.err || 'server' }; }
+    try { w.send(JSON.stringify({ r: d.r, ...r })); } catch { }
+  }
+
+  /* ---- xona va natija (Table chaqiradi) ---- */
+  async room(id, o) { if (o) this.rooms.set(id, { ...o, t: Date.now() }); else this.rooms.delete(id); for (const [k, r] of this.rooms) if (Date.now() - r.t > 3 * 36e5) this.rooms.delete(k); await this.ctx.storage.put('rooms', [...this.rooms]); }
+  charge(tid, stake, uids) { const bad = uids.filter(x => (this.user(x)?.bit ?? 0) < stake); if (bad.length) return bad; for (const x of uids) { this.money(x, -stake, 0, 'tikish', tid); } return []; }
+  finish(f) {
+    const pay = {}, now = Date.now(), td = day();
+    for (const x of f.res) {
+      const u = this.user(x.uid); if (!u) continue; const real = f.n - f.bots, p = x.w ? (f.stake ? f.each : f.tour ? 0 : 500) : 0; pay[x.uid] = p;
+      const ball = x.w ? Math.round((10 + 5 * Math.min(18, f.units - 2)) * (real > 1 ? 1 : .5)) : 1, st = x.w ? u.streak + 1 : 0;
+      this.q('UPDATE users SET games=games+1,wins=wins+?,ball=ball+?,streak=?,best=MAX(best,?),qs=qs+?,ms=ms+? WHERE id=?', x.w, ball, st, st, x.w ? x.qs : 0, f.ms, u.id); if (p) this.money(u.id, p, 0, 'yutuq', f.tid);
+      this.q('INSERT INTO days(uid,day,games,wins,ball,ms,money) VALUES(?,?,1,?,?,?,?) ON CONFLICT(uid,day) DO UPDATE SET games=games+1,wins=wins+excluded.wins,ball=ball+excluded.ball,ms=ms+excluded.ms,money=money+excluded.money', u.id, td, x.w, ball, f.ms, p - f.stake);
+      const d = JSON.parse(u.d); if (d.td !== td) { d.td = td; d.task = {}; d.got = []; } d.task.play = (d.task.play || 0) + 1; if (x.w) d.task.win = (d.task.win || 0) + 1; if (f.n >= 4) d.task.big = (d.task.big || 0) + 1; this.q('UPDATE users SET d=? WHERE id=?', JSON.stringify(d), u.id);
+      if (u.games + 1 === 3 && u.ref) { const r = this.user(u.ref); if (r) { const g = C.refSum(r.refn + 1) - C.refSum(r.refn); this.q('UPDATE users SET refn=refn+1 WHERE id=?', r.id); this.money(r.id, g, 0, 'taklif', u.id); this.send(r.id, { e: 'ref', bit: g, nick: u.nick }); } }
+      this.send(u.id, { e: 'me', me: this.pub(this.user(u.id), true) });
+    }
+    if (f.tour) this.tourWin(f.tour.id, f.tour.r, f.tour.k, f.unit); return pay;
+  }
+
+  /* ---- turnir ---- */
+  tour(id) { const r = this.one('SELECT j FROM tours WHERE id=?', id); return r && JSON.parse(r.j); }
+  saveT(t) { this.q('INSERT INTO tours VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET j=excluded.j, st=excluded.st', t.id, JSON.stringify(t), t.st, Date.now()); }
+  tell(t, o) { for (const p of new Set([t.owner, ...t.pl.filter(x => x.id).map(x => x.id)])) this.send(p, { e: 'tour', id: t.id, ...o }); }
+  tourStart(t) {
+    const ts = t.team ? t.ts : 1; t.pl = globalThis.E108.shuffle(t.pl, Math.random); t.en = []; for (let i = 0; i + ts <= t.pl.length; i += ts) t.en.push(t.pl.slice(i, i + ts));
+    t.st = 'play'; t.rd = []; this.tourRound(t, t.en.map((_, i) => i));
+  }
+  tourRound(t, alive) {
+    const r = t.rd.length, ms = []; let size = 1; while (size < alive.length) size *= 2; const bye = r === 0 ? size - alive.length : 0; const a = alive.slice(), rest = a.splice(0, bye);
+    for (const x of rest) ms.push({ a: x, b: null, w: x }); for (let i = 0; i < a.length; i += 2) ms.push({ a: a[i], b: a[i + 1] ?? null, w: a[i + 1] === undefined ? a[i] : null });
+    t.rd.push(ms); this.saveT(t);
+    ms.forEach((m, k) => { if (m.w !== null) return; const A = t.en[m.a], Bn = t.en[m.b];
+      if ([...A, ...Bn].every(p => p.bot)) { m.w = this.simBots(A, Bn) ? m.b : m.a; return; }
+      m.t = code(12); const seats = []; for (let i = 0; i < A.length; i++) seats.push(this.seatOf(A[i]), this.seatOf(Bn[i]));
+      const cfg = { n: seats.length, ts: A.length, team: A.length > 1 ? 1 : 0, deal: t.deal, packs: Math.max(t.packs, minPacks(seats.length, t.deal)), mode: t.mode, stake: 0, open: 0, name: t.name, tour: { id: t.id, r, k } };
+      this.ctx.waitUntil(this.env.TABLE.get(this.env.TABLE.idFromName(m.t)).open(m.t, cfg, null, seats).catch(e => console.error('stol', e)));
+      for (const p of [...A, ...Bn]) if (p.id) this.send(p.id, { e: 'match', t: m.t, name: t.name, r: r + 1 });
+    });
+    this.saveT(t); this.tell(t, {}); this.tourNext(t);
+  }
+  seatOf(p) { return p.bot ? p : this.pub(this.user(p.id) || { id: p.id, nick: '?', av: '0', games: 0, wins: 0, ball: 0, adj: null, rk: 0, rkt: 0, vip: 0, bit: 0, star: 0 }); }
+  simBots(A, Bn) { const n = A.length * 2, g = new Game({ deal: 5, packs: minPacks(n, 5), teams: 2 }, Array(n).fill({})); g.ev = []; for (let k = 0; k < 3000 && g.phase === 'play'; k++) { const i = g.turn, p = (i % 2 ? Bn : A)[i >> 1]; B.step(g, i, Math.min(.69, p.pct / 100), 0, 1); g.ev = []; } return g.result ? g.result.unit : 0; }
+  tourWin(id, r, k, unit) { const t = this.tour(id); if (!t || t.st !== 'play') return; const m = t.rd[r]?.[k]; if (!m || m.w !== null) return; m.w = unit ? m.b : m.a; this.saveT(t); this.tell(t, {}); this.tourNext(t); }
+  tourNext(t) {
+    const L = t.rd[t.rd.length - 1]; if (L.some(m => m.w === null)) return; const w = L.map(m => m.w); if (w.length > 1) return this.tourRound(t, w);
+    const f = L[0], P = [f.w, f.a === f.w ? f.b : f.a], S = t.rd.length > 1 ? t.rd[t.rd.length - 2].map(m => m.b === null ? null : m.a === m.w ? m.b : m.a).filter(x => x !== null) : [];
+    t.st = 'done'; t.place = [P[0], P[1], S.length ? S.sort((x, y) => (this.lossDepth(t, y) - this.lossDepth(t, x)))[0] : null]; t.won = [];
+    t.place.forEach((e, i) => { if (e === null || e === undefined) return; const each = Math.floor(t.prize * C.PRIZE[i] / 100 / t.en[e].length); t.won.push(each); for (const p of t.en[e]) if (p.id && each) { this.money(p.id, each, 0, `turnir ${i + 1}-oʻrin`, t.id); this.send(p.id, { e: 'prize', bit: each, i: i + 1, name: t.name }); } });
+    const real = t.pl.filter(p => p.id && p.id !== t.owner).length, o = this.user(t.owner); if (o && o.vip > Date.now() && real >= t.pl.length / 2 && t.prize) { t.org = Math.floor(t.prize * .3); this.money(o.id, t.org, 0, 'tashkilotchi 30%', t.id); this.send(o.id, { e: 'prize', bit: t.org, i: 0, name: t.name }); }
+    this.saveT(t); this.tell(t, {});
+  }
+  lossDepth(t, e) { return t.en[e].some(p => p.id) ? 1 : 0; }
+  tourPub(t, uid) { const nm = p => ({ id: p.id, name: p.bot ? p.name : this.user(p.id)?.nick || '?', av: p.bot ? p.av : this.user(p.id)?.av, bot: p.bot, pct: p.pct }); return { ...t, code: t.owner === uid ? t.code : undefined, locked: !!t.code, ownerName: this.user(t.owner)?.nick, pl: t.pl.map(nm), en: t.en?.map(x => x.map(nm)), my: t.rd?.at(-1)?.find(m => m.t && m.w === null && [m.a, m.b].some(e => t.en[e]?.some(p => p.id === uid)))?.t }; }
+
+  /* ---- admin ---- */
+  async sessOf(tok) { if (!tok) return null; const s = this.one('SELECT * FROM sess WHERE h=?', await sha(tok)); if (!s || Date.now() - s.t > 7 * DAY) return null; if (s.login === 'egasi') return { login: 'egasi', perms: PERMS, own: true }; const f = this.one('SELECT * FROM staff WHERE login=? AND off=0', s.login); return f ? { login: f.login, perms: JSON.parse(f.perms) } : null; }
+  async admin(tok, d, ip) {
+    try {
+      if (d.m === 'login') {
+        this.limit('adm' + ip, 6, 9e5); this.limit('admall', 60, 9e5); const l = str(d.login, 30).toLowerCase(), p = String(d.pass || ''); let ok = false;
+        if (l === 'egasi') { const s = this.env.ADMIN_PASSWORD; if (!s || s.length < 8) E('noset'); ok = same(await sha(p), await sha(s)); } else { const f = this.one('SELECT * FROM staff WHERE login=? AND off=0', l); ok = f && same(await pw(p, f.salt), f.h); }
+        if (!ok) E('parol'); const k = rid(24); this.q('INSERT INTO sess VALUES(?,?,?)', await sha(k), l, Date.now()); this.log(l, 'kirdi', ip); return { ok: 1, token: k };
+      }
+      const s = await this.sessOf(tok); if (!s) E('auth'); const f = Object.hasOwn(ADM, d.m) && ADM[d.m]; if (!f) E('yoʻq'); if (f.p && !s.own && !(f.p !== 'own' && s.perms.includes(f.p))) E('ruxsat'); return { ok: 1, ...(await f.f.call(this, d, s) || {}) };
+    } catch (e) { if (e.err) return e; console.error(d.m, e.stack || e); return { err: 'server' }; }
+  }
+  log(who, act, x) { this.q('INSERT INTO audit(who,act,x,t) VALUES(?,?,?,?)', who, act, typeof x === 'string' ? x : JSON.stringify(x), Date.now()); }
+  price(i) { const p = this.conf().shop?.[i.id]; return { ...i, ...(p || {}) }; }
+  async wipe(id) { const av = this.user(id)?.av; for (const [t, c] of [['tokens', 'uid'], ['days', 'uid'], ['friends', 'a'], ['friends', 'b'], ['blocks', 'a'], ['blocks', 'b'], ['mem', 'uid'], ['msgs', 'uid'], ['media', 'uid'], ['app', 'uid'], ['led', 'uid'], ['users', 'id']]) this.q(`DELETE FROM ${t} WHERE ${c}=?`, id); for (const w of this.ctx.getWebSockets(id)) w.close(4003, 'oʻchdi'); return av; }
+}
+const CHAT = { dm: 0, group: 1, channel: 2 };
+const API = {
+  me(u) { return { me: this.pub(u, true), conf: this.conf() }; },
+  save(u, d) {
+    const nick = str(d.nick ?? u.nick, 20) || u.nick, usr = str(d.user ?? u.user, 24).replace(/^@/, '').toLowerCase(); if (!/^[a-z0-9_]{4,24}$/.test(usr)) E('user'); const o = this.one('SELECT id FROM users WHERE user=?', usr); if (o && o.id !== u.id) E('band');
+    let av = String(d.av ?? u.av); if (!/^\d{1,2}$/.test(av)) { const id = av.replace(/^m:/, ''), m = this.one('SELECT type FROM media WHERE id=? AND uid=? AND part=0', id, u.id); if (!m || !/^image\/(jpeg|png|webp)$/.test(m.type)) { if (av !== u.av) E('rasm'); } else { this.q('UPDATE media SET keep=1 WHERE id=?', id); av = 'm:' + id; } } else if (+av > 19) E('rasm');
+    const fr = String(d.frame ?? u.frame); if (fr && !JSON.parse(u.inv).includes(fr)) E('buyum');
+    this.q('UPDATE users SET nick=?,user=?,gender=?,age=?,region=?,av=?,frame=? WHERE id=?', nick, usr, ['m', 'f', ''].includes(d.gender) ? d.gender : u.gender, d.age == null ? u.age : int(d.age, 0, 120, 0), str(d.region ?? u.region, 30), av, fr, u.id); return { me: this.pub(this.user(u.id), true) };
+  },
+  async wipe(u) { await this.wipe(u.id); },
+  /* doʻstlar */
+  find(u, d) {
+    const q = str(d.q, 24).replace(/^@/, '').replace(/[%_]/g, ''), g = ['m', 'f'].includes(d.g) ? d.g : '', lim = d.on ? 400 : 60;
+    let r = this.q(`SELECT * FROM users WHERE id<>? AND ban<? AND (?='' OR gender=?) AND (?='' OR nick LIKE ? OR user LIKE ? OR id=?) AND id NOT IN (SELECT a FROM blocks WHERE b=?) ORDER BY seen DESC LIMIT ?`, u.id, Date.now(), g, g, q, `%${q}%`, `%${q}%`, q, u.id, lim).map(x => this.pub(x)); if (d.on) r = r.filter(x => x.on);
+    const f = new Map(this.q('SELECT b,st FROM friends WHERE a=?', u.id).map(x => [x.b, x.st])); return { list: r.sort((a, b) => b.on - a.on).slice(0, 60).map(x => ({ ...x, f: f.get(x.id) ?? -1 })) };
+  },
+  friends(u) { const L = this.q('SELECT u.* FROM friends f JOIN users u ON u.id=f.b WHERE f.a=? AND f.st=1', u.id).map(x => this.pub(x)).sort((a, b) => b.on - a.on || b.seen - a.seen); return { list: L, req: this.q('SELECT u.* FROM friends f JOIN users u ON u.id=f.a WHERE f.b=? AND f.st=0', u.id).map(x => this.pub(x)) }; },
+  add(u, d) {
+    const o = this.user(String(d.id)); if (!o || o.id === u.id) E('yoʻq'); if (this.one('SELECT 1 x FROM blocks WHERE a=? AND b=?', o.id, u.id)) E('blok'); this.limit('add' + u.id, 60, 36e5);
+    const back = this.one('SELECT st FROM friends WHERE a=? AND b=?', o.id, u.id); if (back) { this.q('INSERT INTO friends VALUES(?,?,1) ON CONFLICT(a,b) DO UPDATE SET st=1', u.id, o.id); this.q('UPDATE friends SET st=1 WHERE a=? AND b=?', o.id, u.id); this.send(o.id, { e: 'friend', u: this.pub(u) }); return { st: 1 }; }
+    this.q('INSERT OR IGNORE INTO friends VALUES(?,?,0)', u.id, o.id); this.send(o.id, { e: 'req', u: this.pub(u) }); return { st: 0 };
+  },
+  del(u, d) { this.q('DELETE FROM friends WHERE (a=? AND b=?) OR (a=? AND b=?)', u.id, d.id, d.id, u.id); },
+  block(u, d) { API.del.call(this, u, d); if (d.off) this.q('DELETE FROM blocks WHERE a=? AND b=?', u.id, d.id); else if (this.user(String(d.id))) this.q('INSERT OR IGNORE INTO blocks VALUES(?,?)', u.id, String(d.id)); },
+  prof(u, d) { const o = this.user(String(d.id)); if (!o) E('yoʻq'); const f = this.one('SELECT st FROM friends WHERE a=? AND b=?', u.id, o.id); return { u: { ...this.pub(o), best: o.best, ms: o.ms, gifts: JSON.parse(o.inv).filter(x => x.startsWith('G:')).slice(-12) }, f: f ? f.st : -1, bl: !!this.one('SELECT 1 x FROM blocks WHERE a=? AND b=?', u.id, o.id) }; },
+  report(u, d) { this.limit('rep' + u.id, 20, 36e5); const m = d.msg ? this.one('SELECT * FROM msgs WHERE id=?', int(d.msg, 0, 1e15)) : null; this.q('INSERT INTO rep(by,uid,msg,why,t) VALUES(?,?,?,?,?)', u.id, String(m?.uid || d.id), m?.id || 0, str(d.why, 300), Date.now()); },
+  appeal(u, d) { this.limit('app' + u.id, 10, 36e5); const x = str(d.x, 1000); if (!x) E('boʻsh'); this.q('INSERT INTO app(uid,x,t) VALUES(?,?,?)', u.id, x, Date.now()); return { list: this.q('SELECT x,t,reply FROM app WHERE uid=? ORDER BY id DESC LIMIT 10', u.id) }; },
+  appeals(u) { return { list: this.q('SELECT x,t,reply FROM app WHERE uid=? ORDER BY id DESC LIMIT 10', u.id) }; },
+  /* chat */
+  chats(u) {
+    return { list: this.q(`SELECT c.*, m.seen, m.role, (SELECT COUNT(*) FROM msgs WHERE chat=c.id AND id>m.seen AND uid<>m.uid) un, (SELECT MAX(id) FROM msgs WHERE chat=c.id) li, (SELECT COUNT(*) FROM mem WHERE chat=c.id) n FROM mem m JOIN chats c ON c.id=m.chat WHERE m.uid=? ORDER BY li DESC LIMIT 100`, u.id).map(c => { const l = c.li && this.one('SELECT x,k,uid,t,del FROM msgs WHERE id=?', c.li); const o = { id: c.id, k: c.k, name: c.name, un: c.un, n: c.n, role: c.role, last: l && !l.del ? { x: l.x, k: l.k, t: l.t, me: l.uid === u.id } : null }; if (c.k === 'dm') { const p = this.user(c.id.split(':').find(x => x !== u.id) || ''); if (!p) return null; o.u = this.pub(p); o.name = p.nick; } return o; }).filter(Boolean) };
+  },
+  pubchats(u, d) { const q = str(d.q, 24).replace(/[%_]/g, ''); return { list: this.q(`SELECT c.id,c.k,c.name,(SELECT COUNT(*) FROM mem WHERE chat=c.id) n,(SELECT COUNT(*) FROM mem WHERE chat=c.id AND uid=?) inn FROM chats c WHERE c.open=1 AND c.k<>'dm' AND (?='' OR c.name LIKE ?) ORDER BY n DESC LIMIT 50`, u.id, q, `%${q}%`) }; },
+  mkchat(u, d) { const n = str(d.name, 40); if (n.length < 2 || !['group', 'channel'].includes(d.k)) E('nom'); this.limit('mk' + u.id, 10, DAY); const id = 'c' + rid(8); this.q('INSERT INTO chats VALUES(?,?,?,?,?,?,?)', id, d.k, n, d.open ? 1 : 0, u.id, Date.now(), code(8)); this.q('INSERT INTO mem VALUES(?,?,2,0)', id, u.id); return { id }; },
+  joinchat(u, d) { const c = d.code ? this.one('SELECT * FROM chats WHERE code=?', str(d.code, 12).toUpperCase()) : this.one('SELECT * FROM chats WHERE id=? AND open=1', String(d.id)); if (!c || c.k === 'dm') E('yoʻq'); const ex = this.one('SELECT role FROM mem WHERE chat=? AND uid=?', c.id, u.id); if (ex?.role === -1) E('blok'); if (!ex) this.q('INSERT INTO mem VALUES(?,?,0,?)', c.id, u.id, this.one('SELECT COALESCE(MAX(id),0) i FROM msgs WHERE chat=?', c.id).i); return { id: c.id }; },
+  leavechat(u, d) { const c = this.one('SELECT * FROM chats WHERE id=?', String(d.id)); if (!c || c.k === 'dm') E('yoʻq'); if (c.owner === u.id) { for (const t of ['mem', 'msgs']) this.q(`DELETE FROM ${t} WHERE chat=?`, c.id); this.q('DELETE FROM chats WHERE id=?', c.id); } else this.q('DELETE FROM mem WHERE chat=? AND uid=? AND role>=0', c.id, u.id); },
+  mems(u, d) { const m = this.one('SELECT role FROM mem WHERE chat=? AND uid=?', String(d.id), u.id); if (!m || m.role < 0) E('yoʻq'); const c = this.one('SELECT * FROM chats WHERE id=?', String(d.id)); return { code: m.role > 0 || c.open ? c.code : null, name: c.name, k: c.k, open: c.open, role: m.role, list: this.q('SELECT u.*,m.role r FROM mem m JOIN users u ON u.id=m.uid WHERE m.chat=? AND m.role>=0 ORDER BY m.role DESC, u.seen DESC LIMIT 200', c.id).map(x => ({ ...this.pub(x), role: x.r })) }; },
+  setmem(u, d) { const c = String(d.id), m = this.one('SELECT role FROM mem WHERE chat=? AND uid=?', c, u.id), o = this.one('SELECT role FROM mem WHERE chat=? AND uid=?', c, String(d.uid)); if (!m || !o || m.role < 1 || o.role >= m.role) E('ruxsat'); this.q('UPDATE mem SET role=? WHERE chat=? AND uid=?', d.role === -1 ? -1 : m.role === 2 && d.role === 1 ? 1 : 0, c, String(d.uid)); },
+  dm(u, d) { const o = this.user(String(d.id)); if (!o || o.id === u.id) E('yoʻq'); if (this.one('SELECT 1 x FROM blocks WHERE (a=? AND b=?) OR (a=? AND b=?)', o.id, u.id, u.id, o.id)) E('blok'); const id = [u.id, o.id].sort().join(':'); if (!this.one('SELECT 1 x FROM chats WHERE id=?', id)) { this.q('INSERT INTO chats VALUES(?,?,?,0,?,?,?)', id, 'dm', '', u.id, Date.now(), code(12)); this.q('INSERT INTO mem VALUES(?,?,0,0),(?,?,0,0)', id, u.id, id, o.id); } return { id, u: this.pub(o) }; },
+  msgs(u, d) {
+    const m = this.one('SELECT role FROM mem WHERE chat=? AND uid=?', String(d.id), u.id); if (!m || m.role < 0) E('yoʻq'); const L = this.q('SELECT x.*,u.nick,u.av FROM msgs x LEFT JOIN users u ON u.id=x.uid WHERE x.chat=? AND x.id<? ORDER BY x.id DESC LIMIT 50', String(d.id), d.before || 9e15).reverse(); if (!d.before && L.length) this.q('UPDATE mem SET seen=? WHERE chat=? AND uid=?', L.at(-1).id, String(d.id), u.id);
+    const c = this.one('SELECT * FROM chats WHERE id=?', String(d.id)); return { list: L.map(x => ({ id: x.id, uid: x.uid, k: x.k, x: x.del ? '' : x.x, m: x.del ? null : x.m && JSON.parse(x.m), t: x.t, del: x.del, nick: x.nick, av: x.av })), k: c.k, role: m.role, seen: c.k === 'dm' ? this.one('SELECT seen FROM mem WHERE chat=? AND uid<>?', c.id, u.id)?.seen : 0 };
+  },
+  say(u, d) {
+    if (u.mute > Date.now()) E('mute'); this.limit('say' + u.id, 30, 3e4); const c = this.one('SELECT c.*,m.role FROM chats c JOIN mem m ON m.chat=c.id AND m.uid=? WHERE c.id=?', u.id, String(d.id)); if (!c || c.role < 0) E('yoʻq'); if (c.k === 'channel' && c.role < 1) E('ruxsat');
+    if (c.k === 'dm') { const o = c.id.split(':').find(x => x !== u.id); if (this.one('SELECT 1 x FROM blocks WHERE (a=? AND b=?) OR (a=? AND b=?)', o, u.id, u.id, o)) E('blok'); }
+    let k = 't', x = str(d.x, 2000), m = null; if (d.k === 'st') { k = 'st'; x = str(d.x, 8); if (!/^s\d-\d$/.test(x) || !(JSON.parse(u.inv).includes(x.slice(0, 2)) || x.startsWith('s1'))) E('buyum'); } else if (d.med) { const f = this.one('SELECT id,type,name,size FROM media WHERE id=? AND uid=? AND part=0', String(d.med), u.id); if (!f) E('fayl'); k = f.type.startsWith('image/') ? 'img' : f.type.startsWith('video/') ? 'vid' : f.type.startsWith('audio/') ? 'aud' : 'file'; m = JSON.stringify(f); } else if (!x) E('boʻsh');
+    const t = Date.now(); this.q('INSERT INTO msgs(chat,uid,k,x,m,t) VALUES(?,?,?,?,?,?)', c.id, u.id, k, x, m, t); const id = this.one('SELECT last_insert_rowid() i').i; this.q('UPDATE mem SET seen=? WHERE chat=? AND uid=?', id, c.id, u.id);
+    const o = { id, uid: u.id, k, x, m: m && JSON.parse(m), t, nick: u.nick, av: u.av }; for (const p of this.q('SELECT uid FROM mem WHERE chat=? AND role>=0 LIMIT 3000', c.id)) if (p.uid !== u.id) this.send(p.uid, { e: 'msg', chat: c.id, k: c.k, name: c.name, msg: o }); return { msg: o };
+  },
+  seen(u, d) { this.q('UPDATE mem SET seen=MAX(seen,?) WHERE chat=? AND uid=?', int(d.n, 0, 9e15), String(d.id), u.id); return { unread: this.unread(u.id) }; },
+  unsay(u, d) { const m = this.one('SELECT * FROM msgs WHERE id=?', int(d.id, 0, 9e15)); if (!m) return; const r = this.one('SELECT role FROM mem WHERE chat=? AND uid=?', m.chat, u.id); if (m.uid !== u.id && !(r?.role > 0)) E('ruxsat'); this.q('UPDATE msgs SET del=1 WHERE id=?', m.id); for (const p of this.q('SELECT uid FROM mem WHERE chat=?', m.chat)) this.send(p.uid, { e: 'unsay', chat: m.chat, id: m.id }); },
+  /* qoʻngʻiroq: xona aʼzolari orasida */
+  rtc(u, d) { const c = String(d.chat), to = String(d.to); if (!this.one('SELECT 1 x FROM mem a JOIN mem b ON a.chat=b.chat WHERE a.chat=? AND a.uid=? AND b.uid=? AND a.role>=0', c, u.id, to)) E('yoʻq'); this.send(to, { e: 'rtc', chat: c, from: u.id, nick: u.nick, d: d.d }); },
+  call(u, d) { const c = String(d.chat); if (!this.one('SELECT 1 x FROM mem WHERE chat=? AND uid=? AND role>=0', c, u.id)) E('yoʻq'); this.limit('call' + u.id, 60, 6e5); const ch = this.one('SELECT * FROM chats WHERE id=?', c); this.calls ||= new Map(); let s = this.calls.get(c); if (d.off) { if (s) { s.delete(u.id); if (!s.size) this.calls.delete(c); for (const x of s) this.send(x, { e: 'callout', chat: c, id: u.id }); } return {}; }
+    if (s) for (const x of [...s]) if (!this.online(x)) s.delete(x); const fresh = !s || !s.size; if (!s) this.calls.set(c, s = new Set()); if (!s.has(u.id) && s.size >= 8) E('full'); const others = [...s].filter(x => x !== u.id); s.add(u.id); if (fresh) for (const p of this.q('SELECT uid FROM mem WHERE chat=? AND role>=0 LIMIT 200', c)) if (p.uid !== u.id) this.send(p.uid, { e: 'ring', chat: c, name: ch.k === 'dm' ? u.nick : ch.name, by: u.nick, av: u.av, video: !!d.video }); return { others }; },
+  async ice() { const e = this.env; if (!e.TURN_KEY_ID || !e.TURN_KEY_TOKEN) return { ice: [{ urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun.l.google.com:19302' }] }; const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${e.TURN_KEY_ID}/credentials/generate-ice-servers`, { method: 'POST', headers: { authorization: `Bearer ${e.TURN_KEY_TOKEN}`, 'content-type': 'application/json' }, body: '{"ttl":14400}' }); return { ice: (await r.json()).iceServers }; },
+  /* oʻyin */
+  rooms(u) { return { list: [...this.rooms.values()].filter(r => r.open && !r.quick && r.st === 'lobby').sort((a, b) => b.t - a.t).slice(0, 80) }; },
+  async mk(u, d) {
+    this.limit('room' + u.id, 30, 6e5); const team = d.team ? 1 : 0, ts = int(d.ts, 2, 50, 2), n = team ? ts * 2 : int(d.n, 2, 100, 2), deal = int(d.deal, 5, 10, 5), stake = int(d.stake, 0, 1e9, 0); if (u.bit < stake) E('money');
+    const id = d.quick ? code(12) : code(6), cfg = { n, ts, team, deal, packs: int(d.packs, minPacks(n, deal), minPacks(n, deal) + 20), mode: d.mode === '108' ? '108' : 'single', stake, open: d.open ? 1 : 0, quick: !!d.quick, level: d.level === 'mix' ? 'mix' : int(d.level, 10, 100, 50), name: str(d.name, 30) || u.nick };
+    await this.env.TABLE.get(this.env.TABLE.idFromName(id)).open(id, cfg, u.id, []); return { id };
+  },
+  async quick(u) { for (const r of this.rooms.values()) if (r.quick && r.st === 'lobby' && r.n < r.max && Date.now() - r.t < 9000) return { id: r.id }; return API.mk.call(this, u, { quick: 1, n: 2, deal: 5, packs: 1, mode: 'single', stake: 0, level: 'mix' }); },
+  invite(u, d) { this.limit('inv' + u.id, 40, 6e5); let n = 0; for (const x of (d.ids || []).slice(0, 50)) if (this.one('SELECT 1 x FROM friends WHERE a=? AND b=? AND st=1', u.id, String(x))) n += this.send(String(x), { e: 'invite', id: str(d.id, 12), u: this.pub(u) }) ? 1 : 0; return { n }; },
+  /* turnir */
+  tours(u) { return { list: this.q("SELECT j FROM tours WHERE st<>'done' ORDER BY t DESC LIMIT 60").map(x => JSON.parse(x.j)).filter(t => t.open || t.owner === u.id || t.pl.some(p => p.id === u.id)).map(t => ({ id: t.id, name: t.name, n: t.pl.length, max: t.max, prize: t.prize, fee: t.fee, team: t.team, ts: t.ts, st: t.st, locked: !!t.code, owner: this.user(t.owner)?.nick, av: this.user(t.owner)?.av, inn: t.pl.some(p => p.id === u.id) })) }; },
+  mktour(u, d) {
+    this.limit('tour' + u.id, 10, 36e5); const team = d.team ? 1 : 0, ts = team ? int(d.ts, 2, 10, 2) : 1, max = int(d.max, ts * 2, 1000, 8), prize = int(d.prize, 0, 1e12, 0); if (max % ts) E('son'); const fee = Math.ceil(prize * C.feePct(max) / 100), own = Math.max(0, prize - fee * max); if (u.bit < own) E('money');
+    if (own) this.money(u.id, -own, 0, 'turnir sovrini'); const t = { id: code(8), name: str(d.name, 30) || u.nick, owner: u.id, team, ts, max, prize, fee, own, deal: int(d.deal, 5, 10, 5), packs: int(d.packs, 1, 20, 1), mode: d.mode === '108' ? '108' : 'single', open: d.open ? 1 : 0, code: d.open ? null : code(6), st: 'lobby', pl: [], t: Date.now() }; this.saveT(t); return { id: t.id };
+  },
+  tour(u, d) { let t = this.tour(String(d.id)); if (!t && d.code) t = this.q("SELECT j FROM tours WHERE st<>'done'").map(x => JSON.parse(x.j)).find(x => x.code === str(d.code, 8).toUpperCase()); if (!t) E('yoʻq'); return { t: this.tourPub(t, u.id) }; },
+  jointour(u, d) { const t = this.tour(String(d.id)); if (!t || t.st !== 'lobby') E('yoʻq'); if (t.pl.some(p => p.id === u.id)) return {}; if (t.code && t.owner !== u.id && t.code !== str(d.code, 8).toUpperCase()) E('kod'); if (t.pl.length >= t.max) { const b = t.pl.findIndex(p => p.bot); if (b < 0) E('full'); t.pl.splice(b, 1); } if (u.bit < t.fee) E('money'); if (t.fee) this.money(u.id, -t.fee, 0, 'turnirga kirish', t.id); t.pl.push({ id: u.id }); this.saveT(t); this.tell(t, {}); return {}; },
+  exittour(u, d) { const t = this.tour(String(d.id)); if (!t || t.st !== 'lobby') E('yoʻq'); const k = t.pl.findIndex(p => p.id === u.id); if (k >= 0) { t.pl.splice(k, 1); if (t.fee) this.money(u.id, t.fee, 0, 'turnirdan qaytdi', t.id); this.saveT(t); this.tell(t, {}); } return {}; },
+  bottour(u, d) { const t = this.tour(String(d.id)); if (!t || t.owner !== u.id || t.st !== 'lobby') E('ruxsat'); if (d.off) t.pl = t.pl.filter(p => !p.bot); else for (let i = 0; i < (d.all ? t.max : 1) && t.pl.length < t.max; i++) t.pl.push(C.bot(t.pl.length, d.pct ? int(d.pct, 10, 100) : C.mixPct(Math.random), Math.random)); this.saveT(t); this.tell(t, {}); return {}; },
+  starttour(u, d) { const t = this.tour(String(d.id)); if (!t || t.owner !== u.id || t.st !== 'lobby') E('ruxsat'); if (t.pl.length % t.ts || t.pl.length < t.ts * 2) E('few'); const got = t.own + t.fee * t.pl.filter(p => p.id).length; if (got < t.prize) { const need = t.prize - got; if (u.bit < need) E('money'); this.money(u.id, -need, 0, 'turnir sovrini', t.id); t.own += need; } this.tourStart(t); return {}; },
+  killtour(u, d) { const t = this.tour(String(d.id)); if (!t || t.owner !== u.id || t.st !== 'lobby') E('ruxsat'); this.refund(t); return {}; },
+  /* reyting va doʻkon */
+  top(u, d) {
+    const per = d.p, T = Date.now(), f = per === 'day' ? day() : per === 'week' ? day(T - ((new Date(T + 5 * 36e5).getUTCDay() + 6) % 7) * DAY) : per === 'month' ? day().slice(0, 8) + '01' : per === 'year' ? day().slice(0, 5) + '01-01' : '0', by = d.by;
+    if (by === 'star' || by === 'bit') { const L = this.q(`SELECT * FROM users WHERE ${by}>0 AND ban<? ORDER BY ${by} DESC, id LIMIT 100`, T); return { list: L.map((x, i) => ({ ...this.pub(x), v: x[by], i: i + 1 })), my: { v: u[by], i: this.one(`SELECT COUNT(*) n FROM users WHERE ${by}>?`, u[by]).n + 1 } }; }
+    if (by === 'rank') { const L = this.q('SELECT * FROM users WHERE ban<? ORDER BY (CASE WHEN rkt>? THEN rk ELSE 0 END) DESC, ball DESC LIMIT 100', T, T); return { list: L.map((x, i) => ({ ...this.pub(x), v: x.ball, i: i + 1 })), my: { v: u.ball, i: 0 } }; }
+    const L = this.q('SELECT u.*, SUM(d.ball) b, SUM(d.buy) by0, SUM(d.games) g, SUM(d.wins) w, SUM(d.ms) m, SUM(d.money) mn FROM days d JOIN users u ON u.id=d.uid WHERE d.day>=? AND u.ban<? GROUP BY d.uid ORDER BY b+by0 DESC, u.id LIMIT 100', f, T);
+    const my = this.one('SELECT COALESCE(SUM(ball),0) b, COALESCE(SUM(buy),0) y, COALESCE(SUM(games),0) g, COALESCE(SUM(wins),0) w, COALESCE(SUM(ms),0) m, COALESCE(SUM(money),0) mn FROM days WHERE uid=? AND day>=?', u.id, f), i = this.one('SELECT COUNT(*) n FROM (SELECT SUM(ball+buy) s FROM days WHERE day>=? GROUP BY uid HAVING s>?)', f, my.b + my.y).n + 1;
+    return { list: L.map((x, k) => ({ ...this.pub(x), v: x.b + x.by0, sb: x.by0 > 0, i: k + 1 })), my: { v: my.b + my.y, sb: my.y > 0, i: my.b + my.y ? i : 0, g: my.g, w: my.w, ms: my.m, money: my.mn }, all: this.one('SELECT COUNT(DISTINCT uid) n FROM days WHERE day>=?', f).n };
+  },
+  week(u) { return { list: this.q('SELECT day,games,wins,ball FROM days WHERE uid=? AND day>=?', u.id, day(Date.now() - 6 * DAY)) }; },
+  shop() { const c = this.conf(); return { items: C.ITEMS.filter(i => !c.off?.includes(i.id)).map(i => this.price(i)) }; },
+  buy(u, d) {
+    const i0 = C.ITEMS.find(x => x.id === d.id); if (!i0 || this.conf().off?.includes(i0.id)) E('yoʻq'); const i = this.price(i0), inv = JSON.parse(u.inv), to = d.to ? this.user(String(d.to)) : null; if (i.k !== 'gift' && inv.includes(i.id)) E('bor'); if (i.k === 'gift' && (!to || to.id === u.id)) E('kimga'); if (u.bit < i.b || u.star < i.s) E('money');
+    this.money(u.id, -i.b, -i.s, 'xarid ' + i.id); if (i.k === 'gift') { const v = JSON.parse(to.inv); v.push('G:' + i.id + ':' + u.nick.slice(0, 20)); this.q('UPDATE users SET inv=? WHERE id=?', JSON.stringify(v.slice(-300)), to.id); this.send(to.id, { e: 'gift', g: i.id, u: this.pub(u) }); } else { inv.push(i.id); this.q('UPDATE users SET inv=? WHERE id=?', JSON.stringify(inv), u.id); } return { me: this.pub(this.user(u.id), true) };
+  },
+  rank(u, d) { const r = C.RANKS[int(d.i, 11, 17)], q = C.RENT.find(x => x[0] === +d.days); if (!q) E('yoʻq'); const s = Math.ceil(r[2] * q[1]); if (u.star < s) E('money'); this.money(u.id, 0, -s, 'unvon ' + r[0]); const same = u.rk === int(d.i, 11, 17) && u.rkt > Date.now(); this.q('UPDATE users SET rk=?,rkt=? WHERE id=?', int(d.i, 11, 17), (same ? u.rkt : Date.now()) + q[0] * DAY, u.id); return { me: this.pub(this.user(u.id), true) }; },
+  boost(u) { const t = day(), r = this.one('SELECT buy FROM days WHERE uid=? AND day=?', u.id, t); if ((r?.buy || 0) + C.BOOST.n > C.BOOST.max) E('chegara'); if (u.star < C.BOOST.s) E('money'); this.money(u.id, 0, -C.BOOST.s, '⭐ ball'); this.q('INSERT INTO days(uid,day,buy) VALUES(?,?,?) ON CONFLICT(uid,day) DO UPDATE SET buy=buy+excluded.buy', u.id, t, C.BOOST.n); return { me: this.pub(this.user(u.id), true) }; },
+  gift(u, d) {
+    const x = JSON.parse(u.d), t = day(); let b = 0; if (d.k === 'day') { if (x.day === t) E('olindi'); x.n = x.day === day(Date.now() - DAY) ? (x.n || 0) % 7 + 1 : 1; x.day = t; b = C.DAILY[x.n - 1] + (u.vip > Date.now() ? 10000 : 0); } else if (d.k === 'box') { if ((x.box || 0) + 4 * 36e5 > Date.now()) E('olindi'); x.box = Date.now(); b = 200 + Math.floor(Math.random() * 9) * 50; } else { const q = C.TASKS.find(y => y[0] === d.k); if (!q || x.td !== t || (x.task?.[q[0]] || 0) < q[1] || x.got?.includes(q[0])) E('erta'); x.got.push(q[0]); b = q[2] + (x.got.length === C.TASKS.length ? 500 : 0); }
+    this.q('UPDATE users SET d=? WHERE id=?', JSON.stringify(x), u.id); this.money(u.id, b, 0, 'sovgʻa ' + d.k); return { bit: b, me: this.pub(this.user(u.id), true) };
+  },
+  news() { return { list: this.q('SELECT * FROM news ORDER BY id DESC LIMIT 30') }; },
+  led(u) { return { list: this.q('SELECT bit,star,why,t FROM led WHERE uid=? ORDER BY id DESC LIMIT 60', u.id) }; },
+  async pay(u, d) {
+    const p = C.SKU[d.sku], tok = str(d.token, 1000); if (!p || !tok) E('yoʻq'); if (!this.env.PLAY_SA) E('nopay'); const old = this.one('SELECT * FROM buys WHERE token=?', tok); if (old && !p.sub) { if (old.uid !== u.id) E('band'); return { me: this.pub(u, true) }; }
+    const k = await playToken(JSON.parse(this.env.PLAY_SA)), base = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${this.env.ANDROID_PACKAGE}/purchases/`, r = await (await fetch(base + (p.sub ? `subscriptionsv2/tokens/${encodeURIComponent(tok)}` : `products/${encodeURIComponent(d.sku)}/tokens/${encodeURIComponent(tok)}`), { headers: { authorization: 'Bearer ' + k } })).json();
+    if (p.sub) { const l = r.lineItems?.find(x => x.productId === d.sku), ex = l && Date.parse(l.expiryTime); if (!ex || ex < Date.now() || (old && old.uid !== u.id)) E('tolov'); this.q('UPDATE users SET vip=MAX(vip,?) WHERE id=?', ex, u.id); } else { if (r.purchaseState !== 0) E('tolov'); if (this.one('SELECT 1 x FROM buys WHERE token=?', tok)) return {}; this.money(u.id, 0, p.s, 'Google Play ' + d.sku); }
+    this.q("INSERT INTO buys VALUES(?,?,?,?,?,'ok') ON CONFLICT(token) DO UPDATE SET t=excluded.t", tok, u.id, d.sku, r.orderId || r.latestOrderId || '', Date.now()); return { me: this.pub(this.user(u.id), true) };
+  }
+};
+Hub.prototype.refund = function (t) { for (const p of t.pl) if (p.id && t.fee) this.money(p.id, t.fee, 0, 'turnir bekor', t.id); if (t.own) this.money(t.owner, t.own, 0, 'turnir bekor', t.id); t.st = 'done'; t.off = 1; this.saveT(t); this.tell(t, { off: 1 }); };
+const uq = d => String(d.id);
+const ADM = {
+  who: { f(d, s) { return { login: s.login, own: !!s.own, perms: s.perms, all: PERMS }; } },
+  home: { f() {
+    const t = day(), w = day(Date.now() - 13 * DAY), n = (q, ...a) => this.one(q, ...a).n; return { on: new Set(this.ctx.getWebSockets().map(x => x.deserializeAttachment()?.uid)).size, users: n('SELECT COUNT(*) n FROM users'), new: n('SELECT COUNT(*) n FROM users WHERE created>?', Date.now() - DAY), active: n('SELECT COUNT(*) n FROM days WHERE day=?', t), rooms: this.rooms.size, games: n('SELECT COALESCE(SUM(games),0) n FROM days WHERE day=?', t), app: n('SELECT COUNT(*) n FROM app WHERE st=0'), rep: n('SELECT COUNT(*) n FROM rep WHERE st=0'), buys: n('SELECT COUNT(*) n FROM buys'), buys30: n('SELECT COUNT(*) n FROM buys WHERE t>?', Date.now() - 30 * DAY), bit: n('SELECT COALESCE(SUM(bit),0) n FROM users'), star: n('SELECT COALESCE(SUM(star),0) n FROM users'), size: this.ctx.storage.sql.databaseSize,
+      days: this.q('SELECT day,COUNT(*) u,SUM(games) g FROM days WHERE day>=? GROUP BY day ORDER BY day', w) }; } },
+  users: { p: 'users', f(d) { const q = str(d.q, 30).replace(/^@/, '').replace(/[%_]/g, ''), o = { seen: 'seen', bit: 'bit', star: 'star', ball: 'ball', created: 'created' }[d.by] || 'seen'; return { list: this.q(`SELECT * FROM users WHERE (?='' OR nick LIKE ? OR user LIKE ? OR id=?) AND (?=0 OR ban>?) ORDER BY ${o} DESC LIMIT 50 OFFSET ?`, q, `%${q}%`, `%${q}%`, q, d.ban ? 1 : 0, Date.now(), int(d.off, 0, 1e6)).map(u => ({ ...this.pub(u), ban: u.ban, mute: u.mute })) }; } },
+  user: { p: 'users', f(d) { const u = this.user(uq(d)); if (!u) E('yoʻq'); return { u: { ...this.pub(u, true), ban: u.ban, adj: u.adj, created: u.created, ref: u.ref }, led: this.q('SELECT * FROM led WHERE uid=? ORDER BY id DESC LIMIT 50', u.id), buys: this.q('SELECT sku,ord,t FROM buys WHERE uid=? ORDER BY t DESC', u.id), days: this.q('SELECT * FROM days WHERE uid=? ORDER BY day DESC LIMIT 14', u.id), rep: this.q('SELECT why,t FROM rep WHERE uid=? ORDER BY id DESC LIMIT 10', u.id) }; } },
+  money: { p: 'money', f(d, s) { const b = int(d.bit, -1e12, 1e12, 0), t = int(d.star, -1e9, 1e9, 0), u = this.user(uq(d)); if (!u || (!b && !t)) E('yoʻq'); this.money(u.id, b, t, str(d.why, 80) || 'admin', s.login); this.log(s.login, 'pul', { id: u.id, nick: u.nick, bit: b, star: t }); this.send(u.id, { e: 'me', me: this.pub(this.user(u.id), true) }); } },
+  edit: { p: 'stats', f(d, s) {   // statistikani tuzatish: jurnalga yoziladi, foiz qoʻlda qoʻyilsa ⭐ bilan koʻrinadi
+    const u = this.user(uq(d)); if (!u) E('yoʻq'); const g = int(d.games ?? u.games, 0, 1e7), w = Math.min(g, int(d.wins ?? u.wins, 0, 1e7)), b = int(d.ball ?? u.ball, 0, 1e9), a = d.adj === null || d.adj === '' ? null : d.adj === undefined ? u.adj : int(d.adj, 0, 100); this.q('UPDATE users SET games=?,wins=?,ball=?,adj=?,best=? WHERE id=?', g, w, b, a, int(d.best ?? u.best, 0, 1e6), u.id); this.log(s.login, 'statistika', { id: u.id, nick: u.nick, edi: [u.games, u.wins, u.ball, u.adj], boʻldi: [g, w, b, a] }); this.send(u.id, { e: 'me', me: this.pub(this.user(u.id), true) }); } },
+  day: { p: 'stats', f(d, s) { const x = str(d.day, 10); if (!/^\d{4}-\d\d-\d\d$/.test(x) || !this.user(uq(d))) E('sana'); const n = int(d.buy, 0, 1e7); this.q('INSERT INTO days(uid,day,buy) VALUES(?,?,?) ON CONFLICT(uid,day) DO UPDATE SET buy=excluded.buy', uq(d), x, n); this.log(s.login, '⭐ ball', { id: uq(d), day: x, n }); } },
+  vip: { p: 'money', f(d, s) { const n = int(d.days, 0, 3650), u = this.user(uq(d)); if (!u) E('yoʻq'); this.q('UPDATE users SET vip=? WHERE id=?', n ? Math.max(Date.now(), u.vip) + n * DAY : 0, u.id); this.log(s.login, 'vip', { id: u.id, kun: n }); this.send(u.id, { e: 'me', me: this.pub(this.user(u.id), true) }); } },
+  rank: { p: 'money', f(d, s) { const n = int(d.days, 0, 3650); this.q('UPDATE users SET rk=?,rkt=? WHERE id=?', int(d.i, 0, 17), n ? Date.now() + n * DAY : 0, uq(d)); this.log(s.login, 'unvon', { id: uq(d), i: d.i, kun: n }); const u = this.user(uq(d)); if (u) this.send(u.id, { e: 'me', me: this.pub(u, true) }); } },
+  item: { p: 'money', f(d, s) { const u = this.user(uq(d)), i = C.ITEMS.find(x => x.id === d.item); if (!u || !i) E('yoʻq'); let v = JSON.parse(u.inv); if (d.off) v = v.filter(x => x !== i.id); else v.push(i.k === 'gift' ? 'G:' + i.id + ':108 GO' : i.id); this.q('UPDATE users SET inv=? WHERE id=?', JSON.stringify([...new Set(v)]), u.id); this.log(s.login, 'buyum', { id: u.id, item: i.id, off: d.off }); } },
+  ban: { p: 'users', f(d, s) { const h = int(d.h, 0, 876000), c = d.k === 'mute' ? 'mute' : 'ban', t = h ? Date.now() + h * 36e5 : 0; this.q(`UPDATE users SET ${c}=? WHERE id=?`, t, uq(d)); this.log(s.login, c === 'ban' ? 'blok' : 'jim', { id: uq(d), soat: h, why: str(d.why, 100) }); if (c === 'ban' && t) for (const w of this.ctx.getWebSockets(uq(d))) w.close(4003, 'ban'); } },
+  nick: { p: 'users', f(d, s) { const n = str(d.nick, 20); if (!n) E('nom'); this.q("UPDATE users SET nick=?, av=CASE WHEN ? THEN '10' ELSE av END WHERE id=?", n, d.av ? 1 : 0, uq(d)); this.log(s.login, 'nik', { id: uq(d), n, av: !!d.av }); } },
+  wipe: { p: 'own', async f(d, s) { await this.wipe(uq(d)); this.log(s.login, 'hisob oʻchdi', { id: uq(d) }); } },
+  apps: { p: 'users', f(d) { return { list: this.q('SELECT a.*,u.nick FROM app a LEFT JOIN users u ON u.id=a.uid WHERE a.st=? ORDER BY a.id DESC LIMIT 100', d.done ? 1 : 0) }; } },
+  reply: { p: 'users', f(d, s) { const a = this.one('SELECT * FROM app WHERE id=?', int(d.id, 0, 9e15)); if (!a) E('yoʻq'); const x = str(d.x, 1000); this.q('UPDATE app SET reply=?,st=1 WHERE id=?', x, a.id); this.log(s.login, 'javob', { id: a.id }); this.send(a.uid, { e: 'reply', x }); } },
+  reps: { p: 'chat', f(d) { return { list: this.q('SELECT r.*,a.nick bn,b.nick un,m.x,m.k,m.m,m.del FROM rep r LEFT JOIN users a ON a.id=r.by LEFT JOIN users b ON b.id=r.uid LEFT JOIN msgs m ON m.id=r.msg WHERE r.st=? ORDER BY r.id DESC LIMIT 100', d.done ? 1 : 0) }; } },
+  repdone: { p: 'chat', f(d, s) { const r = this.one('SELECT * FROM rep WHERE id=?', int(d.id, 0, 9e15)); if (!r) E('yoʻq'); this.q('UPDATE rep SET st=1 WHERE id=?', r.id); if (d.del && r.msg) { this.q('UPDATE msgs SET del=1 WHERE id=?', r.msg); const m = this.one('SELECT chat FROM msgs WHERE id=?', r.msg); for (const p of this.q('SELECT uid FROM mem WHERE chat=?', m.chat)) this.send(p.uid, { e: 'unsay', chat: m.chat, id: r.msg }); } this.log(s.login, 'shikoyat', { id: r.id, del: !!d.del }); } },
+  chats: { p: 'chat', f(d) { const q = str(d.q, 30).replace(/[%_]/g, ''); return { list: this.q("SELECT c.id,c.k,c.name,c.open,c.t,u.nick owner,(SELECT COUNT(*) FROM mem WHERE chat=c.id) n FROM chats c LEFT JOIN users u ON u.id=c.owner WHERE c.k<>'dm' AND (?='' OR c.name LIKE ?) ORDER BY n DESC LIMIT 100", q, `%${q}%`) }; } },
+  delchat: { p: 'chat', f(d, s) { for (const t of ['mem', 'msgs']) this.q(`DELETE FROM ${t} WHERE chat=?`, uq(d)); this.q('DELETE FROM chats WHERE id=?', uq(d)); this.log(s.login, 'guruh oʻchdi', { id: uq(d) }); } },
+  news: { f() { return { list: this.q('SELECT * FROM news ORDER BY id DESC LIMIT 50') }; } },
+  mknews: { p: 'news', f(d, s) { const t = str(d.title, 100); if (!t) E('nom'); this.q('INSERT INTO news(title,body,img,t) VALUES(?,?,?,?)', t, str(d.body, 4000), /^[a-f0-9]{24}$/.test(d.img || '') ? d.img : '', Date.now()); this.log(s.login, 'yangilik', t); for (const w of this.ctx.getWebSockets()) try { w.send(JSON.stringify({ e: 'news', title: t })); } catch { } } },
+  delnews: { p: 'news', f(d, s) { this.q('DELETE FROM news WHERE id=?', int(d.id, 0, 9e15)); this.log(s.login, 'yangilik oʻchdi', { id: d.id }); } },
+  tours: { p: 'tours', f() { return { list: this.q('SELECT j FROM tours ORDER BY t DESC LIMIT 60').map(x => { const t = JSON.parse(x.j); return { id: t.id, name: t.name, st: t.st, n: t.pl.length, max: t.max, prize: t.prize, owner: this.user(t.owner)?.nick, off: t.off }; }), rooms: [...this.rooms.values()] }; } },
+  killtour: { p: 'tours', f(d, s) { const t = this.tour(uq(d)); if (!t || t.st !== 'lobby') E('yoʻq'); this.refund(t); this.log(s.login, 'turnir bekor', { id: t.id }); } },
+  shop: { p: 'shop', f() { const c = this.conf(); return { items: C.ITEMS.map(i => ({ ...this.price(i), off: !!c.off?.includes(i.id) })), sku: C.SKU }; } },
+  price: { p: 'shop', f(d, s) { if (!C.ITEMS.some(i => i.id === d.id)) E('yoʻq'); const c = this.conf(); c.shop = { ...c.shop, [d.id]: { b: int(d.b, 0, 1e9, 0), s: int(d.s, 0, 1e7, 0) } }; c.off = (c.off || []).filter(x => x !== d.id); if (d.off) c.off.push(d.id); this.setkv('conf', c); this.log(s.login, 'narx', { id: d.id, b: d.b, s: d.s, off: d.off }); } },
+  buys: { p: 'money', f() { return { list: this.q('SELECT b.sku,b.ord,b.t,b.uid,u.nick FROM buys b LEFT JOIN users u ON u.id=b.uid ORDER BY b.t DESC LIMIT 200'), by: this.q("SELECT sku,COUNT(*) n FROM buys WHERE t>? GROUP BY sku", Date.now() - 30 * DAY) }; } },
+  conf: { f() { return { conf: this.conf(), set: { google: !!this.env.GOOGLE_CLIENT_ID, pay: !!this.env.PLAY_SA, turn: !!this.env.TURN_KEY_ID } }; } },
+  setconf: { p: 'own', f(d, s) { const c = this.conf(); c.last = int(d.last, 0, 1e9, 0); c.min = int(d.min, 0, 1e9, 0); c.note = str(d.note, 200); this.setkv('conf', c); this.log(s.login, 'sozlama', c); for (const w of this.ctx.getWebSockets()) try { w.send(JSON.stringify({ e: 'conf', conf: c })); } catch { } } },
+  staff: { p: 'own', f() { return { list: this.q('SELECT login,perms,t,off FROM staff ORDER BY t').map(x => ({ ...x, perms: JSON.parse(x.perms) })), all: PERMS }; } },
+  mkstaff: { p: 'own', async f(d, s) { const l = str(d.login, 30).toLowerCase(); if (!/^[a-z0-9_]{3,30}$/.test(l) || l === 'egasi') E('login'); const pr = JSON.stringify((d.perms || []).filter(x => PERMS.includes(x))), old = this.one('SELECT 1 x FROM staff WHERE login=?', l); if (d.pass) { if (String(d.pass).length < 8) E('qisqa'); const salt = rid(8), h = await pw(String(d.pass), salt); this.q('INSERT INTO staff VALUES(?,?,?,?,?,0) ON CONFLICT(login) DO UPDATE SET h=excluded.h,salt=excluded.salt,perms=excluded.perms,off=0', l, h, salt, pr, Date.now()); this.q('DELETE FROM sess WHERE login=?', l); } else { if (!old) E('qisqa'); this.q('UPDATE staff SET perms=? WHERE login=?', pr, l); } this.log(s.login, 'xodim', { l, perms: pr }); } },
+  delstaff: { p: 'own', f(d, s) { this.q('DELETE FROM staff WHERE login=?', str(d.login, 30)); this.q('DELETE FROM sess WHERE login=?', str(d.login, 30)); this.log(s.login, 'xodim oʻchdi', d.login); } },
+  audit: { p: 'own', f(d) { return { list: this.q('SELECT * FROM audit ORDER BY id DESC LIMIT 100 OFFSET ?', int(d.off, 0, 1e6)) }; } }
+};
