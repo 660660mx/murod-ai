@@ -1,8 +1,9 @@
 {
   "name": "go108", "main": "src/index.js", "compatibility_date": "2026-06-01",
-  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*", "/ws", "/t/*", "/m/*", "/j/*", "/js/config.js", "/g/*", "/.well-known/*", "/privacy", "/safety", "/delete-account"] },
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*", "/ws", "/t/*", "/m/*", "/j/*", "/js/config.js", "/g/*", "/r/*", "/.well-known/*", "/privacy", "/safety", "/delete-account"] },
   "durable_objects": { "bindings": [{ "name": "HUB", "class_name": "Hub" }, { "name": "TABLE", "class_name": "Table" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hub", "Table"] }],
-  "vars": { "GOOGLE_CLIENT_ID": "", "CERT_SHA256": "", "ANDROID_PACKAGE": "uz.go108.app" },
+  "keep_vars": true,
+  "vars": { "CERT_SHA256": "4C:48:D2:97:14:3C:73:E9:3C:A1:65:25:8A:1A:D6:B9:06:31:79:D6:B6:F1:EB:70:A4:32:45:2A:3D:0E:20:D0", "ANDROID_PACKAGE": "uz.go108.app" },
   "observability": { "enabled": true }
 }

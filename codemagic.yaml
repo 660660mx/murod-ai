@@ -10,7 +10,7 @@ workflows:
     scripts:
     - test -n "$CLOUDFLARE_API_TOKEN" || { echo "CLOUDFLARE_API_TOKEN kiritilmagan"; exit 1; }
     - test ${#ADMIN_PASSWORD} -ge 8 || { echo "ADMIN_PASSWORD kiritilmagan yoki 8 belgidan qisqa"; exit 1; }
-    - cd server && npm install && npm run build && npx wrangler deploy --var "GOOGLE_CLIENT_ID:$GOOGLE_CLIENT_ID" --var "CERT_SHA256:$CERT_SHA256"
+    - cd server && npm install && npm run build && npx wrangler deploy ${GOOGLE_CLIENT_ID:+--var "GOOGLE_CLIENT_ID:$GOOGLE_CLIENT_ID"} ${CERT_SHA256:+--var "CERT_SHA256:$CERT_SHA256"}
     - cd server && node secrets.cjs | npx wrangler secret bulk
   game-apk:
     name: 108 GO - 2. Oyin APK
