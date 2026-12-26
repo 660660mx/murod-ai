@@ -19,17 +19,17 @@ export class Table extends DurableObject {
     await this.plan(); await this.save();
     if (cfg.tour) await this.begin(); return true;
   }
-  seat(u) { return u.bot ? { ...u } : { uid: u.id, name: u.nick, av: u.av, frame: u.frame, rank: u.rank, wp: u.wp, bit: u.bit, star: u.star, prem: u.prem, emo: u.emo, vip: u.vip, away: 0, quit: false }; }
+  seat(u) { return u.bot ? { ...u } : { uid: u.id, name: u.nick, av: u.av, frame: u.frame, rank: u.rank, wp: u.wp, bit: u.bit, star: u.star, prem: u.prem, emo: u.emo, vip: u.vip, lim: u.lim, away: 0, quit: false }; }
   async sit(u) {                                  // tekshirilgan oʻyinchi oʻtiradi
     const s = this.s; if (!s) return { err: 'gone' }; const k = s.seats.findIndex(x => x.uid === u.id);
     if (k >= 0) { if (s.seats[k].quit) return { err: 'left' }; return { ok: 1 }; }
     if (s.st !== 'lobby') return { err: 'started' }; if (s.kick?.includes(u.id)) return { err: 'kick' };
     if (s.seats.length >= this.size()) { const b = s.seats.findLastIndex(x => x.bot); if (b < 0) return { err: 'full' }; s.seats.splice(b, 1); }
     s.seats.push(this.seat(u)); if (!s.host) s.host = u.id; await this.save(); this.list(); this.push();
-    if (s.cfg.quick && s.seats.length >= this.size()) await this.begin();
+    if (s.cfg.mis) { const m = C.mis(s.cfg.mis); while (s.seats.length < m.n) this.addBot(m.pct); await this.begin(); } else if (s.cfg.quick && s.seats.length >= this.size()) await this.begin();
     return { ok: 1 };
   }
-  list() { const s = this.s, c = s.cfg; if (c.tour) return; this.hub().room(s.id, s.st === 'done' || !s.seats.some(x => !x.bot && !x.quit) ? null : { id: s.id, st: s.st, n: s.seats.filter(x => !x.quit).length, max: this.size(), name: c.name, open: c.open, quick: c.quick, team: c.team, ts: c.ts, deal: c.deal, packs: c.packs, mode: c.mode, stake: c.stake, cur: c.cur, host: s.seats.find(x => x.uid === s.host)?.name, av: s.seats.find(x => x.uid === s.host)?.av }); }
+  list() { const s = this.s, c = s.cfg; this.hub().room(s.id, s.st === 'done' || !s.seats.some(x => !x.bot && !x.quit) ? null : { id: s.id, st: s.st, n: s.seats.filter(x => !x.quit).length, max: this.size(), who: s.seats.filter(x => !x.bot && !x.quit).map(x => ({ id: x.uid, nick: x.name, mic: !!x.mic, cam: !!x.cam, cl: !!x.cl })), tour: !!c.tour, mis: c.mis, name: c.name, open: c.open, quick: c.quick, team: c.team, ts: c.ts, deal: c.deal, packs: c.packs, mode: c.mode, stake: c.stake, cur: c.cur, host: s.seats.find(x => x.uid === s.host)?.name, av: s.seats.find(x => x.uid === s.host)?.av }); }
   async fetch(req) {
     if (req.headers.get('upgrade') !== 'websocket') return new Response('ws', { status: 426 });
     const u = await this.hub().who(new URL(req.url).searchParams.get('k')), [c, w] = Object.values(new WebSocketPair());
@@ -45,10 +45,10 @@ export class Table extends DurableObject {
   on() { const o = new Set(); for (const w of this.ctx.getWebSockets()) { const a = w.deserializeAttachment(); if (a && w.readyState === 1) o.add(a.uid); } return o; }
   push(ev = true) {
     const s = this.s, on = this.on(), c = s.cfg;
-    const seats = s.seats.map(x => ({ uid: x.uid, name: x.name, av: x.av, frame: x.frame, prem: x.prem, emo: x.emo, sfu: x.sfu, rank: x.rank, wp: x.wp, bot: x.bot, pct: x.pct, rich: x.bot ? x.rich : x.bit, vip: x.vip, on: x.bot || on.has(x.uid), quit: x.quit, mic: x.mic, cam: x.cam }));
+    const seats = s.seats.map(x => ({ uid: x.uid, name: x.name, av: x.av, frame: x.frame, prem: x.prem, emo: x.emo, sfu: x.cl ? x.sfu : null, rank: x.rank, wp: x.wp, bot: x.bot, soft: x.soft, cl: x.cl, pct: x.pct, rich: x.bot ? x.rich : x.bit, vip: x.vip, on: x.bot || on.has(x.uid), quit: x.quit, mic: x.mic, cam: x.cam }));
     for (const w of this.ctx.getWebSockets()) {
       const a = w.deserializeAttachment(); if (!a || w.readyState !== 1) continue; const i = s.seats.findIndex(x => x.uid === a.uid);
-      try { w.send(JSON.stringify({ t: 'v', id: s.id, st: s.st, cfg: c, host: s.host, me: i, seats, left: s.due ? Math.max(0, s.due - Date.now()) : 0, fill: s.fill ? Math.max(0, s.fill - Date.now()) : 0, v: this.g ? this.g.view(i) : null, ev: this.g && ev ? this.g.evFor(i) : [], pay: s.pay?.[a.uid] })); } catch { }
+      try { w.send(JSON.stringify({ t: 'v', id: s.id, st: s.st, cfg: c, host: s.host, mod: s.mod > Date.now(), me: i, seats, left: s.due ? Math.max(0, s.due - Date.now()) : 0, fill: s.fill ? Math.max(0, s.fill - Date.now()) : 0, v: this.g ? this.g.view(i) : null, ev: this.g && ev ? this.g.evFor(i) : [], pay: s.pay?.[a.uid] })); } catch { }
     }
     if (this.g) this.g.ev = [];
   }
@@ -76,7 +76,7 @@ export class Table extends DurableObject {
     const s = this.s, g = this.g; if (!s) return; let d = 0;
     if (s.st === 'play') {
       if (g.phase === 'roundEnd') d = 7000;
-      else { const x = s.seats[g.turn], big = g.nActive > 8; if (this.autoSeat(x)) { d = big ? 450 : 1000 + Math.random() * 500; const u = g.unsaid; if (u !== null && !this.autoSeat(s.seats[u])) d = Math.max(d, 2600); } else { if (s.tk !== g.mv) { s.tk = g.mv; s.tS = Date.now(); } d = Math.max(50, s.tS + (x.away ? 4000 : TURN) - Date.now()); } }
+      else { const x = s.seats[g.turn], big = g.nActive > 8; if (this.autoSeat(x)) { d = x.soft ? B.pace(g, g.turn) / (g.nActive > 5 ? 3 : 1) : big ? 450 : 1000 + Math.random() * 500; const u = g.unsaid; if (u !== null && !this.autoSeat(s.seats[u])) d = Math.max(d, 2600); } else { if (s.tk !== g.mv) { s.tk = g.mv; s.tS = Date.now(); } d = Math.max(50, s.tS + (x.away ? 4000 : TURN) - Date.now()); } }
     } else if (s.st === 'lobby') d = s.fill ? Math.max(200, s.fill - Date.now()) : 20 * 6e4; else d = 10 * 6e4;
     s.due = Date.now() + d; await this.ctx.storage.setAlarm(s.due);
   }
@@ -84,15 +84,16 @@ export class Table extends DurableObject {
     const s = this.s, g = this.g; if (!s) return;
     if (s.st === 'done') { for (const w of this.ctx.getWebSockets()) w.close(4000, 'done'); await this.ctx.storage.deleteAll(); this.s = this.g = null; return; }
     if (s.st === 'lobby') {
-      if (s.fill) { while (s.seats.length < this.size()) if (!this.addBot()) break; await this.begin(); return; }
+      if (s.fill) { while (s.seats.length < this.size()) if (!this.addSoft()) break; s.cfg.comp = 1; await this.begin(); return; }
       s.st = 'done'; this.list(); this.cast({ t: 'bye', r: 'gone' }); return this.plan();
     }
     if (Date.now() < s.due - 60) return this.ctx.storage.setAlarm(s.due);
     if (g.phase === 'roundEnd') { g.deal(); return this.next(); }
     const i = g.turn, x = s.seats[i];
-    if (this.autoSeat(x)) B.step(g, i, x.bot ? x.pct / 100 : .5, 1e9, 40); else { if (!this.on().has(x.uid)) x.away = 1; g.timeout(i); }   // 15 soniya tugadi: navbat oʻtadi
+    if (x.soft) B.casual(g, i, x.k); else if (this.autoSeat(x)) B.step(g, i, x.bot ? x.pct / 100 : .5, 1e9, 40); else { if (!this.on().has(x.uid)) x.away = 1; g.timeout(i); }   // 15 soniya tugadi: navbat oʻtadi
     await this.next();
   }
+  addSoft() { const s = this.s; if (s.cfg.cur === 's') return false; const used = new Set(s.seats.map(x => x.name)); let x, t = 0; do x = C.soft(Math.floor(Math.random() * 100), Math.random); while (used.has(x.name) && ++t < 60); s.seats.push(x); return true; }
   addBot(pct) { const s = this.s; if (s.cfg.cur === 's') return false; const used = new Set(s.seats.map(x => x.av)); let k = Math.floor(Math.random() * 20), t = 0; while (used.has(k % 20) && t++ < 20) k++; if (t >= 20) k = s.seats.length + 20; const p = pct || (s.cfg.level && s.cfg.level !== 'mix' ? +s.cfg.level : C.mixPct(Math.random)); s.seats.push(C.bot(k, p, Math.random)); return true; }
   async finish(unit) {
     const s = this.s, g = this.g, c = s.cfg; s.st = 'done'; s.pay = {};
@@ -100,7 +101,7 @@ export class Table extends DurableObject {
     const bots = s.seats.filter(x => x.bot).length, res = s.seats.map((x, i) => x.bot ? null : { uid: x.uid, w: g.p[i].unit === unit && !x.quit ? 1 : 0, qs: qs === i ? 1 : 0 }).filter(Boolean);
     if (!g.result) g.result = { winner: g.p.findIndex(q => q.unit === unit), unit, card: null, add: Array(U).fill(0), before: g.score.slice(), note: Array(U).fill(null), wasOut: g.out.slice(), over: true, champion: unit };
     g.phase = 'over'; g.result.over = true; g.result.champion = unit;
-    s.pay = await this.hub().finish({ tid: s.id, res, n: s.seats.length, units: U, ms, stake: c.stake, cur: c.cur, each: Math.floor(s.bank / share), bots, team: c.team, tour: c.tour, unit });
+    s.pay = await this.hub().finish({ tid: s.id, res, n: s.seats.length, units: U, ms, stake: c.stake, cur: c.cur, each: Math.floor(s.bank / share), bots, team: c.team, tour: c.tour, unit, mis: c.mis ? { L: c.mis, ok: C.misOk(c.mis, g, s.seats.findIndex(x => !x.bot)) } : null });
     this.list(); await this.plan(); this.push(); await this.save();
   }
   async webSocketMessage(w, m) { try { return await this.msg(w, m); } catch (e) { console.error('stol', e.stack || e); } }
@@ -108,14 +109,20 @@ export class Table extends DurableObject {
     const a = w.deserializeAttachment(), s = this.s; if (!a || !s || typeof m !== 'string' || m.length > 20000) return; let d; try { d = JSON.parse(m); } catch { return; }
     const i = s.seats.findIndex(x => x.uid === a.uid); if (i < 0) return; const me = s.seats[i], g = this.g, host = s.host === a.uid;
     if (d.a === 'ping') return w.send('{"t":"pong"}');
-    if (d.a === 'rtc') { if (s.seats.some(x => x.uid === d.to)) for (const o of this.ctx.getWebSockets(d.to)) o.send(JSON.stringify({ t: 'rtc', from: a.uid, d: d.d })); return; }
-    if (d.a === 'av') { me.mic = !!d.mic; me.cam = !!d.cam; me.sfu = d.sfu && /^[\w-]{8,80}$/.test(d.sfu.s || '') ? { s: d.sfu.s, a: str(d.sfu.a, 40), v: str(d.sfu.v, 40) } : null; return this.push(false); }
-    if (d.a === 'chat') { const x = str(d.x, 200); if (!x || Date.now() - (me.ct || 0) < 600 || await this.hub().muted(a.uid)) return; me.ct = Date.now(); const o = { i, n: me.name, x, k: d.k === 's' ? 's' : 't' }; s.chat = [...s.chat, o].slice(-40); this.cast({ t: 'chat', one: o }); return; }
+    if (d.a === 'rtc') { if (me.cl && s.seats.some(x => x.uid === d.to && x.cl)) for (const o of this.ctx.getWebSockets(d.to)) o.send(JSON.stringify({ t: 'rtc', from: a.uid, d: d.d })); return; }
+    /* ovoz va video: faqat rozi boʻlganlar orasida */
+    if (d.a === 'ask') { if (Date.now() - (me.at || 0) < 6000) return; me.at = Date.now(); me.cl = true; this.cast({ t: 'ask', i, v: !!d.v }, a.uid); return this.push(false); }
+    if (d.a === 'ok') { if (d.y) { me.cl = true; this.push(false); } else this.cast({ t: 'no', i }, a.uid); return; }
+    if (d.a === 'hang') { me.cl = me.mic = me.cam = false; me.sfu = null; this.cast({ t: 'hang', i }, a.uid); this.list(); return this.push(false); }
+    if (d.a === 'rep') { const x = s.seats[int(d.i, 0, 200, -1)]; if (!x?.uid || x.uid === a.uid || Date.now() - (me.rt || 0) < 5000) return; me.rt = Date.now(); await this.hub().treport(a.uid, x.uid, str(d.why, 300), str(d.med, 40), { stol: s.id, oyinchilar: s.seats.map(y => y.name), kamera: !!x.cam, mikrofon: !!x.mic, chat: s.chat.filter(y => y.k !== 's').slice(-20).map(y => y.n + ': ' + y.x) }); return w.send('{"t":"rep"}'); }
+    if (d.a === 'rx' || d.a === 'gift') { const to = int(d.to, 0, 200, -1), x = s.seats[to]; if (!x || to === i || Date.now() - (me.xt || 0) < 700) return; me.xt = Date.now(); const r = await this.hub().react(a.uid, x.uid || '', d.a, str(d.id, 4)); if (r.err) return w.send(JSON.stringify({ t: 'err', e: r.err })); this.cast({ t: d.a, i, to, id: str(d.id, 4) }); return; }
+    if (d.a === 'av') { const L = me.lim || {}, n = Date.now(); me.mic = !!d.mic && !!me.cl && !(L.mic > n); me.cam = !!d.cam && !!me.cl && !(L.cam > n); this.list(); me.sfu = d.sfu && /^[\w-]{8,80}$/.test(d.sfu.s || '') ? { s: d.sfu.s, a: str(d.sfu.a, 40), v: str(d.sfu.v, 40) } : null; return this.push(false); }
+    if (d.a === 'chat') { const x = str(d.x, 200); if (!x || Date.now() - (me.ct || 0) < 600 || !(await this.hub().chatOk(a.uid, d.k === 's' ? x : ''))) return; me.ct = Date.now(); const o = { i, n: me.name, x, k: d.k === 's' ? 's' : 't' }; s.chat = [...s.chat, o].slice(-40); this.cast({ t: 'chat', one: o }); return; }
     if (s.st === 'lobby') {
       if (d.a === 'leave') { s.seats.splice(i, 1); if (host) s.host = s.seats.find(x => !x.bot)?.uid || null; w.close(4000, 'leave'); if (!s.host) s.st = 'done'; this.list(); this.push(); await this.plan(); return this.save(); }
       if (!host) return;
-      if (d.a === 'bot' && s.seats.length < this.size()) this.addBot(d.pct ? int(d.pct, 10, 100) : 0);
-      else if (d.a === 'fill') { while (s.seats.length < this.size()) if (!this.addBot(d.pct ? int(d.pct, 10, 100) : 0)) break; }
+      if (d.a === 'bot' && s.seats.length < this.size()) d.soft ? this.addSoft() : this.addBot(d.pct ? int(d.pct, 10, 100) : 0);
+      else if (d.a === 'fill') { while (s.seats.length < this.size()) if (!(d.soft ? this.addSoft() : this.addBot(d.pct ? int(d.pct, 10, 100) : 0))) break; }
       else if (d.a === 'kick' && s.seats[d.i] && d.i !== i) { const [x] = s.seats.splice(d.i, 1); if (!x.bot) { (s.kick ||= []).push(x.uid); for (const o of this.ctx.getWebSockets(x.uid)) { o.send('{"t":"bye","r":"kick"}'); o.close(4000, 'kick'); } } }
       else if (d.a === 'swap' && s.seats[d.i] && s.seats[d.j]) [s.seats[d.i], s.seats[d.j]] = [s.seats[d.j], s.seats[d.i]];
       else if (d.a === 'start') { const r = await this.begin(); if (r.err) w.send(JSON.stringify({ t: 'err', e: r.err })); return; }
@@ -133,10 +140,13 @@ export class Table extends DurableObject {
   }
   async webSocketClose(w) {
     const a = w.deserializeAttachment(), s = this.s; if (!a || !s) return; const i = s.seats.findIndex(x => x.uid === a.uid); if (i < 0 || this.ctx.getWebSockets(a.uid).some(o => o !== w && o.readyState === 1)) return;
-    s.seats[i].mic = s.seats[i].cam = false; s.seats[i].sfu = null; if (s.st === 'play' && !s.seats[i].quit) s.seats[i].away = 1;
+    s.seats[i].mic = s.seats[i].cam = s.seats[i].cl = false; s.seats[i].sfu = null; if (s.st === 'play' && !s.seats[i].quit) s.seats[i].away = 1;
     if (s.st === 'lobby' && s.cfg.quick) { s.seats.splice(i, 1); if (!s.seats.some(x => !x.bot)) s.st = 'done'; this.list(); await this.plan(); await this.save(); }
     this.push();
   }
+  /* Moderator: ochiq kuzatuv (oʻyinchilarga koʻrinib turadi) va cheklash */
+  async look() { const s = this.s; if (!s) return null; const was = s.mod > Date.now(); s.mod = Date.now() + 15000; if (!was) { this.cast({ t: 'mod' }); this.push(false); } return { id: s.id, st: s.st, cfg: s.cfg, chat: s.chat, seats: s.seats.map(x => ({ id: x.uid, name: x.name, av: x.av, bot: !!x.bot, mic: !!x.mic, cam: !!x.cam, quit: !!x.quit })), turn: this.g?.turn, n: this.g?.p.map(q => q.hand.length) }; }
+  async rule(uid, o) { const s = this.s, i = s?.seats.findIndex(x => x.uid === uid) ?? -1; if (i < 0) return; const x = s.seats[i]; if (o.lim) { x.lim = o.lim; const n = Date.now(), c = o.lim.cam > n, m = o.lim.mic > n; if (c) x.cam = false; if (m) x.mic = false; for (const w of this.ctx.getWebSockets(uid)) w.send(JSON.stringify({ t: 'lim', cam: c, mic: m })); this.list(); this.push(false); } if (o.ban) for (const w of this.ctx.getWebSockets(uid)) { try { w.send('{"t":"bye","r":"ban"}'); if (s.st === 'play') await this.msg(w, '{"a":"leave"}'); w.close(4000, 'ban'); } catch (e) { console.error('ban', e); } } await this.save(); }
   async kill() { const s = this.s; if (!s || s.st === 'done') return; if (s.st === 'play' && s.cfg.stake) await this.hub().giveback(s.id, s.cfg.stake, s.cfg.cur, s.seats.filter(x => !x.bot).map(x => x.uid)); s.st = 'done'; this.list(); this.cast({ t: 'bye', r: 'gone' }); await this.plan(); await this.save(); }
   async webSocketError(w) { return this.webSocketClose(w); }
 }

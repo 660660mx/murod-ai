@@ -4,7 +4,7 @@ U='http://localhost:8788/'; O='/home/claude/go108/test/shots/'; er=[]
 def mk(b,nick,av,sex):
     cx=b.new_context(viewport={'width':412,'height':869},device_scale_factor=1.5,has_touch=True,is_mobile=True,permissions=['camera','microphone']); pg=cx.new_page()
     pg.on('pageerror',lambda e:er.append(nick+': '+str(e))); pg.on('console',lambda m:er.append(nick+': '+m.text[:200]) if m.type in('error','warning') and 'youtube' not in m.text.lower() and 'ERR_' not in m.text else None)
-    pg.goto(U); pg.wait_for_selector('#nick0'); pg.evaluate("STORE.set.lang='uz';STORE.save();APP.go('hello')"); pg.fill('#nick0',nick); pg.click(f'[data-av="{av}"]'); pg.click(f'[data-g=gender] [data-v="{sex}"]'); pg.click('#adult'); pg.click('#enter'); pg.wait_for_function('NET.ok',timeout=15000); return pg
+    pg.goto(U); pg.wait_for_selector('#nick0'); pg.evaluate("STORE.set.lang='uz';STORE.save();APP.go('hello')"); pg.fill('#nick0',nick); (av<42 and pg.click('[data-g=avt] [data-v="3"]')); pg.click(f'[data-av="{av}"]'); pg.click(f'[data-g=gender] [data-v="{sex}"]'); pg.click('#adult'); pg.click('#enter'); pg.wait_for_function('NET.ok',timeout=15000); return pg
 sh=lambda p,n:p.screenshot(path=O+n+'.png')
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--disable-features=WebRtcHideLocalIpsWithMdns'])
@@ -35,8 +35,8 @@ with sync_playwright() as p:
     # 12 kishilik stol, media server, yulduz stoli shakli
     A.evaluate("Object.assign(STORE.last,{on:1,cur:'s',team:0,n:4,stake:50});APP.go('create')"); A.wait_for_timeout(300); A.evaluate("document.querySelector('#view').scrollTop=9999"); sh(A,'n_create')
     A.evaluate("Object.assign(STORE.last,{on:1,cur:'b',team:0,n:12,deal:5,packs:3,stake:0,mode:'single',pct:70});APP.go('create')"); A.click('#start'); A.wait_for_selector('.lb1'); A.click('[data-l=inv]'); A.wait_for_selector('#dlg [data-i]'); A.wait_for_timeout(200); sh(A,'n_tinv'); A.click(f'#dlg [data-i="{ids[1]}"]'); B.wait_for_selector('#dlg [data-a=y]'); B.click('#dlg [data-a=y]'); B.wait_for_selector('.lb1'); A.click('#dlg [data-x]'); A.click('[data-l=fill]'); A.wait_for_timeout(500); sh(A,'n_lobby'); A.click('[data-l=go]'); A.wait_for_selector('#hd'); A.wait_for_timeout(700)
-    A.click('[data-t=cam]'); A.click('[data-t=mic]')
-    try: B.wait_for_function("[...document.querySelectorAll('#ops video')].some(v=>v.videoWidth>0)",timeout=20000); print('✓ 12 kishilik stolda video (SFU)')
+    A.click('[data-t=cam]'); B.wait_for_selector('#askc'); B.click('#askc [data-k=v]')
+    try: B.wait_for_function("[...document.querySelectorAll('#vbg video')].some(v=>v.videoWidth>0)",timeout=20000); print('✓ 12 kishilik stolda video (SFU)')
     except Exception: print('✗ katta stolda video kelmadi')
     B.wait_for_timeout(300); sh(B,'n_big'); 
     # 15 soniya: kim yurmasa navbat oʻtadi

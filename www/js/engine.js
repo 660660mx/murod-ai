@@ -79,15 +79,25 @@ class Game {
   }
   /* Oʻz navbatida xato: 2 ta jarima (yigʻilgan jarima boʻlsa, u ham) va navbat oʻtadi */
   foul(i, why) {
+    this.p[i].fl = (this.p[i].fl || 0) + 1;
+    if (this.cover) { this.checkSaid(i); if (this.unsaid === i) this.unsaid = null; this.take(i, 2, why); return; }   // 8 ni kim yurgan boʻlsa, oʻsha yopadi: navbat oʻtmaydi
     this.checkSaid(i); if (this.unsaid === i) this.unsaid = null;
     const n = this.pend ? this.pend.n : 0; this.pend = null; this.take(i, 2 + n, why); this.emit('skip', { i }); this.go();
   }
-  /* Vaqt tugadi: jarima boʻlsa oladi, 8 yopilmagan boʻlsa 1 ta oladi, navbat oʻtadi */
+  /* Vaqt tugadi: jarima boʻlsa oladi. 8 yopilmagan boʻlsa, mos karta chiqquncha (15 tagacha) oladi va 8 yopiladi */
   timeout(i) {
     if (this.phase !== 'play' || i !== this.turn) return { err: 'turn' };
     this.checkSaid(i); this.emit('time', { i });
-    if (this.pend) { const n = this.pend.n; this.pend = null; this.take(i, n, 'pend'); } else if (this.cover) { if (this.unsaid === i) this.unsaid = null; this.take(i, 1, 'cover'); }
+    if (this.pend) { const n = this.pend.n; this.pend = null; this.take(i, n, 'pend'); } else if (this.cover) return this.closeEight(i);
     this.go(); return { ok: 1 };
+  }
+  closeEight(i) {
+    for (let k = 0; k < 40 && this.phase === 'play' && this.turn === i && this.cover; k++) {
+      const L = this.legalCards(i); if (!L.length) { const r = this.draw(i); if (r.err) { this.go(); break; } continue; }
+      if (this.p[i].hand.length === 1) this.unsaid = null;
+      this.play(i, L.reduce((a, b) => (rankOf(b) === RQ || rankOf(b) === R8 ? 0 : 1 + pointsOf(b)) > (rankOf(a) === RQ || rankOf(a) === R8 ? 0 : 1 + pointsOf(a)) ? b : a));
+    }
+    return { ok: 1 };
   }
   play(i, c, suit) {
     if (this.phase !== 'play' || i !== this.turn) return { err: 'turn' };
@@ -100,7 +110,7 @@ class Game {
     if (h.length === 1 && this.unsaid === i) {  // aytmasdan oxirgi kartani yurdi
       this.emit('late', { i, c }); this.foul(i, 'unsaid'); return { err: 'unsaid' };
     }
-    this.mv++; h.splice(k, 1); this.pile.push(c); this.said = null; this.unsaid = null;
+    this.mv++; this.p[i].tn = (this.p[i].tn || 0) + 1; h.splice(k, 1); this.pile.push(c); this.said = null; this.unsaid = null;
     const r = rankOf(c);
     this.wild = null; this.cover = false; this.drew = false; this.stuck = 0; this.coverN = 0;
     if (r === RQ) this.wild = suit ?? this.bestSuit(i);

@@ -74,10 +74,19 @@ function choose(g, i, skill = 0.55, rnd = Math.random, ms = 30, cap = 400, now =
 function step(g, i, skill, ms, cap) {
   const m = choose(g, i, skill, Math.random, ms, cap); return move(g, i, m, skill);
 }
+/* Oddiy raqib: shoshilmaydi, baʼzan adashadi. k: 0..1 oʻyin sifati */
+function casual(g, i, k = .35) {
+  const L = g.legalCards(i); let m;
+  if (!g.pend && !g.cover && !g.drew && L.length && Math.random() < .16 * (1 - k)) m = { a: 'draw' };
+  else if (L.length && Math.random() > k) { const c = L[Math.floor(Math.random() * L.length)]; m = { a: 'play', c, s: rankOf(c) === RQ ? Math.floor(Math.random() * 4) : undefined }; } else m = quick(g, i, Math.random, 9);
+  const r = m.a === 'play' ? g.play(i, m.c, m.s) : m.a === 'draw' ? g.draw(i) : g.pass(i); if (g.unsaid === i && Math.random() < .72 + .2 * k) g.say(i); return r;
+}
+/* Oʻylash vaqti, ms: karta koʻp yoki tanlov qiyin boʻlsa uzoqroq */
+const pace = (g, i) => { const n = g.legalCards(i).length; return Math.min(11000, 1700 + Math.random() * 2600 + Math.min(5, n) * 380 * Math.random() + (Math.random() < .12 ? 2500 + Math.random() * 3000 : 0)); };
 function move(g, i, m, skill) {
   const r = m.a === 'play' ? g.play(i, m.c, m.s) : m.a === 'draw' ? g.draw(i) : g.pass(i);
   if (g.unsaid === i && Math.random() < .6 + .4 * skill) g.say(i); return r;
 }
-const api = { choose, quick, search, apply, step, move, WT };
+const api = { choose, quick, search, apply, step, move, casual, pace, WT };
 if (typeof module !== 'undefined') module.exports = api; root.BOT108 = api;
 })(typeof self !== 'undefined' ? self : globalThis);

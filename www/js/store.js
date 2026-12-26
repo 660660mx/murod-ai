@@ -3,11 +3,11 @@
 'use strict';
 const get = (k, d) => { try { const v = localStorage.getItem('go108.' + k); return v ? JSON.parse(v) : d; } catch { return d; } };
 const put = (k, v) => { try { v === null ? localStorage.removeItem('go108.' + k) : localStorage.setItem('go108.' + k, JSON.stringify(v)); return true; } catch { return false; } };
-const me = Object.assign({ ok: false, nick: '', user: '', gender: '', age: '', region: '', av: 10, bit: 10000, star: 0, skill: 0.45 }, get('me', {}));
+const me = Object.assign({ ok: false, nick: '', user: '', gender: '', age: '', region: '', av: 104, bit: 10000, star: 0, skill: 0.45 }, get('me', {}));
 const set = Object.assign({ lang: (navigator.language || 'uz').slice(0, 2), sound: true, vibr: true, oneTap: false, sortV: false, count: true, speed: 1, back: 0, four: false, hue: 189, sat: 45, lite: 34, acc: 0, vol: 70, notif: true }, get('set', {}));
 if (!['uz', 'ru', 'en', 'ko', 'de'].includes(set.lang)) set.lang = 'uz';
-const last = Object.assign({ n: 4, team: 0, ts: 2, deal: 5, packs: 1, mode: 'single', stake: 0, level: 'mix', pct: 50, open: 1, on: 1, cur: 'b' }, get('last', {}));
-if (!['mix', 'pct', 'auto'].includes(last.level)) last.level = 'mix'; if (typeof me.av === 'number' && me.av > 41) me.av = 10;
+const last = Object.assign({ n: 4, team: 0, ts: 2, deal: 5, packs: 1, mode: 'single', stake: 0, level: 'mix', soft: 0, pct: 50, open: 1, on: 1, cur: 'b' }, get('last', {}));
+if (!['mix', 'pct', 'auto'].includes(last.level)) last.level = 'mix'; if (typeof me.av === 'number' && !CAT.avOk(me.av)) me.av = 104;
 let log = get('log', []), box = get('box', []);
 const st = {
   get, put,

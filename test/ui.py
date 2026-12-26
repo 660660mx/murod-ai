@@ -5,7 +5,7 @@ LEG="(()=>{const v=TABLE.V.v;if(v.turn!==v.i||v.phase!=='play')return null;const
 def mk(b,nick,av,sex):
     cx=b.new_context(viewport={'width':412,'height':869},device_scale_factor=1.5,has_touch=True,is_mobile=True,permissions=['camera','microphone']); pg=cx.new_page()
     pg.on('pageerror',lambda e:er.append(nick+': '+str(e))); pg.on('console',lambda m:er.append(nick+': '+m.text[:200]) if m.type=='error' and 'accounts.google' not in m.text else None)
-    pg.goto(U); pg.wait_for_selector('#nick0'); pg.evaluate("STORE.set.lang='uz';STORE.set.speed=2;STORE.save();APP.go('hello')"); pg.fill('#nick0',nick); pg.click(f'[data-av="{av}"]'); pg.click(f'[data-g=gender] [data-v="{sex}"]'); pg.click('#adult'); 
+    pg.goto(U); pg.wait_for_selector('#nick0'); pg.evaluate("STORE.set.lang='uz';STORE.set.speed=2;STORE.save();APP.go('hello')"); pg.fill('#nick0',nick); (av<42 and pg.click('[data-g=avt] [data-v="3"]')); pg.click(f'[data-av="{av}"]'); pg.click(f'[data-g=gender] [data-v="{sex}"]'); pg.click('#adult'); 
     if nick=='Murodjon': pg.wait_for_timeout(500); pg.screenshot(path=O+'0hello.png')
     pg.click('#enter'); pg.wait_for_function('NET.ok',timeout=15000); return pg
 def bot(pg):
@@ -32,8 +32,8 @@ with sync_playwright() as p:
     A.wait_for_timeout(500); sh(A,'4call'); A.click('[data-k=end]'); B.evaluate("document.querySelector('[data-k=end]')?.click()"); 
     # birga oʻyin
     A.evaluate("APP.go('create')"); A.wait_for_timeout(200); A.evaluate("Object.assign(STORE.last,{on:1,team:1,ts:2,deal:5,packs:1,stake:500,mode:'single',pct:70});APP.go('create')"); sh(A,'5create'); A.click('#start'); A.wait_for_selector('.lb1'); A.wait_for_timeout(500); rid=A.evaluate("TABLE.V.id"); A.click('[data-l=inv]'); A.click('#dlg [data-i]'); B.wait_for_selector('#dlg [data-a=y]'); B.click('#dlg [data-a=y]'); B.wait_for_selector('.lb1'); A.click('#dlg [data-x]'); A.click('[data-l=fill]'); A.wait_for_timeout(500); sh(A,'6lobby'); A.click('[data-l=go]'); A.wait_for_selector('#hd'); A.wait_for_timeout(900)
-    A.click('[data-t=cam]'); A.click('[data-t=mic]'); 
-    try: B.wait_for_function("[...document.querySelectorAll('#ops video')].some(v=>v.videoWidth>0)",timeout=20000); print('✓ oʻyin ichida video keldi')
+    A.click('[data-t=cam]'); B.wait_for_selector('#askc'); B.click('#askc [data-k=v]'); 
+    try: B.wait_for_function("[...document.querySelectorAll('#vbg video')].some(v=>v.videoWidth>0)",timeout=20000); print('✓ oʻyin ichida video keldi')
     except Exception: print('✗ oʻyin ichida video kelmadi')
     B.evaluate("TABLE.D.send({a:'chat',x:'Omad!'})"); A.wait_for_timeout(400); sh(A,'7table'); sh(B,'7tableB'); t=time.time()
     while time.time()-t<150 and A.evaluate("TABLE.V?.st")!='done': bot(A); bot(B); A.wait_for_timeout(150)
@@ -44,7 +44,7 @@ with sync_playwright() as p:
     A.evaluate("Object.assign(STORE.set,{hue:285,sat:70,lite:34,acc:1});STORE.save();APP.go('home')"); A.wait_for_timeout(300); sh(A,'9theme')
     # musiqa oynasi va mashq
     A.evaluate("Object.assign(STORE.last,{on:0,team:0,n:4,packs:1,deal:5,stake:0,level:'mix'});APP.go('create')"); A.click('#start'); A.wait_for_selector('#hd'); A.wait_for_timeout(1500); A.click('[data-t=mus]'); A.wait_for_timeout(300); sh(A,'music'); 
-    import wave,struct; w=wave.open('/tmp/q.wav','w'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(8000); w.writeframes(b'\0\1'*80000); w.close(); A.set_input_files('#mf','/tmp/q.wav'); A.wait_for_timeout(500); print('musiqa chalinyapti',A.evaluate("MUSIC.on")); A.click('[data-mt=yt]'); A.fill('#yl','https://youtu.be/dQw4w9WgXcQ'); A.click('[data-m=y]'); A.wait_for_timeout(300); print('youtube oynasi',A.evaluate("[...document.querySelectorAll('#ytb')].map(e=>[e.offsetWidth,e.querySelector('iframe').offsetHeight])")); A.click('#ytb button'); t=time.time()
+    import wave,struct; w=wave.open('/tmp/q.wav','w'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(8000); w.writeframes(b'\0\1'*80000); w.close(); A.set_input_files('#mf','/tmp/q.wav'); A.wait_for_timeout(500); print('musiqa chalinyapti',A.evaluate("MUSIC.on")); A.click('[data-mt=yt]'); A.fill('#yl','https://youtu.be/dQw4w9WgXcQ'); A.click('[data-m=y]'); A.wait_for_timeout(300); print('youtube oynasi',A.evaluate("[...document.querySelectorAll('#ytb')].map(e=>[e.offsetWidth,e.querySelector('iframe').offsetHeight])")); A.click('#ytb [data-y=x]'); t=time.time()
     while time.time()-t<120 and A.evaluate("TABLE.V?.st")!='done': bot(A); A.wait_for_timeout(120)
     A.wait_for_timeout(1200); sh(A,'local'); print('mashq',A.evaluate("[TABLE.V?.st,STORE.log.length]"))
     print('XATOLAR',[e for e in er if 'youtube' not in e.lower() and 'ERR_' not in e]); b.close()

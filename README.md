@@ -1,5 +1,5 @@
-# 108 GO 1.1
-Sinash: `npm test`. Server: `cd server && npm i && npm run dev`, soʻng `node test/server.js`. Google xizmatlari soxta serverda: `node test/mock.cjs FAYL`, `wrangler dev --port 8788 --env-file FAYL`, `node test/google.js`, `python3 test/ui3.py`.
+# 108 GO 1.2
+Sinash: `npm test`. Server: `cd server && npm i && npm run dev`, soʻng `node test/server.js`. Google xizmatlari soxta serverda: `node test/mock.cjs FAYL`, `wrangler dev --port 8788 --env-file FAYL`, `node test/google.js`, `python3 test/ui3.py`. 1.2 yangiliklari: `python3 test/ui12.py`, `python3 test/admin12.py`.
 
 ## Codemagic
 Environment variables, guruh nomi `go108`, hammasi **Secret**.

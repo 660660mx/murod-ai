@@ -16,7 +16,7 @@ x = x.replace('android:allowBackup="true"', 'android:allowBackup="false"'); fs.w
 if (!admin && process.env.GOOGLE_SERVICES_JSON) {
   let j = process.env.GOOGLE_SERVICES_JSON.trim(); if (!j.startsWith('{')) j = Buffer.from(j, 'base64').toString(); const o = JSON.parse(j); if (!o.client?.some(c => c.client_info?.android_client_info?.package_name === cfg.appId)) throw Error('GOOGLE_SERVICES_JSON ichida ' + cfg.appId + ' yoʻq'); fs.writeFileSync('android/app/google-services.json', j); console.log('Firebase ulandi');
 }
-let g = fs.readFileSync(b, 'utf8'); g = g.replace(/versionCode \d+/, 'versionCode ' + n).replace(/versionName "[^"]*"/, `versionName "1.1.${n}"`);
+let g = fs.readFileSync(b, 'utf8'); g = g.replace(/versionCode \d+/, 'versionCode ' + n).replace(/versionName "[^"]*"/, `versionName "1.2.${n}"`);
 if (process.env.GO108_KEYSTORE && process.env.GO108_KEYSTORE_PASSWORD && !g.includes('signingConfigs')) {
   fs.writeFileSync('android/app/go108.jks', Buffer.from(process.env.GO108_KEYSTORE.replace(/\s/g, ''), 'base64'));
   g = g.replace(/(\n\s*release \{)/, '$1\n            signingConfig signingConfigs.go108').replace('    buildTypes {', `    signingConfigs {\n        go108 {\n            storeFile file('go108.jks')\n            storePassword System.getenv('GO108_KEYSTORE_PASSWORD')\n            keyAlias 'go108'\n            keyPassword System.getenv('GO108_KEYSTORE_PASSWORD')\n        }\n    }\n    buildTypes {\n        debug {\n            signingConfig signingConfigs.go108\n        }`); console.log('imzo: doimiy kalit');

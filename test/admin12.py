@@ -1,0 +1,18 @@
+# admin 1.2: Jonli, kuzatish, ogohlantirish, shikoyat dalili, ochiq guruh (8787 dagi serverda, ui12 dan keyin)
+from playwright.sync_api import sync_playwright
+O='/home/claude/go108/test/shots/'; er=[]
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--disable-features=WebRtcHideLocalIpsWithMdns'])
+    def pl(n,g):
+        q=b.new_context(viewport={'width':412,'height':869},is_mobile=True,has_touch=True,permissions=['camera','microphone']).new_page(); q.goto('http://localhost:8787/'); q.wait_for_selector('#nick0'); q.fill('#nick0',n); q.click(f'[data-g=gender] [data-v={g}]'); q.click('#adult'); q.click('#enter'); q.wait_for_function('NET.ok'); return q
+    A=pl('Anvar','m'); B=pl('Barno','f'); rid=A.evaluate("NET.do('mk',{n:3,deal:5,open:1}).then(r=>{TABLE.enter(r.id);return r.id})"); A.wait_for_function("TABLE.V?.id"); B.evaluate(f"TABLE.enter('{rid}')"); A.wait_for_function("TABLE.V.seats.length===2"); A.click('[data-l=sfill]'); A.wait_for_timeout(300); A.click('[data-l=go]'); B.wait_for_selector('#hd'); A.wait_for_timeout(400); A.click('[data-t=cam]'); B.wait_for_selector('#askc'); B.click('#askc [data-k=a]'); B.evaluate("TABLE.D.send({a:'chat',x:'salom hammaga'})"); A.wait_for_timeout(1500)
+    A.click('#rfl'); A.wait_for_selector('#rpx'); 
+    A.click('#dlg [data-ok]'); A.wait_for_timeout(1500); g=A.evaluate("NET.do('mkchat',{k:'group',name:'Ochiq guruh',open:1}).then(r=>NET.do('say',{id:r.id,x:'Assalomu alaykum'}))")
+    pg=b.new_context(viewport={'width':412,'height':869},device_scale_factor=1.3,is_mobile=True,has_touch=True).new_page(); pg.on('pageerror',lambda e:er.append(str(e))); sh=lambda n:pg.screenshot(path=O+n+'.png')
+    pg.goto('http://localhost:8787/admin/'); pg.fill('#p','sinov-parol-108'); pg.click('.b.p'); pg.click('#n [data-t=live]'); pg.wait_for_selector('[data-look]'); pg.wait_for_timeout(500); sh('z_live'); pg.click('[data-look]'); pg.wait_for_selector('[data-nolook]'); pg.wait_for_timeout(400); sh('z_look'); A.wait_for_selector('#mod',timeout=5000); A.screenshot(path=O+'z_mod.png'); pg.click('[data-nolook]'); pg.wait_for_timeout(400)
+    pg.click('[data-warn] >> nth=0'); pg.wait_for_selector('#wt'); sh('z_warn'); pg.click('#d [data-w="1"]'); pg.click('#d [data-y]'); pg.wait_for_timeout(800); print('ogoh:',pg.inner_text('#t'),A.evaluate("!!document.querySelector('#dlg .wn')"),B.evaluate("!!document.querySelector('#dlg .wn')"))
+    pg.click('[data-lim=cam] >> nth=0'); pg.wait_for_timeout(900); print('kamera yopildi',A.evaluate("[TABLE.V.seats.map(x=>[x.name,x.cam])]"))
+    pg.click('#n [data-t=reps]'); pg.wait_for_selector('details'); pg.click('details summary >> nth=0'); pg.wait_for_timeout(700); pg.screenshot(path=O+'z_reps.png',full_page=True); pg.click('#n [data-t=chats]'); pg.wait_for_selector('[data-pm0]'); pg.click('[data-pm0]'); pg.wait_for_selector('[data-dm]'); sh('z_chat'); pg.click('[data-pmx]'); pg.click('#n [data-t=users]'); pg.click('[data-u] >> nth=0'); pg.wait_for_selector('[data-warn]'); pg.screenshot(path=O+'z_user.png',full_page=True)
+    pg.click('[data-bk]'); pg.click('#n [data-t=live]'); pg.wait_for_selector('[data-ban]'); pg.click('[data-ban] >> nth=0'); pg.wait_for_timeout(200); sh('z_ban'); pg.click('#d [data-h="1"]'); pg.wait_for_timeout(1500); print('blok',pg.inner_text('#t'),A.evaluate("[NET.ok,TABLE.open]"),B.evaluate("[NET.ok,TABLE.open]"))
+    for t in ['live','reps','chats']: pg.click(f'#n [data-t={t}]'); pg.wait_for_timeout(400); w=pg.evaluate("document.documentElement.scrollWidth"); w>413 and er.append(f'{t} keng {w}')
+    print('XATO',er); b.close()

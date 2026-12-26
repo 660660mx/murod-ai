@@ -9,7 +9,7 @@ const N = self.NET = {
   setMe(m) { if (!m) return; N.me = m; S.put('meOn', m); N.fire('me', m); },
   async post(p, b) { const c = new AbortController(), t = setTimeout(() => c.abort(), 15000); try { const r = await fetch(N.base + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b), signal: c.signal }); return await r.json(); } catch { return { err: 'net' }; } finally { clearTimeout(t); } },
   async start(google) {
-    if (!N.has || !S.me.ok) return false; dead = false; const m = S.me, r = await N.post('/api/auth', { token: N.token, google, nick: m.nick, adult: true, gender: m.gender, age: m.age, region: m.region, av: typeof m.av === 'number' && m.av < 20 ? m.av : 10, lang: S.set.lang, ref: S.get('ref', '') });
+    if (!N.has || !S.me.ok) return false; dead = false; const m = S.me, r = await N.post('/api/auth', { token: N.token, google, nick: m.nick, adult: true, gender: m.gender, age: m.age, region: m.region, av: CAT.avFree(m.av) ? m.av : 10, lang: S.set.lang, ref: S.get('ref', '') });
     if (r.err) { if (r.err === 'ban') { dead = true; APP.toast(t('blocked')); } else if (r.err !== 'net') APP.toast(N.why(r.err)); else retry(); return false; }
     S.put('token', r.token); N.setMe(r.me); open(); return true;
   },
@@ -21,7 +21,7 @@ const N = self.NET = {
 };
 function open() {
   clearTimeout(tm); if (ws) { ws.onclose = null; ws.close(); } ws = new WebSocket(`${N.base.replace(/^http/, 'ws')}/ws?k=${N.token}`);
-  ws.onmessage = e => { const d = JSON.parse(e.data); if (d.r) { const f = q.get(d.r); q.delete(d.r); return f?.(d); } if (d.e === 'p') return; if (d.e === 'hi') { N.ok = true; wait = 0; N.conf = d.conf; N.unread = d.unread; N.setMe(d.me); N.fire('up'); clearInterval(pg); pg = setInterval(() => { try { ws.send('p'); } catch { } }, 40000); return; } if (d.e === 'bye') { S.put('token', ''); return; } if (d.e === 'me') return N.setMe(d.me); N.fire(d.e, d); };
+  ws.onmessage = e => { const d = JSON.parse(e.data); if (d.r) { const f = q.get(d.r); q.delete(d.r); return f?.(d); } if (d.e === 'p') return; if (d.e === 'hi') { N.ok = true; wait = 0; N.conf = d.conf; N.unread = d.unread; N.setMe(d.me); N.fire('up'); if (d.warns?.length) N.fire('warns', { list: d.warns }); clearInterval(pg); pg = setInterval(() => { try { ws.send('p'); } catch { } }, 40000); return; } if (d.e === 'bye') { S.put('token', ''); return; } if (d.e === 'me') return N.setMe(d.me); N.fire(d.e, d); };
   ws.onclose = e => { const was = N.ok; N.ok = false; clearInterval(pg); for (const f of q.values()) f({ err: 'net' }); q.clear(); if (was) N.fire('down'); if (e.code === 4003 || dead) return; retry(); };
 }
 function retry() { clearTimeout(tm); wait = Math.min(30000, (wait || 700) * 1.7); tm = setTimeout(() => N.token ? open() : N.start(), wait); }
