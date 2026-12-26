@@ -4,19 +4,20 @@ from playwright.sync_api import sync_playwright
 import importlib.util
 O='/home/claude/go108/test/shots/'; er=[]
 src=open('/home/claude/go108/test/ui.py').read().split("with sync_playwright() as p:")[0]; exec(src)
+wait2=lambda q:q.wait_for_function('TABLE.V.rd')
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--disable-features=WebRtcHideLocalIpsWithMdns'])
     A=mk(b,'Murodjon',105,'m'); 
     B=b.new_context(viewport={'width':412,'height':869},device_scale_factor=1.5,has_touch=True,is_mobile=True,permissions=['camera','microphone']).new_page(); B.on('pageerror',lambda e:er.append('B '+str(e)))
     B.goto(U); B.wait_for_selector('#nick0'); B.evaluate("STORE.set.lang='uz';STORE.save();APP.go('hello')"); B.click('[data-g=gender] [data-v=f]'); B.fill('#nick0','Lola'); B.click('[data-g=avt] [data-v=f]'); B.wait_for_timeout(300); B.screenshot(path=O+'a_hello.png'); B.click('[data-av="154"]'); B.click('#adult'); B.click('#enter'); B.wait_for_function('NET.ok')
-    sh=lambda pg,n:pg.screenshot(path=O+n+'.png'); A.wait_for_timeout(700); sh(A,'a_home'); A.click('#qk'); A.wait_for_timeout(300); sh(A,'a_quick'); A.click('[data-q=soft]'); A.wait_for_selector('#hd'); A.wait_for_timeout(1500); sh(A,'a_soft')
+    sh=lambda pg,n:pg.screenshot(path=O+n+'.png'); A.wait_for_timeout(700); sh(A,'a_home'); A.click('#qk'); A.wait_for_timeout(300); sh(A,'a_quick'); A.click('[data-do=qb]'); A.wait_for_selector('#hd'); A.wait_for_timeout(1500); sh(A,'a_soft')
     print('raqib',A.evaluate("TABLE.V.seats.map(x=>[x.name,x.pct,x.soft])")); A.click('.pl'); A.wait_for_timeout(200); sh(A,'a_softprof'); A.click('#dlg .btn')
     A.click('#rfs'); A.wait_for_timeout(700); sh(A,'a_stk'); A.click('[data-st="s1-0"]'); A.wait_for_timeout(700); sh(A,'a_stkshow'); A.click('#rfs'); A.click('[data-pk=s5]'); A.wait_for_timeout(300); sh(A,'a_stk5'); A.click('[data-tb=rx]'); A.wait_for_timeout(500); sh(A,'a_rx'); A.click('[data-rx=r6]'); A.wait_for_timeout(420); sh(A,'a_rx1'); A.wait_for_timeout(700); sh(A,'a_rx2')
     t=time.time()
     while time.time()-t<150 and A.evaluate("TABLE.V?.st")!='done': bot(A); A.wait_for_timeout(120)
     print('oddiy raqib oʻyini',A.evaluate("TABLE.V?.st")); A.wait_for_timeout(1300); sh(A,'a_softend'); A.evaluate("document.querySelector('#dlg [data-a=home]').click()")
     # stol: rozilik bilan video
-    A.evaluate("NET.do('mk',{n:2,deal:7,open:0}).then(r=>{window.rid=r.id;TABLE.enter(r.id)})"); A.wait_for_function("window.rid&&TABLE.V?.id"); rid=A.evaluate("rid"); B.evaluate(f"TABLE.enter('{rid}')"); A.wait_for_function("TABLE.V.seats.length===2"); A.wait_for_timeout(300); sh(A,'a_lobby'); A.click('[data-l=go]'); B.wait_for_selector('#hd'); A.wait_for_selector('#hd'); A.wait_for_timeout(500)
+    A.evaluate("NET.do('mk',{n:2,deal:7,open:0}).then(r=>{window.rid=r.id;TABLE.enter(r.id)})"); A.wait_for_function("window.rid&&TABLE.V?.id"); rid=A.evaluate("rid"); B.evaluate(f"TABLE.enter('{rid}')"); A.wait_for_function("TABLE.V.seats.length===2"); A.wait_for_timeout(300); sh(A,'a_lobby'); A.click('[data-l=go]'); wait2(A); [q.evaluate("TABLE.D.send({a:'ready'})") for q in (A,B)]; B.wait_for_selector('#hd'); A.wait_for_selector('#hd'); A.wait_for_timeout(500)
     A.click('[data-t=cam]'); B.wait_for_selector('#askc'); B.wait_for_timeout(300); sh(B,'a_ask'); print('rozilikkacha B ga video',B.evaluate("document.querySelectorAll('#vbg video').length")); B.click('#askc [data-k=v]')
     for q,n in((A,'A'),(B,'B')):
         try: q.wait_for_function("[...document.querySelectorAll('#vbg video')].some(v=>v.videoWidth>0)",timeout=20000); print('✓ fon video',n)

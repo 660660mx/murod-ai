@@ -1,6 +1,21 @@
 /* Ovoz va video: 8 tagacha odam qurilmalar orasida toʻgʻridan-toʻgʻri, koʻp boʻlsa media server orqali */
 (function () {
 'use strict';
+/* Zaxira yoʻl: ikki telefon toʻgʻridan-toʻgʻri ulana olmasa, ovoz (va mayda kadrlar) oʻz serverimiz orqali boradi */
+const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); }, un64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const mu = x => { const s = x < 0 ? 128 : 0; x = Math.min(1, Math.abs(x)); return s | Math.round(Math.log(1 + 255 * x) / Math.log(256) * 127); }, unmu = b => { const m = (b & 127) / 127, v = (Math.pow(256, m) - 1) / 255; return b & 128 ? -v : v; };
+let AC; const ctx = () => { AC ||= new AudioContext(); if (AC.state !== 'running') AC.resume().catch(() => { }); return AC; };
+const RATE = 12000, WK = `registerProcessor('cap', class extends AudioWorkletProcessor { constructor() { super(); this.b = []; this.k = 0; } process(i) { const x = i[0][0]; if (x) { const r = sampleRate / ${RATE}; for (; this.k < x.length; this.k += r) this.b.push(x[this.k | 0]); this.k -= x.length; if (this.b.length >= ${RATE / 5}) { this.port.postMessage(Float32Array.from(this.b)); this.b = []; } } return true; } })`;
+class Mic {                                      // mikrofonni 200 ms boʻlaklarga boʻladi
+  constructor(track, out) { this.on = true; (async () => { const c = ctx(); if (!c.wk) { const u = URL.createObjectURL(new Blob([WK], { type: 'text/javascript' })); c.wk = c.audioWorklet.addModule(u); } await c.wk; if (!this.on) return; this.s = c.createMediaStreamSource(new MediaStream([track])); this.n = new AudioWorkletNode(c, 'cap', { numberOfOutputs: 1 }); this.g = c.createGain(); this.g.gain.value = 0; this.s.connect(this.n).connect(this.g).connect(c.destination); let q = 0; this.n.port.onmessage = e => { const x = e.data; let m = 0; for (const v of x) m += v * v; q = Math.sqrt(m / x.length) < .004 ? q + 1 : 0; if (q > 4) return; const o = new Uint8Array(x.length); for (let i = 0; i < x.length; i++) o[i] = mu(x[i]); out(b64(o)); }; })().catch(e => console.warn('mic', e)); }
+  stop() { this.on = false; this.s?.disconnect(); this.n?.disconnect(); this.g?.disconnect(); }
+}
+class Ear {                                      // kelgan boʻlaklarni ketma-ket, uzilishsiz ijro etadi
+  constructor(change) { this.d = ctx().createMediaStreamDestination(); this.t = 0; this.c = document.createElement('canvas'); this.c.width = this.c.height = 240; this.vt = null; this.change = change; }
+  audio(s) { const c = ctx(), u = un64(s), b = c.createBuffer(1, u.length, RATE), x = b.getChannelData(0); for (let i = 0; i < u.length; i++) x[i] = unmu(u[i]); const n = c.createBufferSource(); n.buffer = b; n.connect(this.d); const now = c.currentTime; if (this.t < now + .02) this.t = now + .22; if (this.t > now + 1.2) return; n.start(this.t); this.t += b.duration; }
+  video(s, st) { const im = new Image(); im.onload = () => { this.c.getContext('2d').drawImage(im, 0, 0, 240, 240); if (!this.vt) { this.vt = this.c.captureStream(8).getVideoTracks()[0]; st.addTrack(this.vt); this.change(); } clearTimeout(this.vx); this.vx = setTimeout(() => this.noVideo(st), 4000); }; im.src = 'data:image/webp;base64,' + s; }
+  noVideo(st) { if (this.vt) { st.removeTrack(this.vt); this.vt.stop(); this.vt = null; this.change(); } }
+}
 function peer({ caller, ice, signal, onTrack, onState }) {
   const pc = new RTCPeerConnection({ iceServers: ice }), wanted = { audio: null, video: null }, slots = {}, waiting = [];
   const setTrack = async (k, tr) => { wanted[k] = tr; await slots[k]?.sender.replaceTrack(tr); };
@@ -8,9 +23,10 @@ function peer({ caller, ice, signal, onTrack, onState }) {
   pc.onicecandidate = e => e.candidate && signal({ ice: e.candidate }); pc.ontrack = e => onTrack(e.track);
   pc.onconnectionstatechange = () => { onState?.(pc.connectionState); if (pc.connectionState === 'failed') caller ? offer(true) : signal({ restart: true }); };
   const handle = async m => {
+    if (m.hi) { if (caller && pc.localDescription && !pc.remoteDescription) signal({ sdp: pc.localDescription }); return; }
     if (m.restart && caller && pc.signalingState === 'stable') return offer(true);
     if (m.sdp) {
-      if (m.sdp.type !== (caller ? 'answer' : 'offer')) return; await pc.setRemoteDescription(m.sdp); for (const c of waiting.splice(0)) await pc.addIceCandidate(c); if (caller) return;
+      if (m.sdp.type !== (caller ? 'answer' : 'offer') || caller && pc.signalingState !== 'have-local-offer') return; await pc.setRemoteDescription(m.sdp); for (const c of waiting.splice(0)) await pc.addIceCandidate(c); if (caller) return;
       for (const x of pc.getTransceivers()) { const k = x.receiver.track.kind; slots[k] = x; x.direction = 'sendrecv'; await x.sender.replaceTrack(wanted[k]); } await pc.setLocalDescription(); signal({ sdp: pc.localDescription });
     } else if (m.ice) { if (pc.remoteDescription) await pc.addIceCandidate(m.ice); else waiting.push(m.ice); }
   };
@@ -23,21 +39,40 @@ self.RTC = class {
   async ice() { return this.is ||= NET.do('ice').then(r => r.ice || [{ urls: 'stun:stun.l.google.com:19302' }]); }
   async ensure(id) {
     if (this.p.has(id)) return this.p.get(id); const ice = await this.ice(); if (this.p.has(id)) return this.p.get(id); const s = new MediaStream(); this.st.set(id, s);
-    const x = peer({ caller: this.me < id, ice, signal: d => this.send(id, d), onTrack: k => { s.getTracks().filter(o => o.kind === k.kind).forEach(o => s.removeTrack(o)); s.addTrack(k); k.onunmute = k.onmute = () => this.change(); this.play(id); this.change(); }, onState: v => { if (v === 'closed') this.drop(id); } });
+    const sid = Math.random().toString(36).slice(2, 10), x = peer({ caller: this.me < id, ice, signal: d => this.send(id, { ...d, s: sid }), onTrack: k => { s.getTracks().filter(o => o.kind === k.kind).forEach(o => s.removeTrack(o)); s.addTrack(k); k.onunmute = k.onmute = () => this.change(); this.play(id); this.change(); }, onState: v => { if (v === 'closed' && this.p.get(id) === x) this.drop(id); this.route(id); } });
+    x.sid = sid; x.t0 = Date.now(); x.tm = setTimeout(() => this.route(id), 6500); if (this.me > id) this.send(id, { hi: 1, s: sid });
     this.p.set(id, x); x.setTrack('audio', this.tr.audio); x.setTrack('video', this.tr.video); return x;
   }
   play(id) { let a = this.au?.get(id); if (!a) { (this.au ||= new Map()).set(id, a = new Audio()); a.autoplay = true; } a.srcObject = this.st.get(id); a.play().catch(() => { }); }
-  async sync(ids) { for (const i of ids) if (i !== this.me && !this.p.has(i)) { await this.ensure(i); if (this.me > i) this.send(i, { hi: 1 }); } for (const i of [...this.p.keys()]) if (!ids.includes(i)) this.drop(i); }
-  async got(id, d) { if (d.bye) return this.drop(id); (await this.ensure(id)).receive(d); }
-  drop(id) { this.p.get(id)?.close(); this.p.delete(id); this.st.delete(id); const a = this.au?.get(id); if (a) { a.srcObject = null; this.au.delete(id); } this.change(); }
+  async sync(ids) { for (const i of ids) if (i !== this.me && !this.p.has(i)) await this.ensure(i); for (const i of [...this.p.keys()]) if (!ids.includes(i)) this.drop(i); }
+  /* boshqa telefon qayta ulangan boʻlsa (yangi s), ulanish yangidan quriladi */
+  async got(id, d) {
+    if (d.bye) return this.drop(id); let x = await this.ensure(id); if (d.au || d.vi) return this.hear(id, x, d); if (d.s && x.rs && x.rs !== d.s) { this.drop(id); x = await this.ensure(id); } if (d.s) x.rs = d.s; x.receive(d);
+  }
+  /* 6 soniyada ulanmasa yoki uzilsa: zaxira yoʻl; ulangach yana toʻgʻridan-toʻgʻri */
+  bad(x) { const s = x.pc.connectionState; return s !== 'connected' && (s === 'failed' || s === 'disconnected' || Date.now() - x.t0 > 6000) || self.RELAY_ONLY; }
+  back(id, x) { if (!x.ear || this.bad(x)) return; const e = x.ear, st = this.st.get(id); x.ear = null; clearTimeout(e.vx); if (!st) return; st.getTracks().forEach(o => st.removeTrack(o)); e.vt?.stop(); x.pc.getReceivers().forEach(r => r.track && st.addTrack(r.track)); this.play(id); this.change(); }
+  route() {
+    for (const [i, x] of this.p) this.back(i, x);
+    const L = [...this.p].filter(([, x]) => this.bad(x)).map(([i]) => i); this.rl = L; if (this.mk && (!L.length || this.mk.tr !== this.tr.audio)) { this.mk.stop(); this.mk = null; }
+    if (L.length && this.tr.audio && !this.mk) { this.mk = new Mic(this.tr.audio, au => { for (const i of this.rl) this.send(i, { au }); }); this.mk.tr = this.tr.audio; }
+    if (L.length && this.tr.video) { if (!this.vk || this.vk.tr !== this.tr.video) { this.vstop(); const v = document.createElement('video'), c = document.createElement('canvas'); v.muted = v.playsInline = true; v.srcObject = new MediaStream([this.tr.video]); v.play().catch(() => { }); c.width = c.height = 240; const T = setInterval(() => { if (!v.videoWidth || !this.rl.length) return; const k = Math.min(v.videoWidth, v.videoHeight); c.getContext('2d').drawImage(v, (v.videoWidth - k) / 2, (v.videoHeight - k) / 2, k, k, 0, 0, 240, 240); const s = c.toDataURL('image/webp', .45).split(',')[1]; if (s.length < 19000) for (const i of this.rl) this.send(i, { vi: s }); }, 280); this.vk = { tr: this.tr.video, stop() { clearInterval(T); v.srcObject = null; } }; } } else this.vstop();
+  }
+  vstop() { this.vk?.stop(); this.vk = null; }
+  hear(id, x, d) { if (x.pc.connectionState === 'connected' && !self.RELAY_ONLY) return; const st = this.st.get(id); if (!st) return; if (!x.ear) { x.ear = new Ear(() => this.change()); if (d.au || !st.getAudioTracks().length) { st.getAudioTracks().forEach(o => st.removeTrack(o)); st.addTrack(x.ear.d.stream.getAudioTracks()[0]); this.play(id); } } if (d.au) { x.ear.audio(d.au); this.lv ||= new Map(); this.lv.set(id, Date.now()); } if (d.vi) x.ear.video(d.vi, st); }
+  /* tarmoq uzilib ulandi: mikrofon yoniq qoladi, ulanishlar yangilanadi */
+  reset() { for (const i of [...this.p.keys()]) this.drop(i); }
+  drop(id) { clearTimeout(this.p.get(id)?.tm); this.p.get(id)?.close(); this.p.delete(id); this.st.delete(id); const a = this.au?.get(id); if (a) { a.srcObject = null; this.au.delete(id); } this.change(); }
   async grab(k) { try { return (await navigator.mediaDevices.getUserMedia(k === 'audio' ? { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } } : { video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 320 }, frameRate: { ideal: 20 } } })).getTracks()[0]; } catch { APP.toast(t('noMic')); return null; } }
   async set(k, on) {
     if (on) { this.tr[k]?.stop(); this.tr[k] = await this.grab(k); if (!this.tr[k]) return false; } else { this.tr[k]?.stop(); this.tr[k] = null; }
-    for (const x of this.p.values()) await x.setTrack(k, this.tr[k]); this.change(); return on;
+    for (const x of this.p.values()) await x.setTrack(k, this.tr[k]); this.route(); this.change(); return on;
   }
   local() { return this.tr.video ? new MediaStream([this.tr.video]) : null; }
   hasVideo(id) { return !!this.st.get(id)?.getVideoTracks().some(x => !x.muted && x.readyState === 'live'); }
-  close() { for (const i of [...this.p.keys()]) { this.send(i, { bye: 1 }); this.drop(i); } for (const k of ['audio', 'video']) { this.tr[k]?.stop(); this.tr[k] = null; } }
+  /* kim gapiryapti: 0..1 */
+  async levels() { const o = {}; for (const [i, x] of this.p) { if (x.pc.connectionState !== 'connected') { if (Date.now() - (this.lv?.get(i) || 0) < 500) o[i] = .3; continue; } try { (await x.pc.getStats()).forEach(r => { if (r.type === 'inbound-rtp' && r.kind === 'audio') o[i] = r.audioLevel || 0; }); } catch { } } return o; }
+  close() { this.mk?.stop(); this.mk = null; this.vstop(); for (const i of [...this.p.keys()]) { this.send(i, { bye: 1 }); this.drop(i); } for (const k of ['audio', 'video']) { this.tr[k]?.stop(); this.tr[k] = null; } }
 };
 /* Katta stol va davra: bitta ulanish media serverga. kerakli odamlargina eshitiladi/koʻrinadi */
 self.SFU = class extends self.RTC {
@@ -63,7 +98,7 @@ self.SFU = class extends self.RTC {
     (r.tracks || []).forEach((o, j) => { const e = add.find(x => x[1].n === o.trackName && x[1].s === o.sessionId) || add[j]; if (o.errorCode || !e) return; this.sub.set(e[0], { ...e[1], mid: o.mid }); this.byMid.set(o.mid, e[1]); });
     if (r.requiresImmediateRenegotiation) { await this.pc.setRemoteDescription(r.sessionDescription); await this.pc.setLocalDescription(await this.pc.createAnswer()); await this.api('reneg', { sd: this.pc.localDescription }); }
   }); }
-  async sync() { } drop(id) { this.info.delete(id); this.p.delete(id); this.st.delete(id); const a = this.au?.get(id); if (a) { a.srcObject = null; this.au.delete(id); } this.pull(); this.change(); }
+  async sync() { } route() { } async levels() { return {}; } drop(id) { this.info.delete(id); this.p.delete(id); this.st.delete(id); const a = this.au?.get(id); if (a) { a.srcObject = null; this.au.delete(id); } this.pull(); this.change(); }
   close() { this.dead = true; for (const k of ['audio', 'video']) { this.tr[k]?.stop(); this.tr[k] = null; } this.pc?.close(); this.pc = null; for (const a of this.au?.values() || []) a.srcObject = null; }
 };
 })();

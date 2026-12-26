@@ -42,7 +42,7 @@ const FEE = [[2, 50], [4, 20], [8, 8], [10, 5], [16, 3], [32, 1.5]];
 const feePct = n => { for (const [k, p] of FEE) if (n <= k) return p; return Math.round(4800 / n) / 100; };
 const PRIZE = [60, 30, 10];
 const DAILY = [500, 700, 900, 1000, 1200, 1500, 3000];
-const TASKS = [['play', 3, 300], ['win', 2, 500], ['big', 1, 300]];
+const TASKS = [['play', 3, 300], ['win', 2, 500], ['big', 1, 300], ['inv', 1, 1000]];
 const refSum = n => n <= 0 ? 0 : n === 1 ? 10000 : n === 2 ? 25000 : n === 3 ? 40000 : n === 4 ? 45000 : n * 10000;
 const BOOST = { n: 200, s: 20, max: 1000 };    // kunlik reytingga ⭐ ball: 200 ball = 20 yulduz, kuniga koʻpi 1000
 const ECO = { start: 10000, free: 500, vip: 10000, org: 30 };

@@ -34,7 +34,7 @@ with sync_playwright() as p:
     for q in (A,B,C): q.evaluate("document.querySelector('[data-k=end]')?.click()")
     # 12 kishilik stol, media server, yulduz stoli shakli
     A.evaluate("Object.assign(STORE.last,{on:1,cur:'s',team:0,n:4,stake:50});APP.go('create')"); A.wait_for_timeout(300); A.evaluate("document.querySelector('#view').scrollTop=9999"); sh(A,'n_create')
-    A.evaluate("Object.assign(STORE.last,{on:1,cur:'b',team:0,n:12,deal:5,packs:3,stake:0,mode:'single',pct:70});APP.go('create')"); A.click('#start'); A.wait_for_selector('.lb1'); A.click('[data-l=inv]'); A.wait_for_selector('#dlg [data-i]'); A.wait_for_timeout(200); sh(A,'n_tinv'); A.click(f'#dlg [data-i="{ids[1]}"]'); B.wait_for_selector('#dlg [data-a=y]'); B.click('#dlg [data-a=y]'); B.wait_for_selector('.lb1'); A.click('#dlg [data-x]'); A.click('[data-l=fill]'); A.wait_for_timeout(500); sh(A,'n_lobby'); A.click('[data-l=go]'); A.wait_for_selector('#hd'); A.wait_for_timeout(700)
+    A.evaluate("Object.assign(STORE.last,{on:1,cur:'b',team:0,n:12,deal:5,packs:3,stake:0,mode:'single',pct:70});APP.go('create')"); A.click('#start'); A.wait_for_selector('.lb1'); A.click('[data-l=inv]'); A.wait_for_selector('#dlg [data-i]'); A.wait_for_timeout(200); sh(A,'n_tinv'); A.click(f'#dlg [data-i="{ids[1]}"]'); B.wait_for_selector('#dlg [data-a=y]'); B.click('#dlg [data-a=y]'); B.wait_for_selector('.lb1'); A.click('#dlg [data-x]'); A.click('[data-l=fill]'); A.wait_for_timeout(500); sh(A,'n_lobby'); A.click('[data-l=go]'); A.wait_for_function('TABLE.V.rd'); [q.evaluate("TABLE.D.send({a:'ready'})") for q in (A,B)]; A.wait_for_selector('#hd'); A.wait_for_timeout(700)
     A.click('[data-t=cam]'); B.wait_for_selector('#askc'); B.click('#askc [data-k=v]')
     try: B.wait_for_function("[...document.querySelectorAll('#vbg video')].some(v=>v.videoWidth>0)",timeout=20000); print('✓ 12 kishilik stolda video (SFU)')
     except Exception: print('✗ katta stolda video kelmadi')
@@ -43,7 +43,7 @@ with sync_playwright() as p:
     B.wait_for_function("TABLE.V.v.turn===TABLE.V.me",timeout=120000); B.wait_for_timeout(1500); sh(B,'n_sec'); t=time.time(); B.wait_for_function("document.querySelector('#ms.hot')"); sh(B,'n_hot'); B.wait_for_function("TABLE.V.v.turn!==TABLE.V.me",timeout=20000); print('navbat oʻtdi, %.1f s'%(time.time()-t+1.5))
     A.evaluate("TABLE.D.quit()"); B.evaluate("TABLE.D.quit()"); A.reload(); A.wait_for_function('NET.ok'); 
     # mashq: 15 soniya va kuchli bot
-    A.evaluate("Object.assign(STORE.last,{on:0,team:0,n:2,packs:1,deal:5,stake:0,level:'pct',pct:100});APP.go('create')"); A.click('#start'); A.wait_for_selector('#hd'); A.wait_for_function("TABLE.V.v.turn===0"); A.wait_for_timeout(400); sh(A,'n_local'); t=time.time(); A.wait_for_function("TABLE.V.v.turn!==0||TABLE.V.v.phase!=='play'",timeout=20000); print('mashqda oʻtdi %.1f s'%(time.time()-t+.4)); A.wait_for_function("TABLE.V.v.turn===0||TABLE.V.v.phase!=='play'",timeout=10000); print('bot yurdi')
+    A.evaluate("Object.assign(STORE.last,{on:0,team:0,n:2,packs:1,deal:5,stake:0,level:'pct',pct:100});APP.go('create')"); A.click('#start'); A.wait_for_selector('#hd'); A.wait_for_function("TABLE.V.v.turn===0"); A.wait_for_timeout(400); sh(A,'n_local'); t=time.time(); A.wait_for_function("TABLE.V.v.turn!==0||TABLE.V.v.phase!=='play'",timeout=35000); print('mashqda oʻtdi %.1f s'%(time.time()-t+.4)); A.wait_for_function("TABLE.V.v.turn===0||TABLE.V.v.phase!=='play'",timeout=10000); print('bot yurdi')
     A.click('[data-t=mus]'); A.wait_for_timeout(300)
     import wave
     fs=[]

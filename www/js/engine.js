@@ -66,10 +66,16 @@ class Game {
     return rankOf(c) === RQ || rankOf(c) === rankOf(this.top) && this.wild === null || suitOf(c) === this.suit;
   }
   legalCards(i = this.turn) { return this.p[i].hand.filter(c => this.legal(c)); }
-  /* «1 ta qoldi» */
-  say(i) {                                      // istalgan payt bosiladi; qoʻlda 1 ta boʻlmasa +2
+  /* Navbatidan tashqari yurish, olish yoki pas: 1 ta jarima karta, karta qoʻlda qoladi */
+  early(i) {
+    if (this.phase !== 'play' || !this.active(i) || i === this.turn) return false;
+    this.p[i].fl = (this.p[i].fl || 0) + 1; if (this.unsaid === i) this.unsaid = null; if (this.said === i) this.said = null; this.take(i, 1, 'early'); return true;
+  }
+  /* «1 ta qoldi»: 2 ta karta bilan oʻz navbatida (yurishdan oldin) yoki yurib boʻlib 1 ta qolganda. Yolgʻon boʻlsa: oʻz navbatida +2, navbatsiz +1 */
+  say(i) {
     if (this.phase !== 'play' || !this.active(i)) return false;
-    if (this.p[i].hand.length !== 1) { this.emit('false', { i }); if (i === this.turn) this.foul(i, 'false'); else this.take(i, 2, 'false'); return false; }
+    if (i === this.turn && this.p[i].hand.length === 2 && this.legalCards(i).length) { if (this.pre !== i) { this.pre = i; this.emit('say', { i }); } return true; }
+    if (this.p[i].hand.length !== 1) { this.emit('false', { i }); if (i === this.turn) this.foul(i, 'false'); else { this.p[i].fl = (this.p[i].fl || 0) + 1; this.take(i, 1, 'false'); } return false; }
     if (this.unsaid === i) this.unsaid = null; if (this.said === i) return true;
     this.said = i; this.emit('say', { i }); return true;
   }
@@ -99,6 +105,16 @@ class Game {
     }
     return { ok: 1 };
   }
+  /* Tugma istalgan payt bosiladi. Navbatsiz: +1. Oʻz navbatida qoidaga xilof: +2 */
+  act(i, a, c, suit) {
+    if (this.phase !== 'play' || !this.active(i)) return { err: 'turn' };
+    if (a === 'say') return this.say(i) ? { ok: 1 } : { err: 'false' };
+    if (a === 'play' && !this.p[i].hand.includes(c)) return { err: 'card' };
+    if (i !== this.turn) { this.early(i); return { err: 'early' }; }
+    const r = a === 'play' ? this.play(i, c, suit) : a === 'draw' ? this.draw(i) : this.pass(i);
+    if (r.err === 'drew' || r.err === 'pass') { this.foul(i, 'wrong'); return { err: 'illegal' }; }
+    return r;
+  }
   play(i, c, suit) {
     if (this.phase !== 'play' || i !== this.turn) return { err: 'turn' };
     const h = this.p[i].hand, k = h.indexOf(c); if (k < 0) return { err: 'card' };
@@ -115,7 +131,7 @@ class Game {
     this.wild = null; this.cover = false; this.drew = false; this.stuck = 0; this.coverN = 0;
     if (r === RQ) this.wild = suit ?? this.bestSuit(i);
     this.emit('play', { i, c, suit: this.wild });
-    if (h.length === 1) this.unsaid = i;
+    if (h.length === 1) { if (this.pre === i) this.said = i; else this.unsaid = i; } this.pre = null;
     const last = h.length === 0, two = this.nActive === 2;
     if (r === R7 || isKS(c)) this.pend = { k: r === R7 ? 7 : 13, n: (this.pend ? this.pend.n : 0) + (r === R7 ? 2 : 4) };
     if (r === R10 && !two) { this.dir = -this.dir; this.emit('dir', {}); }
@@ -151,7 +167,7 @@ class Game {
     this.checkSaid(i); this.emit('pass', { i }); this.go(); return { ok: 1 };
   }
   go() {
-    this.mv++;
+    this.mv++; this.pre = null;
     this.drew = false; this.cover = false; this.coverN = 0;
     if (this.stuck > this.nActive * 2) {        // hech kim yura olmaydi: eng kam ochkoli yutadi
       let b = -1; this.p.forEach((q, i) => { if (this.active(i) && (b < 0 || sum(q.hand) < sum(this.p[b].hand))) b = i; });

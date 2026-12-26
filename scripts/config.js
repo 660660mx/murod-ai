@@ -1,5 +1,5 @@
 /* Yigʻishdan oldin: node scripts/config.js [game|admin]. Muhit: SERVER_URL, GOOGLE_CLIENT_ID, BUILD_NUMBER */
-const fs = require('fs'), app = process.argv[2] || 'game', url = (process.env.SERVER_URL || '').trim().replace(/\/$/, ''), n = parseInt(process.env.BUILD_NUMBER || '1', 10) || 1;
+const fs = require('fs'), app = process.argv[2] || 'game', url = (process.env.SERVER_URL || '').trim().replace(/\/$/, ''), n = (parseInt(process.env.BUILD_NUMBER || '1', 10) || 1) + (parseInt(process.env.VERSION_OFFSET || '0', 10) || 0);
 if (url && !/^https:\/\/[a-z0-9.-]+$/i.test(url)) { console.error('SERVER_URL xato: https://go108.ISM.workers.dev koʻrinishida boʻlsin'); process.exit(1); }
 if (!url) console.warn(app === 'admin' ? 'DIQQAT: SERVER_URL yoʻq, admin panel ishlamaydi' : 'DIQQAT: SERVER_URL yoʻq, faqat mashq oʻyini ishlaydi');
 const out = app === 'admin' ? 'dist-admin' : 'dist'; fs.cpSync(app === 'admin' ? 'admin' : 'www', out, { recursive: true });

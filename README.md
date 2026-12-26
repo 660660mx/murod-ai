@@ -1,4 +1,4 @@
-# 108 GO 1.2
+# 108 GO 1.3
 Sinash: `npm test`. Server: `cd server && npm i && npm run dev`, soʻng `node test/server.js`. Google xizmatlari soxta serverda: `node test/mock.cjs FAYL`, `wrangler dev --port 8788 --env-file FAYL`, `node test/google.js`, `python3 test/ui3.py`. 1.2 yangiliklari: `python3 test/ui12.py`, `python3 test/admin12.py`.
 
 ## Codemagic
@@ -33,3 +33,4 @@ Imzo belgisi (sir emas): SHA-1 `EC:1A:AE:0B:08:20:35:E7:9E:BE:97:5F:94:75:A4:3E:
 
 ## Google Play mahsulotlari
 In-app products: stars_55, stars_165, stars_560, stars_1900, stars_6800, stars_20000, stars_34000. Subscription: vip_month. Narxini siz Play Console da qoʻyasiz: taklif 0.99, 2.99, 9.99, 29.99, 99.99, 299, 499.99 dollar.
+1.3 sinovi (4 telefon): `python3 test/ui13.py`.
