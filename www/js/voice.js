@@ -63,11 +63,13 @@ const seen = e => { const r = e.getBoundingClientRect(); return r.width > 4 && r
 function labels() { const o = new Map(); for (const e of box().querySelectorAll('button,a.btn')) { if (e.matches(NO) || e.closest('#hd') || !seen(e) || $('#dlg').hidden && e.closest('#dlg')) continue; const w = e.querySelector('.rt b,.ds'), L = [e.getAttribute('aria-label'), w?.textContent, e.textContent]; for (const s of L) { const p = s && plain(s); if (!p || p.length > 34 || p.split(' ').length > 4 || /^\d+$/.test(p) || p.length < 3) continue; if (!o.has(p)) o.set(p, []); if (!o.get(p).includes(e)) o.get(p).push(e); } } return o; }
 const mode = () => $('#dlg .rng') ? 'ring' : !$('#dlg').hidden ? $('#dlg .su4') ? 'suit' : $('#dlg input') ? 'code' : 'dlg' : TABLE.open ? 'table' : /^(priv|tours)$/.test(APP.page) ? 'code' : 'menu';
 const FILL = { uz: ['tashlayman', 'yuraman', "qo'yaman", 'yur', 'tashla'], ru: ['хожу', 'кладу', 'ставлю', 'моя'], en: ['of', 'i', 'play', 'the', 'put', 'my', 'card'] };
+/* ketma-ket yurish: «8 qora, 8 chir, dama, qora boʻlsin». WILD – dama aytgan rangni bildiradigan soʻzlar */
+const WILD = { uz: ["bo'lsin", "bo'ladi"], ru: ['будет', 'пусть', 'масть', 'заказываю'], en: ['suit', 'make', 'it', 'be', 'let'] }, SEP = { uz: ['keyin', 'va', 'yana', 'ustiga'], ru: ['потом', 'затем', 'и'], en: ['then', 'and'] };
 const TBL = ['draw', 'pass', 'one', 'surrender', 'tip', 'dotip', 'mic', 'cam', 'hang', 'chat', 'music', 'stickers', 'invite', 'sort', 'again', 'next', 'ready', 'start', 'yes', 'no', 'off', 'back'];
 function words() {
   const w = W[eng.l], m = mode(), o = [], nums = () => o.push(...Object.values(w.n).flat()), cm = L => L.forEach(k => o.push(...w.c[k]));
   if (m === 'ring') o.push(...w.call.y, ...w.call.n); else {
-    if (m === 'table' || m === 'suit') { for (const r of w.r) for (const a of r) { o.push(a); if (m === 'table') for (const s of w.s) for (const b of s.slice(0, 4)) o.push(a + ' ' + b); } for (const s of w.s) o.push(...s); o.push(...FILL[eng.l]); cm(TBL); }
+    if (m === 'table' || m === 'suit') { for (const r of w.r) for (const a of r) { o.push(a); if (m === 'table') for (const s of w.s) for (const b of s.slice(0, 4)) o.push(a + ' ' + b); } for (const s of w.s) o.push(...s); o.push(...FILL[eng.l], ...WILD[eng.l], ...SEP[eng.l]); for (const s of w.s) for (const b of s.slice(0, 2)) o.push(eng.l === 'ru' ? 'пусть будет ' + b : eng.l === 'en' ? 'make it ' + b : b + " bo'lsin"); cm(TBL); }
     else if (m === 'menu') { cm(Object.keys(w.c)); nums(); }
     else { cm(['yes', 'no', 'off', 'back', 'enter', 'clear', 'ready', 'start', 'home', 'mktour', 'up', 'down']); nums(); if (m === 'code') for (const x of Object.values(w.l)) o.push(...x); }
     if (m !== 'table') o.push(...w.o); for (const k of labels().keys()) o.push(k);
@@ -81,12 +83,22 @@ function card(T, w, f) {
   T = T.filter(x => !f.includes(x)); let r = null, s = [], i = 0; while (i < T.length) { const a = at(T, i, w.r), b = at(T, i, w.s); if (a && r === null && (!b || a.n >= b.n)) { r = a.k; i += a.n; } else if (b && s.length < 2) { s.push(b.k); i += b.n; } else return null; }
   return r === null && !s.length ? null : { r, s };
 }
+function cards(T, w, l) {
+  const sk = [...FILL[l], ...SEP[l]], wl = WILD[l], out = []; T = T.filter(x => !sk.includes(x) || wl.includes(x)); let i = 0, mark = false;
+  while (i < T.length) {
+    if (wl.includes(T[i])) { const p = out.at(-1); if (p?.r === 6 && p.s.length === 1 && p.late) { p.w = p.s.pop(); } else mark = true; i++; continue; }
+    let c = null; for (const k of ['one', 'draw', 'pass']) for (const v of w.c[k]) { const q = v.split(' '); if (q.every((x, j) => T[i + j] === x) && (!c || q.length > c.n)) c = { k, n: q.length }; } if (c) { out.push({ a: c.k }); i += c.n; mark = false; continue; }
+    const a = at(T, i, w.r), b = at(T, i, w.s); if (a && (!b || a.n >= b.n)) { out.push({ r: a.k, s: [] }); i += a.n; mark = false; continue; }
+    if (!b) return null; const p = out.at(-1); if (!p || p.a) return null; if (p.r === 6) { if (mark && p.w === undefined) p.w = b.k; else if (!p.s.length) { p.s.push(b.k); p.late = 1; } else if (p.w === undefined) p.w = b.k; else return null; } else if (p.s.length) return null; else p.s.push(b.k); mark = false; i += b.n;
+  }
+  return out.length > 1 || out[0]?.w !== undefined ? out : null;
+}
 function num(T, w) { let a = 0, c = 0, any = false; const M = new Map(Object.entries(w.n).flatMap(([k, v]) => v.map(x => [x, +k]))); for (const x of T) { const n = M.get(x); if (n === undefined) return null; any = true; if (n >= 1000) { a += (c || 1) * n; c = 0; } else if (n === 100) c = (c || 1) * 100; else c += n; } return any ? a + c : null; }
 function understand(r, l, m) {
   const w = W[l]; let T = []; for (const x of r.result || []) { if (x.word === '[unk]') { if (x.end - x.start > .32) return null; continue; } T.push(x); } if (!T.length) return null;
   const low = Math.min(...T.map(x => x.conf)), txt = T.map(x => x.word).join(' '), K = txt.split(' '); T = K; const has = L => L.includes(txt), o = (a, x = {}, need = .55) => low >= need ? { a, txt, ...x } : { a: 'low', txt };
   if (m === 'ring') return has(w.call.y) ? o('cy') : has(w.call.n) ? o('cn') : null;
-  if (m === 'table' || m === 'suit') { const c = card(T, w, FILL[l]); if (c && (m === 'suit' ? c.r === null && c.s.length === 1 : c.r !== null && (c.s.length < 2 || c.r === 6))) return o('card', c, .42); }
+  if (m === 'table' || m === 'suit') { const c = card(T, w, FILL[l]); if (c && (m === 'suit' ? c.r === null && c.s.length === 1 : c.r !== null && (c.s.length < 2 || c.r === 6))) return o('card', c, .42); if (m === 'table') { const q = cards(K, w, l); if (q) return o('seq', { q }, .42); } }
   const L = labels().get(txt), ci = m === 'table' ? TBL : m === 'suit' ? ['no', 'off'] : Object.keys(w.c); for (const k of ci) if (w.c[k].includes(txt)) return o(k === 'one' && m !== 'table' ? 'one1' : k); if (L) return o('tap', { e: L[0] });
   const i = w.o.indexOf(txt); if (i >= 0) return o('nth', { i }); const oi = w.o.indexOf(K[0]); if (oi >= 0 && K.length > 1) { const A = labels().get(K.slice(1).join(' ')); if (A?.[oi]) return o('tap', { e: A[oi] }); }
   if (m === 'code') { let s = '', j = 0; const ls = Object.entries(w.l); while (j < K.length) { const n = num([K[j]], w), a = at(K, j, ls.map(x => x[1])); if (n !== null && n < 10) { s += n; j++; } else if (a) { s += ls[a.k][0]; j += a.n; } else { s = ''; break; } } if (s) return o('type', { s }); }
@@ -105,6 +117,19 @@ function run(c) {
       if (k === undefined && !c.s.length) return A.length ? t('vcWhich') : t('vcNo'); if (k === undefined && c.r === 6 && c.s.length === 1 && A.length === 1) { k = A[0]; w2 = c.s[0]; } if (k === undefined) return t('vcNo'); const id = v.hand.find(x => x % 36 === k);
       if (rankOf(id) === 6 && w2 === undefined && !v.pend && v.hand.length > 1) { const e = $(`#hd [data-c="${id}"]`); if (!e) return false; T.tap(id); if (mode() !== 'suit') T.tap(id); return true; } T.play(id, w2); return true;
     }
+    /* bir nechta karta: navbat oʻzida qolsa davom etadi (masalan 8 ustiga), xato boʻlsa oʻyin qoidasidagi jarima */
+    case 'seq': (async () => {
+      const wait = f => new Promise(ok => { const t0 = Date.now(), h = setInterval(() => { if (f() || Date.now() - t0 > 2600) { clearInterval(h); ok(f()); } }, 60); }), D0 = T.D; let done = 0;
+      for (const x of c.q) {
+        if (T.D !== D0 || !T.open || T.V?.v?.phase !== 'play') break; if (x.a === 'one') { T.act('say'); done++; continue; }
+        if (!T.mine()) { bar(t(done ? 'vcSeqT' : 'vcTurn'), 0); break; } if (x.a) { T.act(x.a, { m: 1 }); done++; await new Promise(z => setTimeout(z, 750)); continue; }
+        const H = T.V.v.hand, R = H.filter(k => rankOf(k) === x.r), U = [...new Set(R.map(k => k % 36))]; let id, w2 = x.w; if (x.s.length) id = R.find(k => suitOf(k) === x.s[0]); else if (U.length === 1) id = R[0]; else if (U.length) { const z = T.V.v, top = z.pile.at(-1), su = z.wild ?? suitOf(top); id = R.find(k => suitOf(k) === su) ?? R[0]; }
+        if (id === undefined && x.r === 6 && x.s.length && U.length === 1) { id = R[0]; w2 ??= x.s[0]; } if (id === undefined) { bar(t('vcNo') + ': ' + say({ a: 'card', r: x.r, s: x.s }), 0); break; }
+        const n = H.length; if (rankOf(id) === 6 && w2 === undefined && !T.V.v.pend && n > 1) { T.tap(id); if (mode() !== 'suit') T.tap(id); done++; break; }
+        T.play(id, w2); if (!await wait(() => T.V?.v && !T.V.v.hand.includes(id))) break; done++; S.buzz(15); if (c.q.indexOf(x) < c.q.length - 1) await wait(() => T.mine() || T.V?.v?.phase !== 'play');
+      }
+      VOICE.seqN = done; regram();
+    })(); return true;
     case 'draw': case 'pass': { if (!T.open) return false; const e = $(c.a === 'draw' ? '#ac' : '#ps'); return e && !e.disabled ? T.mine() ? click(e) : t('vcTurn') : false; }
     case 'one': return click($('#o1')); case 'surrender': if (!T.open) return false; T.back(); return true;
     case 'tip': return T.open ? (H14.toggle(), true) : go('home'); case 'dotip': return click($('#hp [data-do]'));
@@ -137,7 +162,7 @@ async function heard(pcm) {
     if (mode() !== m && m !== 'menu') return bar(); const o = run(c); VOICE.last.ms = Math.round(performance.now() - t0); bar(o === true ? '✓ ' + say(c) : typeof o === 'string' ? o : t('vcNow'), o === true ? 1 : 0); setTimeout(() => { if (!seg.on) regram(); }, 260);
   } finally { seg.lock = 0; }
 }
-const say = c => c.a === 'card' ? (c.r !== null ? C.RN[c.r] : '') + c.s.map(s => '♠♥♣♦'[s]).join(' → ') : c.a === 'type' ? c.s : c.txt;
+const say = c => c.a === 'seq' ? c.q.map(x => x.a ? t({ one: 'say1', draw: 'take', pass: 'pass' }[x.a]) : C.RN[x.r] + x.s.map(s => '♠♥♣♦'[s]).join('') + (x.w !== undefined ? '→' + '♠♥♣♦'[x.w] : '')).join(' · ') : c.a === 'card' ? (c.r !== null ? C.RN[c.r] : '') + c.s.map(s => '♠♥♣♦'[s]).join(' → ') : c.a === 'type' ? c.s : c.txt;
 
 /* ---------- 6. Koʻrinish ---------- */
 let bt; function bar(x, ok) {
@@ -164,7 +189,7 @@ async function teach() {
 }
 /* navbat sizda boʻlganda aytgan buyrugʻingiz suhbatdoshga ketmaydi; navbat oʻtgach suhbat davom etadi */
 function gate() { const R = TABLE.rtc; if (!R?.setHush) return; const h = st === 'on' && TABLE.open && !!TABLE.V?.v && TABLE.V.v.phase === 'play' && TABLE.V.v.turn === TABLE.V.me; if (R.hush !== h) R.setHush(h); }
-self.VOICE = { get on() { return st !== 'off'; }, toggle, gate, settings, start, stop, understand, card, num, run, mode, teach, fetchLang, last: null, fake: null, get st() { return st; }, get me() { return me; }, set me(x) { me = x; }, get eng() { return eng; }, cfg };
+self.VOICE = { cards, get on() { return st !== 'off'; }, toggle, gate, settings, start, stop, understand, card, num, run, mode, teach, fetchLang, last: null, fake: null, get st() { return st; }, get me() { return me; }, set me(x) { me = x; }, get eng() { return eng; }, cfg };
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-vc]'); if (!b) return; e.stopPropagation(); const [k, l] = b.dataset.vc.split(':');
   if (k === 'off' || k === 'tg') toggle(); if (k === 'l' && l !== cfg.l) { const w = st === 'on'; cfg.l = l; cfg.sel = 1; keep(); if (w) { stop(false); start(); } paint(); } if (k === 'g') { if (await fetchLang(l) && !have[cfg.l]) { cfg.l = l; cfg.sel = 1; keep(); paint(); } } if (k === 'd') { await del('m:' + l); have[l] = 0; if (eng?.l === l) { stop(); eng.kill(); eng = null; } paint(); }
