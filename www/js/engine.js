@@ -58,7 +58,7 @@ class Game {
       }
       const c = this.deck.pop(); this.p[i].hand.push(c); got.push(c);
     }
-    if (got.length) this.emit('take', { i, cards: got, why });
+    if (got.length) { const q = this.p[i]; q.tk = (q.tk || 0) + got.length; q.mx = Math.max(q.mx || this.o.deal, q.hand.length); if (why === 'draw' || why === 'cover') q.dr = (q.dr || 0) + 1; if (why === 'unsaid') q.uns = 1; this.emit('take', { i, cards: got, why }); }
     return got;
   }
   legal(c) {
@@ -126,7 +126,7 @@ class Game {
     if (h.length === 1 && this.unsaid === i) {  // aytmasdan oxirgi kartani yurdi
       this.emit('late', { i, c }); this.foul(i, 'unsaid'); return { err: 'unsaid' };
     }
-    this.mv++; this.p[i].tn = (this.p[i].tn || 0) + 1; h.splice(k, 1); this.pile.push(c); this.said = null; this.unsaid = null;
+    this.mv++; { const q = this.p[i], n = q.ct ||= Array(12).fill(0), s = suitOf(c); q.tn = (q.tn || 0) + 1; n[rankOf(c)]++; if (isKS(c)) n[9]++; n[s % 2 ? 11 : 10]++; } h.splice(k, 1); this.pile.push(c); this.said = null; this.unsaid = null;
     const r = rankOf(c);
     this.wild = null; this.cover = false; this.drew = false; this.stuck = 0; this.coverN = 0;
     if (r === RQ) this.wild = suit ?? this.bestSuit(i);

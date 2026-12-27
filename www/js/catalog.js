@@ -14,9 +14,22 @@ const PK = { s1: ['1f44b', '1f44d', '1f602', '1f60e', '1f44f', '1f60d', '1f64f',
 const RX = [['r1', '1f44f', 'x1'], ['r2', '1f525', 'x2'], ['r3', '1f451', 'x3'], ['r4', '1f91d', 'x4'], ['r5', '2615', 'x5'], ['r6', '1f345', 'x6'], ['r7', '1f45e', 'x7'], ['r8', '1f422', 'x8'], ['r9', '1f327', 'x9'], ['ra', '1f9ca', 'xa'], ['rb', '1f490', 'xb'], ['rc', '2764', 'xc'], ['rd', '1f48b', 'xd'], ['re', '1f498', 'xe'], ['rf', '1f388', 'xf']], RXP = 500;
 const GF = { g1: '1f339', g2: '1f9f8', g3: '1f382', g4: '1f3c6', g5: '1f981', g6: '1f3ce', g7: '1f40e', g8: '1f985', g9: '1f9a2', ga: '1f409', gb: '1f3f0', gc: '1f680' };
 const stOk = x => { const m = /^(s\d)-(\d{1,2})$/.exec(x); return !!m && !!PK[m[1]]?.[m[2]]; }, stF = x => { const [a, b] = String(x).split('-'); return PK[a]?.[b]; };
-/* 50 bosqichli missiya: borgan sari qiyin */
-function mis(L) { const k = ['m5', 'win', 'fast', 'clean', 'pts'][L % 5], n = L < 9 ? 2 : L < 26 ? 3 : L < 42 ? 4 : 5, long = L % 10 === 0; return { L, n, pct: Math.min(100, 10 + Math.round(L * 1.85 / 5) * 5), deal: L % 5 === 0 ? 7 : 5 + (L > 20 ? 1 : 0), k: long ? 'long' : k === 'm5' ? 'win' : k, x: k === 'fast' ? Math.max(8, 15 - Math.floor(L / 7)) : k === 'pts' ? 8 + Math.floor(L / 4) + (n - 2) * 6 : 0, mode: long ? '108' : 'single', bit: 500 + L * 150 + (long ? 2000 : 0), star: long ? L / 2 : 0 }; }
-function misOk(L, g, i) { const m = mis(L), r = g.result, u = g.p[i].unit; if (!r || !r.over || r.champion !== u) return false; if (m.k === 'fast') return (g.p[i].tn || 0) <= m.x; if (m.k === 'clean') return !g.p[i].fl; if (m.k === 'pts') return r.add.reduce((a, x, k) => a + (k === u ? 0 : x), 0) >= m.x; return true; }
+/* 300 bosqichli missiya. 1–50 avvalgidek; 51 dan 22 xil topshiriq. x: maqsad soni */
+const MIS = 300, MK = ['win', 'fast', 'sev', 'clean', 'pts', 'ace', 'lean', 'que', 'six', 'solo', 'hand', 'ten', 'ks', 'eig', 'comeb', 'deep', 'nodraw', 'black', 'red', 'qfin', 'say', 'rush'];
+function mis(L) {
+  if (L > 50) {
+    const z = L - 51, long = L % 25 === 0, boss = L % 10 === 0, k = long ? 'long' : boss ? 'boss' : MK[(z * 7 + Math.floor(z / 22) * 3) % MK.length], t = z / 250, n = k === 'solo' || k === 'comeb' ? 2 : 2 + (z * 5 + Math.floor(z / 9)) % (z < 80 ? 4 : z < 170 ? 5 : 6);
+    const X = { fast: 14 - Math.floor(t * 5), sev: n > 4 ? 1 : 1 + Math.floor(t * 1.9), pts: 14 + Math.floor(t * 14) + (n - 2) * 9, ace: 1 + Math.floor(t * 1.9), lean: 7 - Math.floor(t * 3), que: 1 + Math.floor(t * 1.5), six: 1 + Math.floor(t * 1.9), hand: 10 - Math.floor(t * 3), ten: 1 + Math.floor(t * 1.5), ks: 1, eig: 1 + Math.floor(t * 1.3), comeb: 10 + Math.floor(t * 2), deep: 4 + Math.floor(t * 4), black: 3 + Math.floor(t * 2.9), red: 3 + Math.floor(t * 2.9), rush: n > 3 ? 1 + Math.floor(t * 1.9) : 2 + Math.floor(t * 1.9) }[k] || 0;
+    const deal = k === 'fast' || k === 'rush' ? 5 : k === 'deep' || k === 'black' || k === 'red' || k === 'comeb' ? 8 : 5 + (z * 3) % 4;
+    return { L, n: long ? Math.min(n, 4) : n, pct: boss ? 100 : Math.min(95, 35 + Math.round((t * 55 + (z % 5) * 3) / 5) * 5), deal: boss ? 7 : deal, packs: ['sev', 'ace', 'six', 'ten', 'eig', 'que'].includes(k) ? 2 : 1, k, x: X, mode: long ? '108' : 'single', bit: 8000 + z * 60 + (long ? 10000 : boss ? 5000 : 0), star: long ? 10 + Math.floor(L / 25) : boss ? 3 : 0 };
+  }
+  const k = ['m5', 'win', 'fast', 'clean', 'pts'][L % 5], n = L < 9 ? 2 : L < 26 ? 3 : L < 42 ? 4 : 5, long = L % 10 === 0; return { L, n, pct: Math.min(100, 10 + Math.round(L * 1.85 / 5) * 5), deal: L % 5 === 0 ? 7 : 5 + (L > 20 ? 1 : 0), k: long ? 'long' : k === 'm5' ? 'win' : k, x: k === 'fast' ? Math.max(8, 15 - Math.floor(L / 7)) : k === 'pts' ? 8 + Math.floor(L / 4) + (n - 2) * 6 : 0, mode: long ? '108' : 'single', bit: 500 + L * 150 + (long ? 2000 : 0), star: long ? L / 2 : 0 };
+}
+/* q.ct: yurilgan kartalar [6,7,8,9,10,J,Q,K,A, qora qirol, qora, qizil]; tk: olgan kartalari; mx: qoʻlidagi eng koʻp karta */
+function misOk(L, g, i) {
+  const m = mis(L), r = g.result, q = g.p[i], u = q.unit; if (!r || !r.over || r.champion !== u) return false; const c = q.ct || [], n = k => c[k] || 0;
+  switch (m.k) { case 'fast': return (q.tn || 0) <= m.x; case 'clean': return !q.fl; case 'pts': return r.add.reduce((a, x, k) => a + (k === u ? 0 : x), 0) >= m.x; case 'sev': return n(1) >= m.x; case 'ace': return n(8) >= m.x; case 'que': return n(6) >= m.x; case 'six': return n(0) >= m.x; case 'ten': return n(4) >= m.x; case 'eig': return n(2) >= m.x; case 'ks': return n(7) >= m.x; case 'black': return n(10) >= m.x; case 'red': return n(11) >= m.x; case 'lean': return (q.tk || 0) <= m.x; case 'nodraw': return (q.dr || 0) === 0; case 'hand': return (q.mx || 0) <= m.x; case 'comeb': return (q.mx || 0) >= m.x; case 'deep': return g.p.some((o, k) => k !== i && o.hand.length >= m.x); case 'qfin': return r.card !== null && r.card % 9 === 6; case 'say': return !q.uns; case 'rush': return g.p.every((o, k) => k === i || o.hand.length >= m.x); } return true;
+}
 const mixPct = rnd => 10 + Math.floor(rnd() * 19) * 5;
 /* Unvonlar: ball boʻyicha; mayordan yuqorisi faqat yulduzga */
 const RANKS = [['Oddiy askar', 0], ['Katta askar', 100], ['Kichik serjant', 300], ['Serjant', 700], ['Katta serjant', 1500], ['Starshina', 3000], ['Praporshik', 5000], ['Kichik leytenant', 8000], ['Leytenant', 12000], ['Katta leytenant', 18000], ['Kapitan', 27000], ['Mayor', 0, 150], ['Podpolkovnik', 0, 300], ['Polkovnik', 0, 600], ['General-mayor', 0, 1200], ['General-leytenant', 0, 2400], ['General-polkovnik', 0, 4500], ['Armiya generali', 0, 9000]];
@@ -45,7 +58,7 @@ const DAILY = [500, 700, 900, 1000, 1200, 1500, 3000];
 const TASKS = [['play', 3, 300], ['win', 2, 500], ['big', 1, 300], ['inv', 1, 1000]];
 const refSum = n => n <= 0 ? 0 : n === 1 ? 10000 : n === 2 ? 25000 : n === 3 ? 40000 : n === 4 ? 45000 : n * 10000;
 const BOOST = { n: 200, s: 20, max: 1000 };    // kunlik reytingga ⭐ ball: 200 ball = 20 yulduz, kuniga koʻpi 1000
-const ECO = { start: 10000, free: 500, vip: 10000, org: 30 };
-const api = { soft, avOk, avFree, AVF, AVM, PK, RX, RXP, GF, stOk, stF, mis, misOk, ECO, AVT, EMO, bot, mixPct, RANKS, rankOf, RENT, ITEMS, SKU, feePct, PRIZE, DAILY, TASKS, refSum, BOOST };
+const ECO = { start: 10000, free: 500, vip: 10000, org: 30, rate: 1000 };
+const api = { soft, avOk, avFree, AVF, AVM, PK, RX, RXP, GF, stOk, stF, MIS, MK, mis, misOk, ECO, AVT, EMO, bot, mixPct, RANKS, rankOf, RENT, ITEMS, SKU, feePct, PRIZE, DAILY, TASKS, refSum, BOOST };
 if (typeof module !== 'undefined') module.exports = api; root.CAT = api;
 })(typeof self !== 'undefined' ? self : globalThis);

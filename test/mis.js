@@ -1,0 +1,5 @@
+/* har bir missiya bajarib boʻladiganini botlar bilan tekshirish */
+globalThis.self=globalThis;require('../www/js/engine.js');require('../www/js/bot.js');require('../www/js/catalog.js');const {Game,minPacks}=E108,C=CAT,B=BOT108;
+const from=+process.argv[2]||51,step=+process.argv[3]||1,N=+process.argv[4]||60,R={};
+for(let L=from;L<=C.MIS;L+=step){const m=C.mis(L);let ok=0;for(let t=0;t<N;t++){const g=new Game({deal:m.deal,packs:Math.max(m.packs||1,minPacks(m.n,m.deal)),mode:m.mode},Array(m.n).fill({}));for(let k=0;k<9000&&g.phase!=='over';k++){if(g.phase==='roundEnd'){g.deal();continue}const i=g.turn;B.step(g,i,Math.min(.69,i===0?.69:m.pct/100),0,1);if(g.unsaid===i&&i===0)g.say(0);g.ev=[]}if(g.phase==='over'&&C.misOk(L,g,0))ok++}(R[m.k]||=[]).push([L,Math.round(ok/N*100),m.x,m.n])}
+for(const k in R)console.log(k.padEnd(7),'min',Math.min(...R[k].map(x=>x[1]))+'%','oʻrta',Math.round(R[k].reduce((a,x)=>a+x[1],0)/R[k].length)+'%',R[k].filter(x=>x[1]<3).map(x=>x[0]+':'+x[2]+'/'+x[3]+'k').join(' '));
