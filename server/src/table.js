@@ -15,7 +15,7 @@ export class Table extends DurableObject {
   async open(id, cfg, host, seats) {
     this.s = { id, cfg, host, seats: [], st: 'lobby', t: Date.now(), chat: [] }; this.g = null; this.lg = [];
     for (const x of seats || []) this.s.seats.push(this.seat(x));
-    if (cfg.quick) this.s.fill = Date.now() + 9000; if (cfg.tour) this.s.rd = Date.now() + READY;
+    if (cfg.quick) this.s.fill = Date.now() + (cfg.team ? 19000 : 9000); if (cfg.tour) this.s.rd = Date.now() + READY;
     await this.plan(); await this.save();
     return true;
   }
