@@ -14,6 +14,8 @@ if (!admin && !x.includes('android.intent.action.SEND')) {
   x = x.replace('</application>', '    <service android:name=".CallService" android:exported="false" android:foregroundServiceType="microphone" />\n    </application>');
 }
 if (admin) { const f = M + 'java/' + cfg.appId.replace(/\./g, '/') + '/MainActivity.java'; if (!fs.existsSync(f)) throw Error('MainActivity topilmadi: ' + f); fs.writeFileSync(f, fs.readFileSync('scripts/AdminMain.java', 'utf8').replace('PACKAGE', cfg.appId)); fs.writeFileSync(f.replace('MainActivity', 'AdminSave'), fs.readFileSync('scripts/AdminSave.java', 'utf8').replace('PACKAGE', cfg.appId)); }
+/* reklama yoʻq: kutubxonalar qoʻshgan reklama ruxsatlari olib tashlanadi */
+if (!x.includes('permission.AD_ID"')) { if (!x.includes('xmlns:tools')) x = x.replace('<manifest ', '<manifest xmlns:tools="http://schemas.android.com/tools" '); for (const p of ['com.google.android.gms.permission.AD_ID', 'android.permission.ACCESS_ADSERVICES_ATTRIBUTION', 'android.permission.ACCESS_ADSERVICES_AD_ID', 'android.permission.ACCESS_ADSERVICES_CUSTOM_AUDIENCE', 'android.permission.ACCESS_ADSERVICES_TOPICS']) x = x.replace('</manifest>', `    <uses-permission android:name="${p}" tools:node="remove" />\n</manifest>`); }
 x = x.replace('android:allowBackup="true"', 'android:allowBackup="false"'); fs.writeFileSync(m, x);
 /* Firebase: google-services.json matni muhit oʻzgaruvchisidan */
 if (!admin && process.env.GOOGLE_SERVICES_JSON) {

@@ -1,6 +1,6 @@
 workflows:
   server:
-    name: 108 GO - 1. Server
+    name: 108 Card club - 1. Server
     instance_type: mac_mini_m2
     max_build_duration: 20
     environment:
@@ -13,7 +13,7 @@ workflows:
     - cd server && npm install && npm run build && npx wrangler deploy ${GOOGLE_CLIENT_ID:+--var "GOOGLE_CLIENT_ID:$GOOGLE_CLIENT_ID"} ${CERT_SHA256:+--var "CERT_SHA256:$CERT_SHA256"}
     - cd server && node secrets.cjs | npx wrangler secret bulk
   game-apk:
-    name: 108 GO - 2. Oyin APK
+    name: 108 Card club - 2. Oyin APK
     instance_type: mac_mini_m2
     max_build_duration: 60
     environment:
@@ -32,7 +32,7 @@ workflows:
     artifacts:
     - 108-GO-*.apk
   admin-apk:
-    name: 108 GO - 3. Admin APK
+    name: 108 Card club - 3. Admin APK
     instance_type: mac_mini_m2
     max_build_duration: 60
     environment:
@@ -51,7 +51,7 @@ workflows:
     artifacts:
     - 108-GO-admin-*.apk
   play:
-    name: 108 GO - 4. Play Market AAB
+    name: 108 Card club - 4. Play Market AAB
     instance_type: mac_mini_m2
     max_build_duration: 60
     environment:
