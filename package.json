@@ -2,7 +2,7 @@
   "name": "go108",
   "version": "1.3.0",
   "private": true,
-  "description": "108 GO karta oʻyini",
+  "description": "108 (101) Card club karta oʻyini",
   "scripts": {
     "test": "node test/rules.js",
     "assets": "capacitor-assets generate --android --iconBackgroundColor '#0d3f3c' --iconBackgroundColorDark '#0d3f3c' --splashBackgroundColor '#082c2a' --splashBackgroundColorDark '#082c2a'"

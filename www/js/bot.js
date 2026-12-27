@@ -1,4 +1,4 @@
-/* 108 GO — oflayn AI. Internet va kalit soʻramaydi.
+/* 108 (101) Card club — oflayn AI. Internet va kalit soʻramaydi.
    Bot raqib kartasini KOʻRMAYDI: koʻrinmagan kartalarni tasodifiy taqsimlab, oʻyinni oldindan oʻynab koʻradi (Monte-Karlo). */
 (function (root) {
 'use strict';

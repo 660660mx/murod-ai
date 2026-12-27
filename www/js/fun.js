@@ -57,7 +57,7 @@ function ask(o) {
 
 /* ---- 4. Shikoyat: ekran surati (video kadri, stol, chat) ---- */
 function snap({ vid, title, seats = [], lines = [] }) {
-  const c = document.createElement('canvas'), W = c.width = 720, H = c.height = 1180, x = c.getContext('2d'); x.fillStyle = '#10201f'; x.fillRect(0, 0, W, H); x.fillStyle = '#f0b63a'; x.font = '700 28px sans-serif'; x.fillText('108 GO · ' + new Date().toLocaleString('uz'), 24, 44); x.fillStyle = '#fff'; x.fillText(String(title).slice(0, 44), 24, 84);
+  const c = document.createElement('canvas'), W = c.width = 720, H = c.height = 1180, x = c.getContext('2d'); x.fillStyle = '#10201f'; x.fillRect(0, 0, W, H); x.fillStyle = '#f0b63a'; x.font = '700 28px sans-serif'; x.fillText('108 (101) Card club · ' + new Date().toLocaleString('uz'), 24, 44); x.fillStyle = '#fff'; x.fillText(String(title).slice(0, 44), 24, 84);
   let y = 108; if (vid?.videoWidth) { const k = Math.min(W / vid.videoWidth, 620 / vid.videoHeight), w = vid.videoWidth * k, h = vid.videoHeight * k; try { x.drawImage(vid, (W - w) / 2, y, w, h); y += h + 26; } catch { } } else { x.fillStyle = '#9db5ae'; x.font = '24px sans-serif'; x.fillText('(kamera oʻchiq edi)', 24, y + 26); y += 62; }
   x.font = '24px sans-serif'; x.fillStyle = '#cfe0d6'; for (const l of seats.slice(0, 8)) { x.fillText(String(l).slice(0, 54), 24, y += 32); } y += 18; x.fillStyle = '#fff'; for (const l of lines.slice(-14)) { if (y > H - 30) break; x.fillText(String(l).slice(0, 56), 24, y += 34); } const o = document.createElement('canvas'); o.width = W; o.height = Math.min(H, y + 30); o.getContext('2d').drawImage(c, 0, 0); return new Promise(r => o.toBlob(r, 'image/jpeg', .8));
 }
@@ -70,17 +70,18 @@ async function report() {
   why(L, async (i, w) => { const b = shots.get(i), m = b && await N.upload(b, 'dalil.jpg'); TABLE.D?.send?.({ a: 'rep', i, why: w, med: m?.id || '' }); });
 }
 
-/* ---- 5. Missiyalar: 50 bosqich ---- */
+/* ---- 5. Missiyalar: 300 bosqich, 25 tadan sahifada ---- */
 const lvl = () => N.has && N.me ? N.me.mis || 0 : S.me.mis || 0, goal = m => t('mk_' + m.k, { n: m.n, x: m.x }), prize = m => `+${fmt(m.bit)} ${t('bit')}${m.star ? ` · +${m.star} ⭐` : ''}`;
+let mpg = -1; SOC.G.mp = v => { mpg = +v; };
 SOC.P.mis = async () => {
-  const L = lvl(), nx = L + 1;
-  setTimeout(() => $('.ms1.nw')?.scrollIntoView({ block: 'center' }), 60);
-  return `<div class="pg"><div class="big"><strong>${L}</strong><div>${t('misOf', { n: L })}<div class="pb" style="margin-top:8px"><i style="width:${L * 2}%"></i></div></div></div><div>${[...Array(50)].map((_, i) => { const m = CAT.mis(i + 1), k = i + 1; return `<div class="ms1 ${k <= L ? 'ok' : k === nx ? 'nw' : 'lk'}"><b class="mn">${k <= L ? '✓' : k}</b><span class="rt"><b>${goal(m)}</b><small>${t('misInf', { n: m.n, p: m.pct, d: m.deal })}</small><small class="mp">${prize(m)}</small></span>${k <= nx ? `<button class="btn sm ${k === nx ? 'go' : ''}" data-mis="${k}">${t(k === nx ? 'misGo' : 'again')}</button>` : ''}</div>`; }).join('')}</div></div>`;
+  const L = lvl(), nx = Math.min(CAT.MIS, L + 1), pg = mpg < 0 ? Math.floor((nx - 1) / 25) : mpg;
+  setTimeout(() => ($('.ms1.nw')?.scrollIntoView({ block: 'center' }), $('.mps [aria-pressed=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' })), 60);
+  return `<div class="pg"><div class="big"><strong>${L}</strong><div>${t('misOf', { n: L })}<div class="pb" style="margin-top:8px"><i style="width:${L / CAT.MIS * 100}%"></i></div></div></div><div class="seg mps" data-g="mp">${[...Array(CAT.MIS / 25)].map((_, i) => `<button data-v="${i}" aria-pressed="${i === pg}">${i * 25 + 1}–${i * 25 + 25}${L >= i * 25 + 25 ? ' ✓' : ''}</button>`).join('')}</div><div>${[...Array(25)].map((_, i) => { const k = pg * 25 + i + 1, m = CAT.mis(k); return `<div class="ms1 ${k <= L ? 'ok' : k === nx ? 'nw' : 'lk'}"><b class="mn">${k <= L ? '✓' : k}</b><span class="rt"><b>${goal(m)}</b><small>${t('misInf', { n: m.n, p: m.pct, d: m.deal })}</small><small class="mp">${prize(m)}</small></span>${k <= nx ? `<button class="btn sm ${k === nx ? 'go' : ''}" data-mis="${k}">${t(k === nx ? 'misGo' : 'again')}</button>` : ''}</div>`; }).join('')}</div></div>`;
 };
-async function mis(L) { const m = CAT.mis(L); if (N.has && N.me) { if (!N.ok) return APP.toast(t('offl')); const r = await N.run('mis', { L }); if (r) TABLE.enter(r.id); return; } APP.begin({ n: m.n, team: 0, ts: 2, deal: m.deal, packs: E108.minPacks(m.n, m.deal), mode: m.mode, stake: 0, level: 'pct', pct: m.pct, mis: L }); }
+async function mis(L) { const m = CAT.mis(L); if (N.has && N.me) { if (!N.ok) return APP.toast(t('offl')); const r = await N.run('mis', { L }); if (r) TABLE.enter(r.id); return; } APP.begin({ n: m.n, team: 0, ts: 2, deal: m.deal, packs: Math.max(m.packs || 1, E108.minPacks(m.n, m.deal)), mode: m.mode, stake: 0, level: 'pct', pct: m.pct, mis: L }); }
 /* natija: server yoki telefondagi hisob */
 let last = null; const misGot = d => { last = d; if (d.nw) { S.sfx('win'); if (!N.has || !N.me) { S.me.mis = d.L; S.me.bit += d.bit; S.save(); } } const e = $('#msr'); if (e) e.innerHTML = misHtml(); };
-const misHtml = () => { const d = last; if (!d) return ''; return `<p class="${d.ok ? 'pay' : 'nt'}">${t('misN', { n: d.L })}: ${t(d.ok ? 'misOk' : 'misNo')}${d.nw ? `<br>${prize({ bit: d.bit, star: d.star })}` : ''}</p>${d.ok && d.L < 50 ? `<button class="btn go" data-a="mis" data-l="${d.L + 1}">${t('misNx')}</button>` : `<button class="btn go" data-a="mis" data-l="${d.L}">${t('again')}</button>`}`; };
+const misHtml = () => { const d = last; if (!d) return ''; return `<p class="${d.ok ? 'pay' : 'nt'}">${t('misN', { n: d.L })}: ${t(d.ok ? 'misOk' : 'misNo')}${d.nw ? `<br>${prize({ bit: d.bit, star: d.star })}` : ''}</p>${d.ok && d.L < CAT.MIS ? `<button class="btn go" data-a="mis" data-l="${d.L + 1}">${t('misNx')}</button>` : `<button class="btn go" data-a="mis" data-l="${d.L}">${t('again')}</button>`}`; };
 N.on('mis', misGot);
 
 /* ---- 6. Admin ogohlantirishi va cheklovlar ---- */

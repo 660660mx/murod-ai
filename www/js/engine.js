@@ -1,4 +1,4 @@
-/* 108 GO — qoidalar dvigateli. Ekranga bogʻliq emas: telefon ham, keyin server ham shu faylni ishlatadi.
+/* 108 (101) Card club — qoidalar dvigateli. Ekranga bogʻliq emas: telefon ham, keyin server ham shu faylni ishlatadi.
    Karta: butun son. tur = 0♠ 1♥ 2♣ 3♦, daraja = 0:6 1:7 2:8 3:9 4:10 5:J 6:Q 7:K 8:A */
 (function (root) {
 'use strict';

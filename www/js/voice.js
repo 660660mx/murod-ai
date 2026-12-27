@@ -1,0 +1,1 @@
+self.VOICE=null;

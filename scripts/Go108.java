@@ -1,0 +1,152 @@
+package PACKAGE;
+
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.app.KeyguardManager;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.Outline;
+import android.net.Uri;
+import android.os.Build;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import androidx.activity.result.ActivityResult;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+
+/** Ekran qulfi, qoʻngʻiroq fonda davom etishi, bildirishnoma va stol ustidagi kichik brauzer. */
+@CapacitorPlugin(name = "Go108", permissions = { @Permission(alias = "note", strings = { Manifest.permission.POST_NOTIFICATIONS }) })
+public class Go108 extends Plugin {
+    private WebView web;
+    private View full;
+    private WebChromeClient.CustomViewCallback fullCb;
+
+    /* ---- qulf: barmoq izi, yuz yoki PIN (telefonning oʻz oynasi) ---- */
+    @PluginMethod
+    public void canLock(PluginCall call) {
+        KeyguardManager k = (KeyguardManager) getContext().getSystemService(Context.KEYGUARD_SERVICE);
+        call.resolve(new JSObject().put("ok", k != null && k.isDeviceSecure()));
+    }
+
+    @PluginMethod
+    @SuppressWarnings("deprecation")
+    public void unlock(PluginCall call) {
+        KeyguardManager k = (KeyguardManager) getContext().getSystemService(Context.KEYGUARD_SERVICE);
+        Intent i = k == null ? null : k.createConfirmDeviceCredentialIntent(call.getString("title", ""), "");
+        if (i == null) { call.resolve(new JSObject().put("ok", true).put("none", true)); return; }
+        startActivityForResult(call, i, "unlocked");
+    }
+
+    @ActivityCallback
+    private void unlocked(PluginCall call, ActivityResult r) {
+        if (call != null) call.resolve(new JSObject().put("ok", r.getResultCode() == Activity.RESULT_OK));
+    }
+
+    /* ---- qoʻngʻiroq paytida ilova fonda ham ovozni ushlab turadi ---- */
+    @PluginMethod
+    public void call(PluginCall call) {
+        Context c = getContext(); Intent i = new Intent(c, CallService.class).putExtra("t", call.getString("title", ""));
+        try {
+            if (Boolean.TRUE.equals(call.getBoolean("on", false))) { if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i); } else c.stopService(i);
+            call.resolve();
+        } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+    }
+
+    /* ---- ilova fonda ochiq turganda bildirishnoma ---- */
+    @PluginMethod
+    public void bell(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= 33 && getPermissionState("note") != PermissionState.GRANTED) { call.resolve(new JSObject().put("ok", false)); return; }
+        Context c = getContext(); NotificationManager n = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (Build.VERSION.SDK_INT >= 26) { NotificationChannel h = new NotificationChannel("bell", "108 (101) Card club", NotificationManager.IMPORTANCE_HIGH); h.enableVibration(true); n.createNotificationChannel(h); }
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, "bell") : new Notification.Builder(c);
+        b.setSmallIcon(c.getApplicationInfo().icon).setContentTitle("108 (101) Card club").setContentText(call.getString("text", "")).setAutoCancel(true).setContentIntent(open(c));
+        n.notify(7, b.build()); call.resolve(new JSObject().put("ok", true));
+    }
+
+    @PluginMethod
+    public void askNote(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 33 || getPermissionState("note") == PermissionState.GRANTED) call.resolve(); else requestPermissionForAlias("note", call, "noted");
+    }
+
+    @PermissionCallback
+    private void noted(PluginCall call) { call.resolve(); }
+
+    static PendingIntent open(Context c) { return PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT); }
+
+    /* ---- kichik brauzer: alohida WebView, oʻyin kodiga kirisholmaydi ---- */
+    @SuppressLint("SetJavaScriptEnabled")
+    @PluginMethod
+    public void web(final PluginCall call) {
+        final String url = call.getString("url"); final float d = getContext().getResources().getDisplayMetrics().density;
+        final int x = px(call, "x", d), y = px(call, "y", d), w = px(call, "w", d), h = px(call, "h", d);
+        getActivity().runOnUiThread(() -> {
+            ViewGroup root = (ViewGroup) bridge.getWebView().getParent();
+            if (web == null) {
+                web = new WebView(getActivity()); WebSettings s = web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(false); s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setSupportMultipleWindows(false); s.setUseWideViewPort(true); s.setLoadWithOverviewMode(true);
+                web.setBackgroundColor(Color.BLACK); web.setClipToOutline(true);
+                web.setOutlineProvider(new ViewOutlineProvider() { @Override public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), 10 * d); } });
+                web.setWebViewClient(new WebViewClient() {
+                    @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { String u = r.getUrl().getScheme(); return !"https".equals(u) && !"http".equals(u); }
+                    @Override public void onPageFinished(WebView v, String u) { notifyListeners("web", new JSObject().put("url", u).put("title", v.getTitle())); }
+                });
+                web.setWebChromeClient(new WebChromeClient() {
+                    @Override public void onShowCustomView(View v, CustomViewCallback cb) { full = v; fullCb = cb; v.setBackgroundColor(Color.BLACK); ((ViewGroup) getActivity().getWindow().getDecorView()).addView(v, new FrameLayout.LayoutParams(-1, -1)); }
+                    @Override public void onHideCustomView() { closeFull(); }
+                });
+                root.addView(web, new ViewGroup.LayoutParams(w, h));
+            }
+            ViewGroup.LayoutParams p = web.getLayoutParams(); p.width = w; p.height = h; web.setLayoutParams(p); web.setX(x + bridge.getWebView().getX()); web.setY(y + bridge.getWebView().getY()); web.setVisibility(View.VISIBLE); web.bringToFront();
+            if (url != null && !url.isEmpty()) web.loadUrl(url);
+            call.resolve();
+        });
+    }
+
+    private int px(PluginCall c, String k, float d) { return Math.round(c.getFloat(k, 0f) * d); }
+
+    private void closeFull() { if (full != null) { ((ViewGroup) full.getParent()).removeView(full); full = null; if (fullCb != null) fullCb.onCustomViewHidden(); fullCb = null; } }
+
+    @PluginMethod
+    public void webDo(final PluginCall call) {
+        final String a = call.getString("a", "");
+        getActivity().runOnUiThread(() -> {
+            boolean ok = web != null;
+            if (ok) switch (a) {
+                case "close": closeFull(); web.loadUrl("about:blank"); ((ViewGroup) web.getParent()).removeView(web); web.destroy(); web = null; break;
+                case "hide": web.setVisibility(View.INVISIBLE); break;
+                case "show": web.setVisibility(View.VISIBLE); break;
+                case "back": if (full != null) closeFull(); else if (web.canGoBack()) web.goBack(); else ok = false; break;
+                default: ok = false;
+            }
+            call.resolve(new JSObject().put("ok", ok));
+        });
+    }
+
+    @Override
+    protected void handleOnPause() { if (web != null) web.onPause(); }
+
+    @Override
+    protected void handleOnResume() { if (web != null) web.onResume(); }
+
+    @Override
+    protected void handleOnDestroy() { getContext().stopService(new Intent(getContext(), CallService.class)); if (web != null) { web.destroy(); web = null; } }
+}

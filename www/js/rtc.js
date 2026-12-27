@@ -35,16 +35,21 @@ function peer({ caller, ice, signal, onTrack, onState }) {
 }
 /* send(to, data); change() ekran yangilash */
 self.RTC = class {
-  constructor(me, send, change) { this.me = me; this.send = send; this.change = change; this.p = new Map(); this.st = new Map(); this.tr = { audio: null, video: null }; }
+  constructor(me, send, change) { this.me = me; this.send = send; this.change = change; this.p = new Map(); this.st = new Map(); this.tr = { audio: null, video: null }; this.only = null; this.hush = false; }
+  /* kimga ketadi: only = null (hammaga), '*' (hush boʻlsa ham hammaga) yoki bitta odam */
+  tgt(k, id) { const r = this.tr[k]; if (!r) return null; if (this.only && this.only !== '*') return this.only === id || id === 'adm' && k === 'video' ? r : null; return k === 'audio' && this.hush && this.only !== '*' ? null : r; }
+  async apply() { for (const [i, x] of this.p) for (const k of ['audio', 'video']) await x.setTrack(k, this.tgt(k, i)); }
+  setOnly(id) { this.only = id; return this.apply(); }
+  setHush(h) { this.hush = !!h; return this.apply(); }
   async ice() { return this.is ||= NET.do('ice').then(r => r.ice || [{ urls: 'stun:stun.l.google.com:19302' }]); }
   async ensure(id) {
     if (this.p.has(id)) return this.p.get(id); const ice = await this.ice(); if (this.p.has(id)) return this.p.get(id); const s = new MediaStream(); this.st.set(id, s);
-    const sid = Math.random().toString(36).slice(2, 10), x = peer({ caller: this.me < id, ice, signal: d => this.send(id, { ...d, s: sid }), onTrack: k => { s.getTracks().filter(o => o.kind === k.kind).forEach(o => s.removeTrack(o)); s.addTrack(k); k.onunmute = k.onmute = () => this.change(); this.play(id); this.change(); }, onState: v => { if (v === 'closed' && this.p.get(id) === x) this.drop(id); this.route(id); } });
-    x.sid = sid; x.t0 = Date.now(); x.tm = setTimeout(() => this.route(id), 6500); if (this.me > id) this.send(id, { hi: 1, s: sid });
-    this.p.set(id, x); x.setTrack('audio', this.tr.audio); x.setTrack('video', this.tr.video); return x;
+    const sid = Math.random().toString(36).slice(2, 10), x = peer({ caller: id === 'adm' ? false : this.me < id, ice, signal: d => this.send(id, { ...d, s: sid }), onTrack: k => { s.getTracks().filter(o => o.kind === k.kind).forEach(o => s.removeTrack(o)); s.addTrack(k); k.onunmute = k.onmute = () => this.change(); this.play(id); this.change(); }, onState: v => { if (v === 'closed' && this.p.get(id) === x) this.drop(id); this.route(id); } });
+    x.sid = sid; x.t0 = Date.now(); x.tm = setTimeout(() => this.route(id), 6500); if (this.me > id || id === 'adm') this.send(id, { hi: 1, s: sid });
+    this.p.set(id, x); x.setTrack('audio', this.tgt('audio', id)); x.setTrack('video', this.tgt('video', id)); return x;
   }
   play(id) { let a = this.au?.get(id); if (!a) { (this.au ||= new Map()).set(id, a = new Audio()); a.autoplay = true; } a.srcObject = this.st.get(id); a.play().catch(() => { }); }
-  async sync(ids) { for (const i of ids) if (i !== this.me && !this.p.has(i)) await this.ensure(i); for (const i of [...this.p.keys()]) if (!ids.includes(i)) this.drop(i); }
+  async sync(ids) { for (const i of ids) if (i !== this.me && i !== 'adm' && !this.p.has(i)) await this.ensure(i); for (const i of [...this.p.keys()]) if (i !== 'adm' && !ids.includes(i)) this.drop(i); }
   /* boshqa telefon qayta ulangan boʻlsa (yangi s), ulanish yangidan quriladi */
   async got(id, d) {
     if (d.bye) return this.drop(id); let x = await this.ensure(id); if (d.au || d.vi) return this.hear(id, x, d); if (d.s && x.rs && x.rs !== d.s) { this.drop(id); x = await this.ensure(id); } if (d.s) x.rs = d.s; x.receive(d);
@@ -55,8 +60,8 @@ self.RTC = class {
   route() {
     for (const [i, x] of this.p) this.back(i, x);
     const L = [...this.p].filter(([, x]) => this.bad(x)).map(([i]) => i); this.rl = L; if (this.mk && (!L.length || this.mk.tr !== this.tr.audio)) { this.mk.stop(); this.mk = null; }
-    if (L.length && this.tr.audio && !this.mk) { this.mk = new Mic(this.tr.audio, au => { for (const i of this.rl) this.send(i, { au }); }); this.mk.tr = this.tr.audio; }
-    if (L.length && this.tr.video) { if (!this.vk || this.vk.tr !== this.tr.video) { this.vstop(); const v = document.createElement('video'), c = document.createElement('canvas'); v.muted = v.playsInline = true; v.srcObject = new MediaStream([this.tr.video]); v.play().catch(() => { }); c.width = c.height = 240; const T = setInterval(() => { if (!v.videoWidth || !this.rl.length) return; const k = Math.min(v.videoWidth, v.videoHeight); c.getContext('2d').drawImage(v, (v.videoWidth - k) / 2, (v.videoHeight - k) / 2, k, k, 0, 0, 240, 240); const s = c.toDataURL('image/webp', .45).split(',')[1]; if (s.length < 19000) for (const i of this.rl) this.send(i, { vi: s }); }, 280); this.vk = { tr: this.tr.video, stop() { clearInterval(T); v.srcObject = null; } }; } } else this.vstop();
+    if (L.length && this.tr.audio && !this.mk) { this.mk = new Mic(this.tr.audio, au => { for (const i of this.rl) if (this.tgt('audio', i)) this.send(i, { au }); }); this.mk.tr = this.tr.audio; }
+    if (L.length && this.tr.video) { if (!this.vk || this.vk.tr !== this.tr.video) { this.vstop(); const v = document.createElement('video'), c = document.createElement('canvas'); v.muted = v.playsInline = true; v.srcObject = new MediaStream([this.tr.video]); v.play().catch(() => { }); c.width = c.height = 240; const T = setInterval(() => { if (!v.videoWidth || !this.rl.length) return; const k = Math.min(v.videoWidth, v.videoHeight); c.getContext('2d').drawImage(v, (v.videoWidth - k) / 2, (v.videoHeight - k) / 2, k, k, 0, 0, 240, 240); const s = c.toDataURL('image/webp', .45).split(',')[1]; if (s.length < 19000) for (const i of this.rl) if (this.tgt('video', i)) this.send(i, { vi: s }); }, 280); this.vk = { tr: this.tr.video, stop() { clearInterval(T); v.srcObject = null; } }; } } else this.vstop();
   }
   vstop() { this.vk?.stop(); this.vk = null; }
   hear(id, x, d) { if (x.pc.connectionState === 'connected' && !self.RELAY_ONLY) return; const st = this.st.get(id); if (!st) return; if (!x.ear) { x.ear = new Ear(() => this.change()); if (d.au || !st.getAudioTracks().length) { st.getAudioTracks().forEach(o => st.removeTrack(o)); st.addTrack(x.ear.d.stream.getAudioTracks()[0]); this.play(id); } } if (d.au) { x.ear.audio(d.au); this.lv ||= new Map(); this.lv.set(id, Date.now()); } if (d.vi) x.ear.video(d.vi, st); }
@@ -66,7 +71,7 @@ self.RTC = class {
   async grab(k) { try { return (await navigator.mediaDevices.getUserMedia(k === 'audio' ? { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } } : { video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 320 }, frameRate: { ideal: 20 } } })).getTracks()[0]; } catch { APP.toast(t('noMic')); return null; } }
   async set(k, on) {
     if (on) { this.tr[k]?.stop(); this.tr[k] = await this.grab(k); if (!this.tr[k]) return false; } else { this.tr[k]?.stop(); this.tr[k] = null; }
-    for (const x of this.p.values()) await x.setTrack(k, this.tr[k]); this.route(); this.change(); return on;
+    await this.apply(); this.route(); this.change(); return on;
   }
   local() { return this.tr.video ? new MediaStream([this.tr.video]) : null; }
   hasVideo(id) { return !!this.st.get(id)?.getVideoTracks().some(x => !x.muted && x.readyState === 'live'); }
@@ -98,7 +103,7 @@ self.SFU = class extends self.RTC {
     (r.tracks || []).forEach((o, j) => { const e = add.find(x => x[1].n === o.trackName && x[1].s === o.sessionId) || add[j]; if (o.errorCode || !e) return; this.sub.set(e[0], { ...e[1], mid: o.mid }); this.byMid.set(o.mid, e[1]); });
     if (r.requiresImmediateRenegotiation) { await this.pc.setRemoteDescription(r.sessionDescription); await this.pc.setLocalDescription(await this.pc.createAnswer()); await this.api('reneg', { sd: this.pc.localDescription }); }
   }); }
-  async sync() { } route() { } async levels() { return {}; } drop(id) { this.info.delete(id); this.p.delete(id); this.st.delete(id); const a = this.au?.get(id); if (a) { a.srcObject = null; this.au.delete(id); } this.pull(); this.change(); }
+  async sync() { } async apply() { } route() { } async levels() { return {}; } drop(id) { this.info.delete(id); this.p.delete(id); this.st.delete(id); const a = this.au?.get(id); if (a) { a.srcObject = null; this.au.delete(id); } this.pull(); this.change(); }
   close() { this.dead = true; for (const k of ['audio', 'video']) { this.tr[k]?.stop(); this.tr[k] = null; } this.pc?.close(); this.pc = null; for (const a of this.au?.values() || []) a.srcObject = null; }
 };
 })();

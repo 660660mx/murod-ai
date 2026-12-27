@@ -1,4 +1,4 @@
-/* 108 GO serveri: kirish eshigi. Hisoblar Hub obyektida, har bir stol alohida Table obyektida. */
+/* 108 (101) Card club serveri: kirish eshigi. Hisoblar Hub obyektida, har bir stol alohida Table obyektida. */
 import { page } from './pages.js';
 export { Hub } from './hub.js';
 export { Table } from './table.js';
