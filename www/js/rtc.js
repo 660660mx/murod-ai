@@ -44,8 +44,8 @@ self.RTC = class {
   async ice() { return this.is ||= NET.do('ice').then(r => r.ice || [{ urls: 'stun:stun.l.google.com:19302' }]); }
   async ensure(id) {
     if (this.p.has(id)) return this.p.get(id); const ice = await this.ice(); if (this.p.has(id)) return this.p.get(id); const s = new MediaStream(); this.st.set(id, s);
-    const sid = Math.random().toString(36).slice(2, 10), x = peer({ caller: id === 'adm' ? false : this.me < id, ice, signal: d => this.send(id, { ...d, s: sid }), onTrack: k => { s.getTracks().filter(o => o.kind === k.kind).forEach(o => s.removeTrack(o)); s.addTrack(k); k.onunmute = k.onmute = () => this.change(); this.play(id); this.change(); }, onState: v => { if (v === 'closed' && this.p.get(id) === x) this.drop(id); this.route(id); } });
-    x.sid = sid; x.t0 = Date.now(); x.tm = setTimeout(() => this.route(id), 6500); if (this.me > id || id === 'adm') this.send(id, { hi: 1, s: sid });
+    const sid = Math.random().toString(36).slice(2, 10), x = peer({ caller: this.me === 'adm' || id !== 'adm' && this.me < id, ice, signal: d => this.send(id, { ...d, s: sid }), onTrack: k => { s.getTracks().filter(o => o.kind === k.kind).forEach(o => s.removeTrack(o)); s.addTrack(k); k.onunmute = k.onmute = () => this.change(); this.play(id); this.change(); }, onState: v => { if (v === 'closed' && this.p.get(id) === x) this.drop(id); this.route(id); } });
+    x.sid = sid; x.t0 = Date.now(); x.tm = setTimeout(() => this.route(id), 6500); if (this.me !== 'adm' && (this.me > id || id === 'adm')) this.send(id, { hi: 1, s: sid });
     this.p.set(id, x); x.setTrack('audio', this.tgt('audio', id)); x.setTrack('video', this.tgt('video', id)); return x;
   }
   play(id) { let a = this.au?.get(id); if (!a) { (this.au ||= new Map()).set(id, a = new Audio()); a.autoplay = true; } a.srcObject = this.st.get(id); a.play().catch(() => { }); }
