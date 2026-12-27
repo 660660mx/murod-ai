@@ -9,7 +9,7 @@ const eyeInfo = () => APP.dlg(`<div class="pf"><span class="eyb">${eye}</span><h
 /* ---------- 1. Maslahat ---------- */
 let tip = null, panel = false, asked = -1;
 /* mashq oʻyini: telefonning oʻzida hisoblanadi */
-const local = (g, cfg) => { if (!has() || g.phase !== 'play') return undefined; const cash = !!(cfg.stake || cfg.mis), o = { pile: g.pile.map(c => c % 36), cash }; if (cash) return o; o.top = g.deck.at(-1) ?? null; if (peek()) o.p = g.p.map((q, k) => k ? q.hand.slice() : null); return o; };
+const local = (g, cfg) => { if (!has() || g.phase !== 'play' || !g.active(0)) return undefined; const cash = !!(cfg.stake || cfg.mis), o = { pile: g.pile.map(c => c % 36), cash }; if (cash) return o; o.top = g.deck.at(-1) ?? null; if (peek()) o.p = g.p.map((q, k) => k ? q.hand.slice() : null); return o; };
 const mini = c => `<i class="mc s${suitOf(c)}">${C.RN[rankOf(c)]}${'♠♥♣♦'[suitOf(c)]}</i>`;
 function buyHelp() {
   const L = [[1, 5], [7, 15], [30, 30], [365, 200]]; APP.dlg(`<div class="pf"><span class="gfb">💡</span><h2>${t('hpT')}</h2><p>${t('hpS')}</p><p class="nt">${t('hpPk')}</p>${has() ? `<p><b>${t('hpTill', { n: dt(ent().hlp) })}</b></p>` : ''}</div>${L.map(([d, s]) => `<button class="btn ${d === 30 ? 'gold' : ''}" data-d="${d}">${t('days', { n: d })} · ${s} ⭐</button>`).join('')}${NET.ok ? '' : `<p class="nt">${t('hpOff')}</p>`}<button class="btn gh" data-x>${t('close')}</button>`, async e => {
