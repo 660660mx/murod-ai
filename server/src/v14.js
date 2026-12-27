@@ -112,7 +112,7 @@ export function install(Hub, API, ADM) {
   };
   API.addmem = function (u, d) {
     const c = role(this, d.id, u.id); if (!c || (c.role < 1 && (c.k === 'channel' || JSON.parse(c.perm || '{}').noadd))) E('ruxsat'); this.limit('ginv' + u.id, 100, HOUR); let n = 0, inv = 0; const li = this.one('SELECT COALESCE(MAX(id),0) i FROM msgs WHERE chat=?', c.id).i;
-    for (const x of (d.ids || []).slice(0, 30)) { const o = this.user(String(x)); if (!o || o.id === u.id || this.blk(u.id, o.id) || this.one('SELECT 1 x FROM mem WHERE chat=? AND uid=?', c.id, o.id)) continue; if (this.fr(u.id, o.id)) { this.q('INSERT INTO mem VALUES(?,?,0,?)', c.id, o.id, li); this.send(o.id, { e: 'gadd', chat: c.id, name: c.name, by: u.nick }); n++; } else if (!this.ucfg(o).nodm) { const r = API.dm.call(this, u, { id: o.id }); API.say.call(this, u, { id: r.id, inv: { c: c.code, n: c.name, k: c.k } }); inv++; } } return { n, inv };
+    for (const x of (d.ids || []).slice(0, 30)) { const o = this.user(String(x)); if (!o || o.id === u.id || this.blk(u.id, o.id) || this.one('SELECT 1 x FROM mem WHERE chat=? AND uid=?', c.id, o.id)) continue; if (this.fr(u.id, o.id)) { this.q('INSERT INTO mem VALUES(?,?,0,?)', c.id, o.id, li); this.mxset(c.id, o.id, 'fr', li); this.send(o.id, { e: 'gadd', chat: c.id, name: c.name, by: u.nick }); n++; } else if (!this.ucfg(o).nodm) { const r = API.dm.call(this, u, { id: o.id }); API.say.call(this, u, { id: r.id, inv: { c: c.code, n: c.name, k: c.k } }); inv++; } } return { n, inv };
   };
 
   /* ---- murojaat: shikoyat, taklif, suhbat (surat va video bilan) ---- */
