@@ -86,7 +86,7 @@ function understand(r, l, m) {
   const w = W[l]; let T = []; for (const x of r.result || []) { if (x.word === '[unk]') { if (x.end - x.start > .32) return null; continue; } T.push(x); } if (!T.length) return null;
   const low = Math.min(...T.map(x => x.conf)), txt = T.map(x => x.word).join(' '), K = txt.split(' '); T = K; const has = L => L.includes(txt), o = (a, x = {}, need = .55) => low >= need ? { a, txt, ...x } : { a: 'low', txt };
   if (m === 'ring') return has(w.call.y) ? o('cy') : has(w.call.n) ? o('cn') : null;
-  if (m === 'table' || m === 'suit') { const c = card(T, w, FILL[l]); if (c && (m === 'suit' ? c.r === null && c.s.length === 1 : c.r !== null)) return o('card', c, .42); }
+  if (m === 'table' || m === 'suit') { const c = card(T, w, FILL[l]); if (c && (m === 'suit' ? c.r === null && c.s.length === 1 : c.r !== null && (c.s.length < 2 || c.r === 6))) return o('card', c, .42); }
   const L = labels().get(txt), ci = m === 'table' ? TBL : m === 'suit' ? ['no', 'off'] : Object.keys(w.c); for (const k of ci) if (w.c[k].includes(txt)) return o(k === 'one' && m !== 'table' ? 'one1' : k); if (L) return o('tap', { e: L[0] });
   const i = w.o.indexOf(txt); if (i >= 0) return o('nth', { i }); const oi = w.o.indexOf(K[0]); if (oi >= 0 && K.length > 1) { const A = labels().get(K.slice(1).join(' ')); if (A?.[oi]) return o('tap', { e: A[oi] }); }
   if (m === 'code') { let s = '', j = 0; const ls = Object.entries(w.l); while (j < K.length) { const n = num([K[j]], w), a = at(K, j, ls.map(x => x[1])); if (n !== null && n < 10) { s += n; j++; } else if (a) { s += ls[a.k][0]; j += a.n; } else { s = ''; break; } } if (s) return o('type', { s }); }
