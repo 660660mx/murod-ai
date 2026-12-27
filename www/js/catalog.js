@@ -59,6 +59,7 @@ const TASKS = [['play', 3, 300], ['win', 2, 500], ['big', 1, 300], ['inv', 1, 10
 const refSum = n => n <= 0 ? 0 : n === 1 ? 10000 : n === 2 ? 25000 : n === 3 ? 40000 : n === 4 ? 45000 : n * 10000;
 const BOOST = { n: 200, s: 20, max: 1000 };    // kunlik reytingga ⭐ ball: 200 ball = 20 yulduz, kuniga koʻpi 1000
 const ECO = { start: 10000, free: 500, vip: 10000, org: 30, rate: 1000 };
-const api = { soft, avOk, avFree, AVF, AVM, PK, RX, RXP, GF, stOk, stF, MIS, MK, mis, misOk, ECO, AVT, EMO, bot, mixPct, RANKS, rankOf, RENT, ITEMS, SKU, feePct, PRIZE, DAILY, TASKS, refSum, BOOST };
+const SHARE = 1000;
+const api = { SHARE, soft, avOk, avFree, AVF, AVM, PK, RX, RXP, GF, stOk, stF, MIS, MK, mis, misOk, ECO, AVT, EMO, bot, mixPct, RANKS, rankOf, RENT, ITEMS, SKU, feePct, PRIZE, DAILY, TASKS, refSum, BOOST };
 if (typeof module !== 'undefined') module.exports = api; root.CAT = api;
 })(typeof self !== 'undefined' ? self : globalThis);

@@ -12,3 +12,15 @@ Sinov 1.3: 29 qoida, 45 server, 7 Google (soxta server), 4 telefonli ekran sinov
 1.4 (27.12.2026): V1 ovoz bilan butun ilovani boshqarish (uz, ru, en) | V2 alohida 🎙, egasining ovozi, oflayn | V3 300 missiya | V4 taklif belgisi | V5 ⭐→soʻm(bit) | V6 yulduzli turnir | V7 kichik brauzer oynasi | V8 navbat strelkasi | V9 maslahat 5/15/30/200 ⭐ | V10 VIP+30 kun: kartalar, 👁 | V11 oflayn | V12 bitta odamga gapirish, 10 kishilik video | V13 admin roʻyxat va statistika | V14 koʻz belgisi, qizil chet, 1 soatlik qoʻngʻiroq | V15 nom, belgi, qulf | qoʻngʻiroq 01, 02 | guruhlar | chempionatlar | arxiv | murojaat chati
 
 1.4 Telegram (28.12.2026, bot @Oyin108bot): T1 Mini App | T2 kirish Telegramdan, 18+ | T3 hisobni ulash | T4 taklif havolasi | T5 bildirishnoma botga | T6 buyruqlar uz/ru/en | T7 toʻliq ekran, bosh ekran | T8 adminda belgi | T9 Telegram Stars | T10 narx, roʻyxat, qaytarish | T11 /paysupport
+
+## Bot: ilova va video (28-dekabr)
+- A1 /start bosilishi bilan: video + «Oʻynash» tugmasi, keyin APK fayl (hisob ulash shart emas)
+- A2 oʻrnatish yoʻriqnomasi: uz, ru, en
+- A3 admin yangi APK ni botga oʻzi yuboradi (admin panel → Telegram bot → Yangi APK qoʻyish)
+- A4 nechta odamga yuborilgani va toʻxtatish tugmasi
+- A5 qisqa video: oʻrnatish, oʻynash, qoʻngʻiroq, stiker, ovoz bilan boshqarish, turnir (uz, ru, en)
+- Yangi versiya: `node scripts/fayl.js ilova.apk video-papka`
+
+## Tashlab ketilgan stol (28-dekabr)
+- Hamma chiqib ketsa (yoki 80 s signal boʻlmasa) navbat toʻxtaydi; 2 daqiqada qaytmasa stol yopiladi. Hamma odam boʻlsa tikilgan pul qaytadi; bot bilan, turnirda yoki kimdir oldin chiqib ketgan boʻlsa oʻyin darrov yakunlanadi
+- Ulanib turib ketma-ket 20 navbat hech kim yurmasa ham yopiladi (`test/gone.js`)

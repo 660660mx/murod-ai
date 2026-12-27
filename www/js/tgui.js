@@ -8,7 +8,7 @@ const bot = () => N.conf?.tg?.u || S.get('tgb', '');
 
 /* havolalar Telegram ichida ochiladigan qilib almashtiriladi */
 G.url = u => { const b = N.conf?.tg; if (!b || !u) return u; try { const x = new URL(u), m = /^\/([jrg])\/@?([\w-]+)/.exec(x.pathname), r = x.searchParams.get('ref') || ''; const k = m ? ({ j: 'j', r: 't', g: 'g' }[m[1]]) + '_' + m[2].replace(/_/g, '-') : r ? 'r_' + r : ''; if (!k || (m && m[1] === 'g' && /_/.test(m[2]))) return u; return `https://t.me/${b.u}?${b.main ? 'startapp' : 'start'}=${k}${m && r ? '_' + r : ''}`; } catch { return u; } };
-const sh = APP.share; APP.share = (u, m) => { if (!G.on || !W || !u) return sh(u, m); safe(() => W.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(G.url(u))}&text=${encodeURIComponent(m)}`)); };
+const sh = APP.share; APP.share = (u, m) => { if (!G.on || !W || !u) return sh(u, m); safe(() => W.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(G.url(u))}&text=${encodeURIComponent(m)}`)); APP.shared(u); return true; };
 
 /* toʻlov */
 if (G.on) {

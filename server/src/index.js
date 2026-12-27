@@ -1,6 +1,7 @@
 /* 108 (101) Card club serveri: kirish eshigi. Hisoblar Hub obyektida, har bir stol alohida Table obyektida. */
 import { page } from './pages.js';
 import { hookKey } from './tg.js';
+import { apkFile } from './tgf.js';
 import { same } from './util.js';
 let tgT = 0;
 export { Hub } from './hub.js';
@@ -30,6 +31,7 @@ export default {
       if (p.startsWith('/r/')) return Response.redirect(`${u.origin}/?t=${encodeURIComponent(p.slice(3))}${u.searchParams.get('ref') ? '&ref=' + encodeURIComponent(u.searchParams.get('ref')) : ''}`, 302);
       if (p.startsWith('/g/')) return Response.redirect(`${u.origin}/?g=${encodeURIComponent(p.slice(3))}`, 302);
       if (p === '/.well-known/assetlinks.json') return new Response(JSON.stringify((env.CERT_SHA256 || '').split(',').map(x => x.trim()).filter(Boolean).length ? [{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: env.ANDROID_PACKAGE, sha256_cert_fingerprints: env.CERT_SHA256.split(',').map(x => x.trim()) } }] : []), { headers: { 'content-type': 'application/json' } });
+      if (p === '/ilova.apk') { const a = await apkFile(env); if (!a) return J({ err: 'yoʻq' }, 404); ctx.waitUntil(a.go); return a.res; }
       if (p === '/safety' || p === '/privacy' || p === '/delete-account') return new Response(page(p), { headers: { 'content-type': 'text/html;charset=utf-8' } });
       return env.ASSETS.fetch(req);
     } catch (e) { console.error(e.stack || e); return J({ err: 'server' }, 500); }

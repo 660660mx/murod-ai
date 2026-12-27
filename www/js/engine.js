@@ -178,7 +178,7 @@ class Game {
   /* Oʻyinchi koʻradigan holat: boshqalarning kartasi faqat soni bilan */
   view(i) {
     return { i, o: this.o, round: this.round, phase: this.phase, dir: this.dir, turn: this.turn, wild: this.wild, pend: this.pend, cover: this.cover, drew: this.drew, deck: this.deck.length, pile: this.pile.slice(-4),
-      hand: i >= 0 ? this.p[i].hand.slice() : [], p: this.p.map(q => ({ n: q.hand.length, u: q.unit, out: this.out[q.unit] })), score: this.score, result: this.result, act: this.nActive };
+      hand: i >= 0 ? this.p[i].hand.slice() : [], p: this.p.map(q => ({ n: q.hand.length, u: q.unit, out: this.out[q.unit] })), score: this.score, result: this.result, act: this.nActive, said: this.said };
   }
   evFor(i) { return (this.ev || []).map(e => e.t === 'take' && e.i !== i ? { t: 'take', i: e.i, n: e.cards.length, why: e.why } : e); }
   bestSuit(i) { const n = [0, 0, 0, 0]; for (const c of this.p[i].hand) if (rankOf(c) !== RQ) n[suitOf(c)] += 1 + pointsOf(c) / 40; return n.indexOf(Math.max(...n)); }

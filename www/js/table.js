@@ -105,7 +105,7 @@ function draw() {
   $('#dn').textContent = g.deck; $('#pi').innerHTML = g.pile.map((c, k, a) => `<div class="pp" style="transform:rotate(${k === a.length - 1 ? 0 : ((c * 47) % 25) - 12}deg)">${C.card(c)}</div>`).join('') + (g.wild !== null ? `<span class="wild">${C.suit(g.wild)}</span>` : '') + (g.pend ? `<span class="pen">+${g.pend.n}</span>` : '');
   const d = $('#dir'); d.classList.toggle('rv', g.dir < 0); d.style.display = g.act > 2 ? '' : 'none';
   $('#ms').innerHTML = g.phase !== 'play' ? '' : `<span>${g.turn === i0 ? t('yourTurn') : t('turnOf', { n: esc(name(g.turn)) })}</span>${V.left && !seat(g.turn).bot && !seat(g.turn).quit ? `<b class="sec" id="sec">${secs()}</b><i class="tb" style="animation-duration:${TURN}ms;animation-delay:-${Math.max(0, TURN - V.left)}ms"></i>` : ''}`; warn();
-  $('#ac').disabled = $('#ps').disabled = g.phase !== 'play' || g.p[i0].out || !!V.watch; $('#ac').classList.toggle('dim', !my || !(g.pend || (g.cover ? true : !g.drew))); $('#ps').classList.toggle('dim', !(my && g.drew && !g.cover && !g.pend)); $('#ac').textContent = my && g.pend ? t('takeN', { n: g.pend.n }) : t('take'); $('#o1').disabled = g.phase !== 'play' || g.p[i0].out;
+  $('#ac').disabled = $('#ps').disabled = g.phase !== 'play' || g.p[i0].out || !!V.watch; $('#o1').disabled = g.phase !== 'play' || g.p[i0].out;
   hand(); $('#p' + i0).classList.toggle('on', g.turn === i0 && g.phase === 'play'); $('#os').textContent = c108 ? `${t('sBall')}: ${g.score[g.p[i0].u]}` : ''; $('#oh').textContent = `${g.hand.length} ${t('cards')}`; $('#oc').textContent = S.set.count ? `${sum(g.hand)} ${t('sBall').toLowerCase()}` : ''; faces(); H14.draw(); arrow();
 }
 /* navbat kimda: strelka oʻsha oʻyinchiga qaraydi */
