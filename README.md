@@ -1,4 +1,4 @@
-# 108 GO 1.3
+# 108 (101) Card club 1.4
 Sinash: `npm test`. Server: `cd server && npm i && npm run dev`, soʻng `node test/server.js`. Google xizmatlari soxta serverda: `node test/mock.cjs FAYL`, `wrangler dev --port 8788 --env-file FAYL`, `node test/google.js`, `python3 test/ui3.py`. 1.2 yangiliklari: `python3 test/ui12.py`, `python3 test/admin12.py`.
 
 ## Codemagic

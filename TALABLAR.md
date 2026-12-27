@@ -1,4 +1,4 @@
-# 108 GO talablari (1.3)
+# 108 (101) Card club talablari (1.4)
 Yangi (26.12.2026): Y1 har yurishga 15 s | Y2 oʻz navbatida jarima = navbat oʻtadi | Y3 22 pullik avatar | Y4 ✅ premium + stiker | Y5 oltin unvon | Y6 yulduz sovgʻasi, reyting | Y7 musiqa | Y8 ovoz va video, katta stolda SFU | Y9 bildirishnoma | Y10 Google kirish | Y11 toʻlov | Y12 Play Market va yangilash | Y13 kuchli bot | Y14 guruh va kanalga taklif | Y15 admin panel | Y16 yulduz tikilgan stol
 Sinov: 24 qoida, 27 server, 6 Google (soxta server), 3 telefonli ekran sinovi, admin panel.
 Haqiqiy xizmatda sinalmagan: APK yigʻish, Google kirish, Play toʻlovi, Firebase, Cloudflare SFU/TURN.
@@ -8,3 +8,5 @@ Sinov 1.2: 26 qoida, 38 server, 7 Google (soxta server), 1.1 bazasidan oʻtish, 
 
 1.3 (26.12.2026): T1 stiker, reaksiya, sovgʻa hammaga | T2 oʻyin ichida ovoz-video, zaxira yoʻl | T3 onlayn doʻstlar tepada | T4 guruh ovozli suhbati | T5 turnir 2–20, bitta stol yoki 1 ga 1, doʻst/guruh/hamma | T6 tezkor oʻyin | T7 tugmalar doim bosiladi, +1/+2, 0,7 s | T8 turnirga taklif | T9 havola, darrov bonus | T10 havola oʻyinni ochadi, yuklab olish tugmasi | T11 30 soniya | Avatar: oʻz surati 1 marta, keyin 1 doʻst
 Sinov 1.3: 29 qoida, 45 server, 7 Google (soxta server), 4 telefonli ekran sinovi, 1.2 bazasidan oʻtish.
+
+1.4 (27.12.2026): V1 ovoz bilan butun ilovani boshqarish (uz, ru, en) | V2 alohida 🎙, egasining ovozi, oflayn | V3 300 missiya | V4 taklif belgisi | V5 ⭐→soʻm(bit) | V6 yulduzli turnir | V7 kichik brauzer oynasi | V8 navbat strelkasi | V9 maslahat 5/15/30/200 ⭐ | V10 VIP+30 kun: kartalar, 👁 | V11 oflayn | V12 bitta odamga gapirish, 10 kishilik video | V13 admin roʻyxat va statistika | V14 koʻz belgisi, qizil chet, 1 soatlik qoʻngʻiroq | V15 nom, belgi, qulf | qoʻngʻiroq 01, 02 | guruhlar | chempionatlar | arxiv | murojaat chati
