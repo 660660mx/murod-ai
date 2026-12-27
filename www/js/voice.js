@@ -1,1 +1,176 @@
-self.VOICE=null;
+/* Ovoz bilan boshqarish. Tinglash, tushunish va egasini tanish faqat telefonning oʻzida bajariladi, tashqariga hech narsa ketmaydi. */
+(function () {
+'use strict';
+const S = STORE, W = VWORDS, C = CARDS, { rankOf, suitOf } = E108, $ = s => document.querySelector(s), RATE = 16000, FR = 512;
+const LN = [['uz', 'Oʻzbekcha', 34], ['ru', 'Русский', 33], ['en', 'English', 29]];
+const cfg = Object.assign({ l: 'uz', on: 0, own: 1 }, S.get('voice', {})), keep = () => S.put('voice', cfg), auto = () => { if (!cfg.sel) cfg.l = ['uz', 'ru'].includes(S.set.lang) ? S.set.lang : 'en'; };   /* tanlanmagan boʻlsa ilova tilida */
+let have = {}, me = null, st = 'off', dl = null, eng = null, spk = null, mic = null, rid = 0, gkey = '', wantG = 0, busyG = false, q = new Map(), qi = 0, enr = null;
+
+/* ---------- 1. Ombor va yuklab olish ---------- */
+let dbp; const db = () => dbp ||= new Promise((r, j) => { const o = indexedDB.open('go108-ovoz', 1); o.onupgradeneeded = () => o.result.createObjectStore('f'); o.onsuccess = () => r(o.result); o.onerror = () => { dbp = null; j(o.error); }; });
+const tx = async (m, f) => { const d = await db(); return new Promise((r, j) => { const x = d.transaction('f', m), y = f(x.objectStore('f')); x.oncomplete = () => r(y?.result); x.onerror = x.onabort = () => j(x.error); }); };
+const get = k => tx('readonly', s => s.get(k)), set = (k, v) => tx('readwrite', s => s.put(v, k)), del = k => tx('readwrite', s => s.delete(k));
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, 0)).join('');
+async function fetchLang(l) {
+  if (dl) return false; dl = { l, p: 0 }; paint(); try {
+    navigator.storage?.persist?.().catch(() => { }); const base = NET.base + '/ovoz/', L = (await (await fetch(base + 'list.json', { cache: 'no-cache' })).json())[l], all = L.reduce((a, x) => a + x.b, 0), parts = []; let got = 0;
+    for (const f of L) {
+      const key = 'p:' + f.h; let b = await get(key).catch(() => null); if (b && b.size !== f.b) b = null;
+      for (let k = 0; !b && k < 4; k++) try { const r = await fetch(base + f.n + '?' + f.h.slice(0, 8)), rd = r.body.getReader(), a = []; if (!r.ok) throw Error(r.status); let n = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; a.push(value); n += value.length; dl.p = Math.floor((got + n) / all * 100); paint(); } const x = new Blob(a); if (hex(await crypto.subtle.digest('SHA-256', await x.arrayBuffer())) !== f.h) throw Error('hash'); b = x; await set(key, b); } catch (e) { if (k === 3) throw e; await new Promise(r => setTimeout(r, 1500 * (k + 1))); }
+      got += f.b; dl.p = Math.floor(got / all * 100); paint(); parts.push(b);
+    }
+    await set('m:' + l, new Blob(parts, { type: 'application/gzip' })); for (const f of L) await del('p:' + f.h); have[l] = 1; return true;
+  } catch (e) { console.warn('ovoz', e); APP.toast(t(navigator.onLine === false ? 'offl' : /quota/i.test(e?.name || '') ? 'vcFull' : 'vcErr')); return false; } finally { dl = null; paint(); }
+}
+
+/* ---------- 2. Tushunish (Vosk) va egasini tanish ---------- */
+function vosk(l) {
+  return new Promise(async (ok, no) => {
+    const b = await get('m:' + l); if (!b) return no(Error('model')); const w = new Worker('voice/vosk.js'), u = URL.createObjectURL(b); let up = false; w.onerror = e => { if (!up) no(e); };
+    let sent = 0, came = 0, acc = [], wait = null; const id = () => 'r' + rid;
+    w.onmessage = ({ data: d }) => { if (!d) return; if (d.event === 'load') { URL.revokeObjectURL(u); up = true; ok(E); } else if (d.event === 'error' && !up) no(Error(d.error)); else if (d.recognizerId && d.recognizerId === id() && /result|error/.test(d.event)) { came++; if (d.result?.result) acc.push(...d.result.result); if (wait && came >= wait.n) wait.f(); } };
+    const E = { l, grammar(g) { const n = ++rid; sent = came = 0; acc = []; w.postMessage({ action: 'create', recognizerId: 'r' + n, sampleRate: RATE, grammar: g }); w.postMessage({ action: 'set', key: 'words', recognizerId: 'r' + n, value: true }); if (n > 1) w.postMessage({ action: 'remove', recognizerId: 'r' + (n - 1) }); },
+      feed(x) { const d = x.map(v => v * 32768); sent++; w.postMessage({ action: 'audioChunk', recognizerId: id(), data: d, sampleRate: RATE }, [d.buffer]); },
+      end() { return new Promise(r => { const z = setTimeout(() => fin(1), 7000), fin = bad => { clearTimeout(z); wait = null; const a = acc; acc = []; r(bad ? null : { text: a.map(o => o.word).join(' '), result: a }); }; wait = { n: ++sent, f: fin }; w.postMessage({ action: 'retrieveFinalResult', recognizerId: id() }); }); }, kill() { w.terminate(); } };
+    w.postMessage({ action: 'set', key: 'logLevel', value: -2 }); w.postMessage({ action: 'load', modelUrl: u });
+  });
+}
+function spkGo() { if (spk) return spk; try { spk = new Worker('voice/spk.js'); spk.onmessage = e => { const d = e.data; if (d.err) console.warn('spk', d.err); q.get(d.id)?.(d.v || null); q.delete(d.id); }; spk.onerror = () => { for (const f of q.values()) f(null); q.clear(); spk = null; }; spk.postMessage({ id: 0 }); } catch { spk = null; } return spk; }
+const print = x => new Promise(r => { const w = spkGo(); if (!w) return r(null); const id = ++qi; q.set(id, r); setTimeout(() => { if (q.delete(id)) r(null); }, 5000); w.postMessage({ id, x }); });
+const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }, mean = A => { const o = new Float32Array(A[0].length); for (const a of A) for (let i = 0; i < o.length; i++) o[i] += a[i]; const n = Math.sqrt(dot(o, o)) || 1; return o.map(x => x / n); };
+
+/* ---------- 3. Mikrofon va gap chegarasini topish ---------- */
+const WK = `registerProcessor('ovz',class extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(${FR});this.n=0;this.k=0;this.p=0;this.r=sampleRate/${RATE}}process(i){const x=i[0][0];if(x)for(let j=0;j<x.length;j++){this.p+=x[j];this.k++;if(this.k>=this.r){this.b[this.n++]=this.p/this.k;this.k-=this.r;if(this.k<0)this.k=0;this.p=0;if(this.n===${FR}){this.port.postMessage(this.b);this.b=new Float32Array(${FR});this.n=0}}}return true}})`;
+let ac, floor = .004; const seg = { on: false, up: 0, dn: 0, pre: [], a: [], n: 0, skip: false };
+async function micGo() {
+  if (mic) return; const s = VOICE.fake || await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }); if (mic) return s.getTracks().forEach(x => x.stop());
+  try { ac ||= new AudioContext({ sampleRate: RATE }); if (ac.state !== 'running') ac.resume().catch(() => { }); ac.wk ||= ac.audioWorklet.addModule(URL.createObjectURL(new Blob([WK], { type: 'text/javascript' }))); await ac.wk; const src = ac.createMediaStreamSource(s), n = new AudioWorkletNode(ac, 'ovz', { numberOfOutputs: 1 }), g = ac.createGain(); g.gain.value = 0; src.connect(n).connect(g).connect(ac.destination); n.port.onmessage = e => frame(e.data); mic = { s, stop() { src.disconnect(); n.disconnect(); g.disconnect(); if (!VOICE.fake) s.getTracks().forEach(x => x.stop()); } }; s.getTracks()[0].onended = () => { if (mic?.s === s) { micOff(); if (st === 'on' && !document.hidden) setTimeout(() => micGo().catch(() => { }), 1200); } }; }
+  catch (e) { s.getTracks().forEach(x => x.stop()); throw e; }
+}
+function micOff() { mic?.stop(); mic = null; seg.on = false; seg.a = []; seg.pre = []; }
+/* Jim turganda hech narsa hisoblanmaydi: batareya tejaladi */
+function frame(x) {
+  if (st !== 'on' && !enr) return; let e = 0; for (const v of x) e += v * v; e = Math.sqrt(e / x.length); const loud = e > Math.max(.006, floor * 2.6);
+  if (!seg.on) { if (!loud) floor = floor * .97 + e * .03; seg.pre.push(x); if (seg.pre.length > 9) seg.pre.shift(); seg.up = loud ? seg.up + 1 : 0; if (seg.up < 3) return; seg.on = true; seg.skip = H14.held() || !!seg.lock; seg.dn = 0; seg.a = seg.pre.splice(0); seg.up = 0; if (!enr && !seg.skip) { regram(); for (const f of seg.a) eng?.feed(f); } return; }
+  seg.a.push(x); if (!enr && !seg.skip) eng?.feed(x); seg.dn = loud ? 0 : seg.dn + 1; if (seg.a.length > 160) { floor = Math.min(.05, floor * 1.6 + .002); seg.skip = true; }   /* 5 soniyadan uzun gap buyruq emas */
+  if (seg.dn < 11) return; const a = seg.a, sk = seg.skip || H14.held(); seg.on = false; seg.a = []; seg.pre = a.slice(-3); const n = a.length - 6; if (n < 8 && !enr) { eng?.end(); return; } const y = new Float32Array(n * FR); for (let i = 0; i < n; i++) y.set(a[i], i * FR); if (enr) return enr(y); if (sk) { eng?.end(); return; } heard(y);
+}
+
+/* ---------- 4. Hozir nimalarni aytish mumkin ---------- */
+const NO = '[data-act="buy"],[data-act="iap"],[data-act="boost"],[data-act="rank"],[data-swap],#wip,#rst,[data-vc],[data-novoice]';   /* pul va oʻchirish faqat qoʻl bilan */
+const plain = s => s.toLowerCase().replace(/[ʻʼ‘’'`´]/g, "'").replace(/ё/g, 'ё').replace(/[^\p{L}\p{N}' ]+/gu, ' ').replace(/\s+/g, ' ').trim(), box = () => $('#dlg').hidden ? TABLE.open ? $('#game') : $('#app') : $('#dlg');
+const seen = e => { const r = e.getBoundingClientRect(); return r.width > 4 && r.height > 4 && !e.disabled; };
+function labels() { const o = new Map(); for (const e of box().querySelectorAll('button,a.btn')) { if (e.matches(NO) || e.closest('#hd') || !seen(e) || $('#dlg').hidden && e.closest('#dlg')) continue; const w = e.querySelector('.rt b,.ds'), L = [e.getAttribute('aria-label'), w?.textContent, e.textContent]; for (const s of L) { const p = s && plain(s); if (!p || p.length > 34 || p.split(' ').length > 4 || /^\d+$/.test(p) || p.length < 3) continue; if (!o.has(p)) o.set(p, []); if (!o.get(p).includes(e)) o.get(p).push(e); } } return o; }
+const mode = () => $('#dlg .rng') ? 'ring' : !$('#dlg').hidden ? $('#dlg .su4') ? 'suit' : $('#dlg input') ? 'code' : 'dlg' : TABLE.open ? 'table' : /^(priv|tours)$/.test(APP.page) ? 'code' : 'menu';
+const FILL = { uz: ['tashlayman', 'yuraman', "qo'yaman", 'yur', 'tashla'], ru: ['хожу', 'кладу', 'ставлю', 'моя'], en: ['of', 'i', 'play', 'the', 'put', 'my', 'card'] };
+const TBL = ['draw', 'pass', 'one', 'surrender', 'tip', 'dotip', 'mic', 'cam', 'hang', 'chat', 'music', 'stickers', 'invite', 'sort', 'again', 'next', 'ready', 'start', 'yes', 'no', 'off', 'back'];
+function words() {
+  const w = W[eng.l], m = mode(), o = [], nums = () => o.push(...Object.values(w.n).flat()), cm = L => L.forEach(k => o.push(...w.c[k]));
+  if (m === 'ring') o.push(...w.call.y, ...w.call.n); else {
+    if (m === 'table' || m === 'suit') { for (const r of w.r) for (const a of r) { o.push(a); if (m === 'table') for (const s of w.s) for (const b of s.slice(0, 4)) o.push(a + ' ' + b); } for (const s of w.s) o.push(...s); o.push(...FILL[eng.l]); cm(TBL); }
+    else if (m === 'menu') { cm(Object.keys(w.c)); nums(); }
+    else { cm(['yes', 'no', 'off', 'back', 'enter', 'clear', 'ready', 'start', 'home', 'mktour', 'up', 'down']); nums(); if (m === 'code') for (const x of Object.values(w.l)) o.push(...x); }
+    if (m !== 'table') o.push(...w.o); for (const k of labels().keys()) o.push(k);
+  } return { key: m + '|' + eng.l, g: [...new Set(o)] };
+}
+function regram() { if (!eng) return; const x = words(), g = JSON.stringify([...x.g, '[unk]']); if (g === gkey) return; gkey = g; eng.grammar(g); }
+
+/* ---------- 5. Gapni buyruqqa aylantirish ---------- */
+const at = (T, i, L) => { let b = null; L.forEach((V, k) => { for (const v of V) { const p = v.split(' '); if (p.every((x, j) => T[i + j] === x) && (!b || p.length > b.n)) b = { k, n: p.length }; } }); return b; };
+function card(T, w, f) {
+  T = T.filter(x => !f.includes(x)); let r = null, s = [], i = 0; while (i < T.length) { const a = at(T, i, w.r), b = at(T, i, w.s); if (a && r === null && (!b || a.n >= b.n)) { r = a.k; i += a.n; } else if (b && s.length < 2) { s.push(b.k); i += b.n; } else return null; }
+  return r === null && !s.length ? null : { r, s };
+}
+function num(T, w) { let a = 0, c = 0, any = false; const M = new Map(Object.entries(w.n).flatMap(([k, v]) => v.map(x => [x, +k]))); for (const x of T) { const n = M.get(x); if (n === undefined) return null; any = true; if (n >= 1000) { a += (c || 1) * n; c = 0; } else if (n === 100) c = (c || 1) * 100; else c += n; } return any ? a + c : null; }
+function understand(r, l, m) {
+  const w = W[l]; let T = []; for (const x of r.result || []) { if (x.word === '[unk]') { if (x.end - x.start > .32) return null; continue; } T.push(x); } if (!T.length) return null;
+  const low = Math.min(...T.map(x => x.conf)), txt = T.map(x => x.word).join(' '), K = txt.split(' '); T = K; const has = L => L.includes(txt), o = (a, x = {}, need = .55) => low >= need ? { a, txt, ...x } : { a: 'low', txt };
+  if (m === 'ring') return has(w.call.y) ? o('cy') : has(w.call.n) ? o('cn') : null;
+  if (m === 'table' || m === 'suit') { const c = card(T, w, FILL[l]); if (c && (m === 'suit' ? c.r === null && c.s.length === 1 : c.r !== null)) return o('card', c, .42); }
+  const L = labels().get(txt), ci = m === 'table' ? TBL : m === 'suit' ? ['no', 'off'] : Object.keys(w.c); for (const k of ci) if (w.c[k].includes(txt)) return o(k === 'one' && m !== 'table' ? 'one1' : k); if (L) return o('tap', { e: L[0] });
+  const i = w.o.indexOf(txt); if (i >= 0) return o('nth', { i }); const oi = w.o.indexOf(K[0]); if (oi >= 0 && K.length > 1) { const A = labels().get(K.slice(1).join(' ')); if (A?.[oi]) return o('tap', { e: A[oi] }); }
+  if (m === 'code') { let s = '', j = 0; const ls = Object.entries(w.l); while (j < K.length) { const n = num([K[j]], w), a = at(K, j, ls.map(x => x[1])); if (n !== null && n < 10) { s += n; j++; } else if (a) { s += ls[a.k][0]; j += a.n; } else { s = ''; break; } } if (s) return o('type', { s }); }
+  const n = num(K, w); if (n !== null) return o('num', { n });
+  for (const k of ['players', 'cards', 'packs', 'stake', 'star', 'mis']) for (const v of w.c[k]) { const p = v.split(' '), e = K.slice(-p.length).join(' ') === v, z = num(K.slice(0, -p.length), w); if (e && z !== null) return o('set', { k, n: z }); const z2 = K.slice(0, p.length).join(' ') === v ? num(K.slice(p.length), w) : null; if (z2 !== null) return o('set', { k, n: z2 }); }
+  return null;
+}
+const click = e => { if (!e) return false; e.scrollIntoView?.({ block: 'nearest' }); e.click(); return true; }, dq = s => $('#dlg ' + s);
+/* true – bajarildi, false – hozir boʻlmaydi, matn – sababi */
+function run(c) {
+  const T = TABLE, m = mode(), go = p => { if (!$('#dlg').hidden) APP.dlg(); if (T.open) return false; APP.go(p); return true; }, l = S.last;
+  switch (c.a) {
+    case 'cy': return click(dq('[data-a="y"]')); case 'cn': return click(dq('[data-a="n"]'));
+    case 'card': {
+      if (m === 'suit') return click(dq(`[data-s="${c.s[0]}"]`)); const v = T.V?.v; if (!v || !T.mine()) return t('vcTurn'); const A = [...new Set(v.hand.filter(x => rankOf(x) === c.r).map(x => x % 36))]; let k = c.s.length ? A.find(x => suitOf(x) === c.s[0]) : A.length === 1 ? A[0] : undefined, w2 = c.s[1];
+      if (k === undefined && !c.s.length) return A.length ? t('vcWhich') : t('vcNo'); if (k === undefined && c.r === 6 && c.s.length === 1 && A.length === 1) { k = A[0]; w2 = c.s[0]; } if (k === undefined) return t('vcNo'); const id = v.hand.find(x => x % 36 === k);
+      if (rankOf(id) === 6 && w2 === undefined && !v.pend && v.hand.length > 1) { const e = $(`#hd [data-c="${id}"]`); if (!e) return false; T.tap(id); if (mode() !== 'suit') T.tap(id); return true; } T.play(id, w2); return true;
+    }
+    case 'draw': case 'pass': { if (!T.open) return false; const e = $(c.a === 'draw' ? '#ac' : '#ps'); return e && !e.disabled ? T.mine() ? click(e) : t('vcTurn') : false; }
+    case 'one': return click($('#o1')); case 'surrender': if (!T.open) return false; T.back(); return true;
+    case 'tip': return T.open ? (H14.toggle(), true) : go('home'); case 'dotip': return click($('#hp [data-do]'));
+    case 'mic': case 'cam': { if (SOC.inCall) return click($(`#call [data-k="${c.a}"]`)); if (!T.open || !T.D.on) return false; T.media(c.a === 'mic' ? 'audio' : 'video'); return true; }
+    case 'hang': if (SOC.inCall) { SOC.endCall(); return true; } if (T.open && T.cl) { T.hang(); return true; } return false;
+    case 'chat': return T.open ? click($('[data-t="chat"]')) : (SOC.G.fr('chat'), go('friends')); case 'music': MUSIC.on ? MUSIC.toggle?.() ?? MUSIC.open() : MUSIC.open(); return true; case 'stickers': return click($('#rfs')); case 'sort': S.set.sortV = !S.set.sortV; S.save(); if (T.open) T.redraw?.(); return true;
+    case 'invite': PLAY.invite(); return true; case 'ready': return click($('#rdb')) || click(dq('.go'));
+    case 'yes': return click(dq('.btn.go') || dq('.btn.gold') || $('#rdb')); case 'no': return click(dq('[data-x]') || dq('.btn.gh') || dq('[data-a="n"]') || dq('[data-a="x"]')) || (APP.goBack(), true);
+    case 'back': case 'home': if (c.a === 'home' && !T.open) return go('home'); APP.goBack(); return true;
+    case 'again': case 'next': case 'cont': return click(dq(c.a === 'again' ? '[data-a="again"],.btn.go' : '.btn.go')) || click($('#cont'));
+    case 'quick': if (T.open) return false; APP.quick(); return true; case 'start': return click($('#start') || $('#stb0') || dq('.btn.go') || $('#rdb')) || (T.open ? click($('#game .btn.go')) : go('create'));
+    case 'enter': return click(dq('.btn.go') || $('#view [data-act="code"]') || $('#view [data-act="tcode"]')); case 'clear': { const e = dq('input') || $('#cd,#tc0'); if (!e) return false; e.value = ''; return true; }
+    case 'type': { const e = dq('input') || $('#cd,#tc0'); if (!e) return false; e.value = (e.value + c.s).slice(0, e.maxLength > 0 ? e.maxLength : 12); return true; }
+    case 'find': case 'chats': case 'groups': SOC.G.fr({ find: 'find', chats: 'chat', groups: 'group' }[c.a]); return go('friends'); case 'friends': SOC.G.fr('list'); return go('friends');
+    case 'nextmis': if (T.open) return false; FUN.mis(Math.min(CAT.MIS, (NET.me?.mis ?? S.me.mis ?? 0) + 1)); return true;
+    case 'up': case 'down': { const e = $('#dlg').hidden ? $('#view') : $('#dlg .bx'); e.scrollBy({ top: e.clientHeight * (c.a === 'up' ? -.7 : .7), behavior: 'smooth' }); return true; }
+    case 'off': toggle(); return true; case 'tap': return click(c.e);
+    case 'nth': { const L = [...box().querySelectorAll($('#dlg').hidden ? '.pg .row,.tiles>button' : '.btn,.row')].filter(e => seen(e) && !e.matches(NO)), e = L[c.i]; return e ? click(e.matches('button') ? e : e.querySelector('.rt[data-prof],button:not([data-act="buy"])')) : false; }
+    case 'team': case 'solo': case 'online': case 'practice': case 'one1': case 'to108': case 'free': { if (T.open) return false; if (c.a === 'team' || c.a === 'solo') { l.team = c.a === 'team' ? 1 : 0; l.packs = 1; } if (c.a === 'online' || c.a === 'practice') l.on = c.a === 'online' ? 1 : 0; if (c.a === 'one1') l.mode = 'single'; if (c.a === 'to108') l.mode = '108'; if (c.a === 'free') { l.cur = 'b'; l.stake = 0; } S.save(); return go('create'); }
+    case 'num': if (APP.page === 'mis') { FUN.mis(c.n); return true; } if (m === 'code') return run({ a: 'type', s: String(c.n) }); return false;
+    case 'set': { if (T.open) return false; const n = c.n; if (c.k === 'mis') { if (n < 1 || n > CAT.MIS) return false; FUN.mis(n); return true; } if (c.k === 'players') { if (n < 2 || n > 100) return t('vcRange'); if (l.team) { if (n % 2 || n < 4) return t('vcRange'); l.ts = n / 2; } else l.n = n; l.packs = 1; } if (c.k === 'cards') { if (n < 5 || n > 10) return t('vcRange'); l.deal = n; l.packs = 1; } if (c.k === 'packs') l.packs = Math.max(1, n); if (c.k === 'stake') { if (n && (n < 100 || n > 1e6)) return t('vcRange'); l.cur = 'b'; l.stake = n; } if (c.k === 'star') { if (n < 10 || n > 1e4 || n % 10) return t('vcRange'); l.cur = 's'; l.on = 1; l.stake = n; } S.save(); return go('create'); }
+    case 'players': case 'cards': case 'packs': case 'stake': case 'star': return go('create');
+    default: return go(c.a);
+  }
+}
+async function heard(pcm) {
+  seg.lock = 1; const E = eng, m = mode(), t0 = performance.now(); try {
+    const p = cfg.own && me ? print(pcm) : null, r = await E.end(); if (!r?.text || eng !== E) return bar(); const c = understand(r, E.l, m); VOICE.last = { r, c }; if (!c) return bar(r.text.includes('[unk]') ? '' : t('vcWhat'), 0);
+    if (c.a === 'low') return bar(t('vcWhat'), 0); if (p) { const v = await p, k = v ? dot(v, me.v) : 1; VOICE.last.k = k; if (v && k < me.thr) return bar(t('vcNotMe'), 0); if (v && k > me.thr + .16 && me.n < 60) { me.v = mean([me.v.map(x => x * 12), v]); me.n++; if (me.n % 10 === 0) set('me', me).catch(() => { }); } }
+    if (mode() !== m && m !== 'menu') return bar(); const o = run(c); VOICE.last.ms = Math.round(performance.now() - t0); bar(o === true ? '✓ ' + say(c) : typeof o === 'string' ? o : t('vcNow'), o === true ? 1 : 0); setTimeout(() => { if (!seg.on) regram(); }, 260);
+  } finally { seg.lock = 0; }
+}
+const say = c => c.a === 'card' ? (c.r !== null ? C.RN[c.r] : '') + c.s.map(s => '♠♥♣♦'[s]).join(' → ') : c.a === 'type' ? c.s : c.txt;
+
+/* ---------- 6. Koʻrinish ---------- */
+let bt; function bar(x, ok) {
+  let e = $('#vb'); if (st === 'off' && !enr) return e?.remove(); if (!e) { e = document.createElement('div'); e.id = 'vb'; e.innerHTML = `<i></i><span></span><button data-vc="off" aria-label="${t('vcOff')}">${C.ln('x')}</button>`; $('#app').append(e); } e.classList.toggle('g', TABLE.open); e.classList.toggle('mini', x === undefined || x === ''); e.classList.toggle('bad', !!x && !ok); e.querySelector('span').textContent = st === 'load' ? t('vcWait') : x || ''; clearTimeout(bt); if (x) bt = setTimeout(() => bar(), 1700); }
+const paint = () => { const e = $('#vcs'); if (e) e.innerHTML = inner(); const p = $('#vcp'); if (p && dl) p.textContent = t('vcLd', { n: dl.p }); $('#mVc')?.classList.toggle('ac', VOICE.on); };
+const inner = () => `<button class="sw" role="switch" data-vc="tg" aria-checked="${VOICE.on}"><span>${t('vcT')}</span><i></i></button><p class="mut">${t('vcS', { n: LN.find(x => x[0] === cfg.l)[2] })}</p>
+  <span class="lb">${t('vcLang')}</span>${LN.map(([k, n, mb]) => `<div class="row vl"><button class="rt" data-vc="l:${k}"><b>${cfg.l === k ? '● ' : ''}${n}</b><small>${have[k] ? '✓' : mb + ' MB'}</small></button>${dl?.l === k ? `<b>${dl.p}%</b>` : have[k] ? `<button class="btn sm gh" data-vc="d:${k}">${t('del')}</button>` : `<button class="btn sm go" data-vc="g:${k}">${t('vcGet')}</button>`}</div>`).join('')}
+  <button class="sw" role="switch" data-vc="own" aria-checked="${!!cfg.own}"><span>${t('vcOwn')}</span><i></i></button><p class="mut">${t(me ? 'vcEnOk' : 'vcEnS')}</p><div class="rw"><button class="btn ${me ? 'gh' : 'go'}" data-vc="en">${t('vcEn')}</button>${me ? `<button class="btn gh" data-vc="cl">${t('vcClr')}</button>` : ''}</div><p class="mut">${t('vcSay')}</p>`;
+const settings = () => { auto(); return `<h2>🎙 ${t('vcT')}</h2><div class="f" id="vcs">${inner()}</div>`; };
+
+/* ---------- 7. Yoqish, oʻchirish, ovozni oʻrgatish ---------- */
+async function start() {
+  if (st !== 'off') return; auto(); if (!have[cfg.l]) return offer(); st = 'load'; bar(t('vcWait'), 1); paint(); try { await micGo(); if (eng?.l !== cfg.l) { eng?.kill(); eng = null; gkey = ''; rid = 0; const E = await vosk(cfg.l); if (st !== 'load') { E.kill(); return; } eng = E; } if (cfg.own) spkGo(); st = 'on'; cfg.on = 1; keep(); regram(); gate(); bar(t('vcOn'), 1); paint(); if (cfg.own && !me && !S.get('vcAsk', 0)) { S.put('vcAsk', 1); if (!TABLE.open) teach(); } }
+  catch (e) { console.warn('ovoz', e); st = 'off'; micOff(); bar(); paint(); APP.toast(t(e?.name === 'NotAllowedError' || e?.name === 'NotFoundError' ? 'noMic' : 'vcErr')); if (e?.message === 'model') { have[cfg.l] = 0; paint(); } }
+}
+function stop(sv = true) { st = 'off'; micOff(); if (sv) { cfg.on = 0; keep(); } gate(); $('#vb')?.remove(); paint(); }
+function toggle() { if (st === 'off') { S.buzz(20); start(); } else { stop(); APP.toast(t('vcOff')); } H14.draw?.(); }
+function offer() { const L = LN.find(x => x[0] === cfg.l); APP.dlg(`<div class="pf"><span class="gfb">🎙</span><h2>${t('vcT')}</h2><p>${t('vcS', { n: L[2] })}</p><p class="nt">${t('vcSay')}</p><p><b id="vcp"></b></p></div><button class="btn go" data-y>${t('vcDl')} · ${L[1]}</button><button class="btn gh" data-x>${t('cancel')}</button>`, async e => { if (e.target.closest('[data-x]')) return APP.dlg(); const b = e.target.closest('[data-y]'); if (!b || dl) return; b.disabled = true; if (await fetchLang(cfg.l)) { if ($('#vcp')) APP.dlg(); start(); } else b.disabled = false; }); }
+const TEACH = { uz: ['yetti chir, olti olma', 'olaman, pas, bitta qoldi', 'tezkor oʻyin, doʻstlar', 'sakkiz gʻisht, oʻn qora', 'karol pika, tuz olma', 'taslim boʻlaman, orqaga'], ru: ['семь крести, шесть черви', 'беру, пас, одна карта', 'быстрая игра, друзья', 'восемь бубны, десять пики', 'король пики, туз черви', 'настройки, назад'], en: ['seven clubs, six hearts', 'draw, pass, last card', 'quick game, friends', 'eight diamonds, ten spades', 'king of spades, ace of hearts', 'settings, go back'] };
+async function teach() {
+  const L = TEACH[cfg.l], V = []; let k = 0, busy = false; const wasOn = st === 'on'; if (!mic) try { await micGo(); } catch { return APP.toast(t('noMic')); } spkGo(); $('#vb')?.remove();
+  const fin = async ok => { enr = null; if (!$('#dlg').hidden) APP.dlg(); if (!wasOn && st === 'off') micOff(); if (ok) { const all = V.map((v, i) => dot(v, mean(V.filter((_, j) => j !== i)))), a = all.reduce((x, y) => x + y, 0) / all.length; me = { v: mean(V), thr: Math.max(.36, Math.min(.46, a - .2)), n: V.length }; cfg.own = 1; keep(); await set('me', me); APP.toast(t('vcEnOk')); } paint(); if (st === 'on') bar(); };
+  const show = m => APP.dlg(`<div class="pf"><span class="gfb">🎙</span><h2>${t('vcEn')}</h2><p>${t('vcEnS')}</p><h2 class="tch">«${L[k]}»</h2><p class="nt">${m || `${k + 1}/${L.length}`}</p><i class="pb"><i style="width:${k / L.length * 100}%"></i></i></div><button class="btn gh" data-x>${t('cancel')}</button>`, e => { if (e.target.closest('[data-x]')) fin(false); }); show(); enr = async x => { if (busy) return; if (x.length < RATE * .7) return show(t('vcLong')); busy = true; const v = await print(x); busy = false; if (!enr) return; if (!v) return show(t('vcWhat')); if (V.length > 1 && dot(v, mean(V)) < .3) return show(t('vcWhat')); V.push(v); S.buzz(25); if (++k >= L.length) return fin(true); show(); };
+}
+/* navbat sizda boʻlganda aytgan buyrugʻingiz suhbatdoshga ketmaydi; navbat oʻtgach suhbat davom etadi */
+function gate() { const R = TABLE.rtc; if (!R?.setHush) return; const h = st === 'on' && TABLE.open && !!TABLE.V?.v && TABLE.V.v.phase === 'play' && TABLE.V.v.turn === TABLE.V.me; if (R.hush !== h) R.setHush(h); }
+self.VOICE = { get on() { return st !== 'off'; }, toggle, gate, settings, start, stop, understand, card, num, run, mode, teach, fetchLang, last: null, fake: null, get st() { return st; }, get me() { return me; }, set me(x) { me = x; }, get eng() { return eng; }, cfg };
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-vc]'); if (!b) return; e.stopPropagation(); const [k, l] = b.dataset.vc.split(':');
+  if (k === 'off' || k === 'tg') toggle(); if (k === 'l' && l !== cfg.l) { const w = st === 'on'; cfg.l = l; cfg.sel = 1; keep(); if (w) { stop(false); start(); } paint(); } if (k === 'g') { if (await fetchLang(l) && !have[cfg.l]) { cfg.l = l; cfg.sel = 1; keep(); paint(); } } if (k === 'd') { await del('m:' + l); have[l] = 0; if (eng?.l === l) { stop(); eng.kill(); eng = null; } paint(); }
+  if (k === 'own') { cfg.own = cfg.own ? 0 : 1; keep(); paint(); } if (k === 'en') teach(); if (k === 'cl') { me = null; await del('me'); paint(); }
+}, true);
+/* boshqa oynaga oʻtilsa mikrofon boʻshatiladi; qaytganda davom etadi. Qoʻngʻiroq paytida ushlab turiladi */
+document.addEventListener('visibilitychange', () => { if (st !== 'on') return; if (document.hidden) { if (!SOC.inCall) micOff(); } else micGo().catch(() => { }); });
+(async () => { try { for (const [k] of LN) have[k] = (await tx('readonly', s => s.count('m:' + k))) ? 1 : 0; me = await get('me') || null; } catch { } paint(); if (cfg.on && have[cfg.l] && S.me.ok) { const f = () => { removeEventListener('pointerup', f, true); if (cfg.on) start(); }; const p = await navigator.permissions?.query?.({ name: 'microphone' }).catch(() => null); if (p?.state === 'granted' && navigator.userActivation?.hasBeenActive) f(); else addEventListener('pointerup', f, true); } })();
+})();

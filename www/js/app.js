@@ -71,7 +71,7 @@ function go(p, keep) {
   const put = h => { $('#view').innerHTML = h; $('#view').scrollTop = y; if (p === 'dev') dev(); };
   if (PG[k]) return put(PG[k](arg)); if (!same || !keep) $('#view').innerHTML = '<div class="spin"></div>'; Promise.resolve(SOC.P[k] ? SOC.P[k](arg) : PG.home()).then(h => { if (my === seq) put(h); });
 }
-APP.go = go; APP.load = () => go(page, true);
+APP.go = go; APP.goBack = () => goBack(); APP.load = () => go(page, true);
 APP.nav = () => { const p = page; $('#nav').innerHTML = NAV.map(([q, s, n]) => `<button data-go="${q}" ${(q === 'home' ? !['create', 'open', 'priv'].includes(p) : p === q) ? 'aria-current="page"' : ''}>${C.suit(s)}${t(n)}${q === 'home' && N.unread ? `<i class="un">${N.unread}</i>` : ''}</button>`).join(''); };
 const msgLink = () => { const m = $('#msg').value.trim(); $('#stg').href = `https://t.me/${TG}` + (m ? '?text=' + encodeURIComponent('Card club: ' + m) : ''); };
 const ansH = L => L.length ? `<h2>${t('answers')}</h2>${L.map(a => `<div class="an"><p>${esc(a.x)}</p>${a.reply ? `<p><b>${esc(a.reply)}</b></p>` : ''}</div>`).join('')}` : '';

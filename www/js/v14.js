@@ -22,7 +22,7 @@ function ask() {
   if (TABLE.D.on) { TABLE.D.quiet({ a: 'tip' }); setTimeout(() => { if (!tip && asked === k && panel) { asked = -1; ask(); } }, 1500); } else { const g = TABLE.D.g; setTimeout(() => { if (asked !== k || !g || g.turn !== 0) return; const m = BOT108.search(g, 0, Math.random, 220, () => performance.now(), 400); msg({ t: 'tip', a: m.a, c: m.c, s: m.s }); }, 60); }
 }
 function draw() {
-  const v = V(); if (!v?.v) return; const g = v.v, h = v.h; $('#mTip')?.classList.toggle('ac', panel && !!h); $('#mVc')?.classList.toggle('ac', !!self.VOICE?.on);
+  const v = V(); if (!v?.v) return; self.VOICE?.gate(); const g = v.v, h = v.h; $('#mTip')?.classList.toggle('ac', panel && !!h); $('#mVc')?.classList.toggle('ac', !!self.VOICE?.on);
   v.seats.forEach((x, i) => { const e = $('#p' + i + ' .pkc'); if (!e) return; const p = h?.p?.[i]; e.innerHTML = (x.pk ? '<b class="pe">👁</b>' : '') + (p ? p.slice().sort((a, b) => suitOf(a) - suitOf(b) || rankOf(a) - rankOf(b)).slice(0, 14).map(mini).join('') : ''); });
   if (g.turn !== v.me) { tip = null; asked = -1; } if (panel && h) ask(); mark();
   let e = $('#hp'); if (!panel || !h) return e?.remove(); if (!e) { e = document.createElement('div'); e.id = 'hp'; $('#game').append(e); e.onclick = z => { const b = z.target.closest('button'); if (!b) return; if ('x' in b.dataset) { panel = false; draw(); } if ('do' in b.dataset) doTip(); if ('b' in b.dataset) buyHelp(); }; }
