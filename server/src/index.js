@@ -1,16 +1,20 @@
 /* 108 (101) Card club serveri: kirish eshigi. Hisoblar Hub obyektida, har bir stol alohida Table obyektida. */
 import { page } from './pages.js';
+import { hookKey } from './tg.js';
+import { same } from './util.js';
+let tgT = 0;
 export { Hub } from './hub.js';
 export { Table } from './table.js';
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization,content-type,x-name', 'access-control-allow-methods': 'GET,POST,OPTIONS' };
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', ...cors } });
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const u = new URL(req.url), p = u.pathname, hub = env.HUB.get(env.HUB.idFromName('hub'));
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
     try {
       if (p === '/ws' || p.startsWith('/m/')) return hub.fetch(req);
       if (p.startsWith('/t/')) return env.TABLE.get(env.TABLE.idFromName(p.slice(3))).fetch(req);
+      if (p === '/tg/hook') { const k = env.TELEGRAM_BOT_TOKEN; if (req.method !== 'POST' || !k || !same(req.headers.get('x-telegram-bot-api-secret-token') || '', await hookKey(k))) return J({ err: 'yoʻq' }, 404); return J(await hub.tgHook(await req.json())); }
       if (p === '/api/media') return hub.fetch(req);
       if (p === '/api/health') return J({ ok: 1 });
       if (p.startsWith('/api/') && req.method === 'POST') {
@@ -21,6 +25,7 @@ export default {
         return J({ err: 'yoʻq' }, 404);
       }
       if (p.startsWith('/j/')) return Response.redirect(`${u.origin}/?j=${encodeURIComponent(p.slice(3))}${u.searchParams.get('ref') ? '&ref=' + encodeURIComponent(u.searchParams.get('ref')) : ''}`, 302);
+      if (p === '/js/config.js' && env.TELEGRAM_BOT_TOKEN && Date.now() - tgT > 6e5) { tgT = Date.now(); ctx.waitUntil(hub.tgUp().catch(() => { })); }
       if (p === '/js/config.js') return new Response(`self.GO108 = { server: '', google: ${JSON.stringify(env.GOOGLE_CLIENT_ID || '')}, build: 0 };\n`, { headers: { 'content-type': 'text/javascript', 'cache-control': 'no-cache' } });
       if (p.startsWith('/r/')) return Response.redirect(`${u.origin}/?t=${encodeURIComponent(p.slice(3))}${u.searchParams.get('ref') ? '&ref=' + encodeURIComponent(u.searchParams.get('ref')) : ''}`, 302);
       if (p.startsWith('/g/')) return Response.redirect(`${u.origin}/?g=${encodeURIComponent(p.slice(3))}`, 302);

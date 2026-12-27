@@ -10,3 +10,5 @@ Sinov 1.2: 26 qoida, 38 server, 7 Google (soxta server), 1.1 bazasidan oʻtish, 
 Sinov 1.3: 29 qoida, 45 server, 7 Google (soxta server), 4 telefonli ekran sinovi, 1.2 bazasidan oʻtish.
 
 1.4 (27.12.2026): V1 ovoz bilan butun ilovani boshqarish (uz, ru, en) | V2 alohida 🎙, egasining ovozi, oflayn | V3 300 missiya | V4 taklif belgisi | V5 ⭐→soʻm(bit) | V6 yulduzli turnir | V7 kichik brauzer oynasi | V8 navbat strelkasi | V9 maslahat 5/15/30/200 ⭐ | V10 VIP+30 kun: kartalar, 👁 | V11 oflayn | V12 bitta odamga gapirish, 10 kishilik video | V13 admin roʻyxat va statistika | V14 koʻz belgisi, qizil chet, 1 soatlik qoʻngʻiroq | V15 nom, belgi, qulf | qoʻngʻiroq 01, 02 | guruhlar | chempionatlar | arxiv | murojaat chati
+
+1.4 Telegram (28.12.2026, bot @Oyin108bot): T1 Mini App | T2 kirish Telegramdan, 18+ | T3 hisobni ulash | T4 taklif havolasi | T5 bildirishnoma botga | T6 buyruqlar uz/ru/en | T7 toʻliq ekran, bosh ekran | T8 adminda belgi | T9 Telegram Stars | T10 narx, roʻyxat, qaytarish | T11 /paysupport

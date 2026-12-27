@@ -194,3 +194,5 @@ article img{width:100%;border-radius:14px}article{border-bottom:1px solid var(--
 .pap .in.tgx{background:#fff;color:var(--ink);border-color:#0002}.skr .rt b{white-space:normal}
 
 #vb.mini{padding:7px;gap:0}#vb.mini span,#vb.mini button{display:none}#vb.bad{background:#5a1a1fee}#vcs .row.vl{padding:6px 0}#vcs .vl .rt{text-align:left;min-height:44px}.tch{font-size:22px;line-height:1.35}
+
+.tgn{display:block;font-size:64px;line-height:1.1;color:var(--red);font-variant-numeric:tabular-nums}.tgw .hello{gap:18px}

@@ -4,11 +4,13 @@ import '../../www/js/engine.js';
 import '../../www/js/bot.js';
 import '../../www/js/catalog.js';
 import { install, schema } from './v14.js';
+import { tgInstall, tgSchema } from './tg.js';
 import { rid, code, sha, same, pw, day, str, int, gToken } from './util.js';
 const { Game, minPacks } = globalThis.E108, B = globalThis.BOT108, C = globalThis.CAT;
 const DAY = 864e5, E = e => { throw { err: e }; };
 /* Push matnlari: [uz, ru, en, ko, de] */
 const LN = ['uz', 'ru', 'en', 'ko', 'de'], PX = { inv: ['{n} sizni oʻyinga chaqiryapti', '{n} зовёт вас в игру', '{n} invites you to play', '{n}님이 게임에 초대했습니다', '{n} lädt dich zum Spiel ein'], req: ['{n} doʻst boʻlmoqchi', '{n} хочет дружить', '{n} wants to be friends', '{n}님의 친구 요청', '{n} möchte befreundet sein'], ring: ['{n} qoʻngʻiroq qilyapti', '{n} звонит', '{n} is calling', '{n} 전화', '{n} ruft an'], match: ['Turnirda oʻyiningiz boshlandi: {n}', 'Ваш матч начался: {n}', 'Your match has started: {n}', '경기가 시작되었습니다: {n}', 'Dein Spiel beginnt: {n}'], gift: ['{n} sizga sovgʻa yubordi', '{n} отправил вам подарок', '{n} sent you a gift', '{n}님이 선물을 보냈습니다', '{n} hat dir etwas geschenkt'], file: ['Fayl yubordi', 'Отправил файл', 'Sent a file', '파일을 보냈습니다', 'Hat eine Datei gesendet'], reply: ['Murojaatingizga javob keldi', 'Ответ на ваше обращение', 'Reply to your message', '문의 답변이 도착했습니다', 'Antwort auf deine Nachricht'] };
+const PU = `(SELECT uid FROM push UNION SELECT uid FROM tg WHERE chat=1 AND ntf=1 AND uid<>'')`;   // bildirishnoma oladiganlar
 const PERMS = ['users', 'money', 'chat', 'news', 'tours', 'shop', 'stats'];
 export class Hub extends DurableObject {
   constructor(ctx, env) {
@@ -40,7 +42,7 @@ export class Hub extends DurableObject {
       CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);`);
       for (const x of ["users ADD COLUMN mis INT DEFAULT 0", "users ADD COLUMN lim TEXT DEFAULT '{}'", 'msgs ADD COLUMN ex INT DEFAULT 0', "msgs ADD COLUMN re TEXT DEFAULT ''", "rep ADD COLUMN med TEXT DEFAULT ''", "rep ADD COLUMN ctx TEXT DEFAULT ''", 'users ADD COLUMN refp INT DEFAULT 0', 'users ADD COLUMN avn INT DEFAULT 0', 'users ADD COLUMN refj INT DEFAULT 0']) try { ctx.storage.sql.exec('ALTER TABLE ' + x); } catch { }
       ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS warns(id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, x TEXT, by TEXT, t INT, seen INT DEFAULT 0); CREATE INDEX IF NOT EXISTS ms2 ON msgs(ex) WHERE ex>0;');
-      schema(ctx.storage.sql); const cl = this.kv('calls', []); if (cl.length) this.calls = new Map(cl.map(([c, s]) => [c, new Set(s)]));
+      schema(ctx.storage.sql); tgSchema(ctx.storage.sql); const cl = this.kv('calls', []); if (cl.length) this.calls = new Map(cl.map(([c, s]) => [c, new Set(s)]));
       const r = await ctx.storage.get('rooms'); if (r) this.rooms = new Map(r);
       if (!await ctx.storage.getAlarm()) await ctx.storage.setAlarm(Date.now() + 6 * 36e5);
     });
@@ -50,7 +52,7 @@ export class Hub extends DurableObject {
   limit(k, n, ms) { const t = Date.now(); let a = this.rate.get(k); if (!a || a.t < t) { if (this.rate.size > 20000) this.rate.clear(); a = { n: 0, t: t + ms }; this.rate.set(k, a); } if (++a.n > n) E('slow'); }
   async alarm() {
     const t = Date.now(); if (this.one('SELECT 1 x FROM pq LIMIT 1')) await this.drain();
-    this.purge(); const tx = Math.min(this.exTours(), this.cTick()); if (t - this.kv('clean', 0) > 6 * 36e5) { this.setkv('clean', t); this.q('DELETE FROM media WHERE keep=0 AND t<?', t - 30 * DAY); this.q("DELETE FROM media WHERE uid='dalil' AND t<?", t - 180 * DAY); this.q('DELETE FROM rep WHERE t<?', t - 180 * DAY); this.q('DELETE FROM sess WHERE t<?', t - 7 * DAY); this.q("DELETE FROM tours WHERE t<? AND st='done'", t - 14 * DAY); this.q('DELETE FROM audit WHERE t<?', t - 365 * DAY); await this.playSync().catch(e => console.error('play', e)); }
+    this.purge(); const tx = Math.min(this.exTours(), this.cTick()); if (t - this.kv('clean', 0) > 6 * 36e5) { this.setkv('clean', t); this.q('DELETE FROM media WHERE keep=0 AND t<?', t - 30 * DAY); this.q("DELETE FROM media WHERE uid='dalil' AND t<?", t - 180 * DAY); this.q('DELETE FROM rep WHERE t<?', t - 180 * DAY); this.q('DELETE FROM sess WHERE t<?', t - 7 * DAY); this.q("DELETE FROM tours WHERE t<? AND st='done'", t - 14 * DAY); this.q('DELETE FROM audit WHERE t<?', t - 365 * DAY); await this.playSync().catch(e => console.error('play', e)); await this.tgUp().catch(e => console.error('tg', e)); this.q('DELETE FROM tgc WHERE t<?', t - 36e5); }
     await this.ctx.storage.setAlarm(t + (this.one('SELECT 1 x FROM pq LIMIT 1') ? 1500 : Math.max(1000, Math.min(6 * 36e5, tx - t))));
   }
   /* muddati oʻtgan turnirlar: pul qaytadi */
@@ -65,11 +67,11 @@ export class Hub extends DurableObject {
     await Promise.all(rows.map(async m => { const r = await fetch(`${this.env.G_FCM || 'https://fcm.googleapis.com'}/v1/projects/${sa.project_id}/messages:send`, { method: 'POST', headers: { authorization: 'Bearer ' + k, 'content-type': 'application/json' }, body: JSON.stringify({ message: { token: m.tok, notification: { title: m.title, body: m.body }, data: { go: m.go || '' }, android: { priority: 'HIGH', ttl: m.hi ? '40s' : '86400s', notification: { channel_id: m.hi ? 'call' : 'go108', tag: m.go || undefined } } } }) }); if (r.status === 404 || r.status === 400) { const b = await r.text(); if (/UNREGISTERED|INVALID_ARGUMENT|NOT_FOUND/.test(b)) this.q('DELETE FROM push WHERE tok=?', m.tok); } }));
   }
   push(uid, key, name, go, body) {               // faqat ilovasi yopiq odamga
-    if (!this.env.FCM_SA || this.online(uid)) return; const T = this.q('SELECT tok FROM push WHERE uid=?', uid); if (!T.length) return; const l = Math.max(0, LN.indexOf(this.user(uid)?.lang)), hi = key === 'ring' || key === 'inv' || key === 'match';
-    const title = key ? PX[key][l].replace('{n}', name) : name; this.ctx.waitUntil(this.fcm(T.map(x => ({ tok: x.tok, title, body: body ? (PX[body]?.[l] || body) : '108 (101) Card club', go, hi }))).catch(e => console.error('fcm', e)));
+    if (!this.pushOn || this.online(uid)) return; const T = this.env.FCM_SA ? this.q('SELECT tok FROM push WHERE uid=?', uid) : [], l = Math.max(0, LN.indexOf(this.user(uid)?.lang)), hi = key === 'ring' || key === 'inv' || key === 'match';
+    const title = key ? PX[key][l].replace('{n}', name) : name; if (!T.length) return void this.ctx.waitUntil(this.tgNote(uid, title, body ? (PX[body]?.[l] || body) : '', go || '', hi).catch(e => console.error('tg', e))); this.ctx.waitUntil(this.fcm(T.map(x => ({ tok: x.tok, title, body: body ? (PX[body]?.[l] || body) : '108 (101) Card club', go, hi }))).catch(e => console.error('fcm', e)));
   }
-  async drain() { const L = this.q('SELECT * FROM pq ORDER BY id LIMIT 40'), out = []; for (const m of L) for (const x of this.q('SELECT tok FROM push WHERE uid=?', m.uid)) out.push({ tok: x.tok, title: m.title, body: m.body, go: m.go }); if (L.length) this.q('DELETE FROM pq WHERE id<=?', L.at(-1).id); await this.fcm(out.slice(0, 45)).catch(e => console.error('fcm', e)); }
-  async blast(title, body, go) { this.q('INSERT INTO pq(uid,title,body,go) SELECT DISTINCT uid,?,?,? FROM push', title, body, go); await this.ctx.storage.setAlarm(Date.now() + 500); }
+  async drain() { const L = this.q('SELECT * FROM pq ORDER BY id LIMIT 40'), out = [], tn = []; for (const m of L) if (!this.env.FCM_SA || !this.one('SELECT 1 x FROM push WHERE uid=?', m.uid)) { if (!this.online(m.uid)) tn.push(this.tgNote(m.uid, m.title, m.body, m.go || '')); } else for (const x of this.q('SELECT tok FROM push WHERE uid=?', m.uid)) out.push({ tok: x.tok, title: m.title, body: m.body, go: m.go }); if (L.length) this.q('DELETE FROM pq WHERE id<=?', L.at(-1).id); await Promise.all([this.fcm(out.slice(0, 45)), ...tn]).catch(e => console.error('push', e)); }
+  async blast(title, body, go) { this.q(`INSERT INTO pq(uid,title,body,go) SELECT DISTINCT uid,?,?,? FROM ${PU}`, title, body, go); await this.ctx.storage.setAlarm(Date.now() + 500); }
   /* ---- Google Play: obunani yangilash, qaytarilgan xaridni ayirish ---- */
   async play(path) { const k = await gToken(JSON.parse(this.env.PLAY_SA), 'androidpublisher', this.env), r = await fetch(`${this.env.G_PLAY || 'https://androidpublisher.googleapis.com'}/androidpublisher/v3/applications/${this.env.ANDROID_PACKAGE}/purchases/${path}`, { headers: { authorization: 'Bearer ' + k } }); if (!r.ok) throw Error('play ' + r.status); return r.json(); }
   async playSync() {
@@ -81,19 +83,23 @@ export class Hub extends DurableObject {
 
   /* ---- hisob ---- */
   user(id) { return this.one('SELECT * FROM users WHERE id=?', id); }
-  pub(u, full) { const r = { id: u.id, nick: u.nick, user: u.user, av: u.av, frame: u.frame, gender: u.gender, region: u.region, ball: u.ball, games: u.games, wins: u.wins, wp: u.adj ?? (u.games ? Math.round(u.wins / u.games * 100) : 0), wpx: u.adj !== null, prem: !!u.prem, emo: u.prem ? u.emo : '', rank: C.rankOf(u.ball, u.rk, u.rkt, Date.now()), vip: u.vip > Date.now(), bit: u.bit, star: u.star, mis: u.mis || 0, hl: u.hlp > Date.now(), on: this.online(u.id), seen: u.seen }; if (full) Object.assign(r, { age: u.age, vipT: u.vip, rkt: u.rkt, streak: u.streak, best: u.best, qs: u.qs, ms: u.ms, refn: u.refn, avl: Math.max(0, 1 + (u.refj || 0) - (u.avn || 0)), inv: JSON.parse(u.inv), mute: u.mute, hlp: u.hlp, hpk: this.peek(u), cfg: this.ucfg(u), lim: JSON.parse(u.lim || '{}'), google: !!u.gid, daily: this.daily(u) }); return r; }
+  pub(u, full) { const r = { id: u.id, nick: u.nick, user: u.user, av: u.av, frame: u.frame, gender: u.gender, region: u.region, ball: u.ball, games: u.games, wins: u.wins, wp: u.adj ?? (u.games ? Math.round(u.wins / u.games * 100) : 0), wpx: u.adj !== null, prem: !!u.prem, emo: u.prem ? u.emo : '', rank: C.rankOf(u.ball, u.rk, u.rkt, Date.now()), vip: u.vip > Date.now(), bit: u.bit, star: u.star, mis: u.mis || 0, hl: u.hlp > Date.now(), on: this.online(u.id), seen: u.seen }; if (full) Object.assign(r, { age: u.age, vipT: u.vip, rkt: u.rkt, streak: u.streak, best: u.best, qs: u.qs, ms: u.ms, refn: u.refn, avl: Math.max(0, 1 + (u.refj || 0) - (u.avn || 0)), inv: JSON.parse(u.inv), mute: u.mute, hlp: u.hlp, hpk: this.peek(u), cfg: this.ucfg(u), lim: JSON.parse(u.lim || '{}'), google: !!u.gid, tg: (g => g ? { chat: g.chat, ntf: g.ntf } : null)(this.tgOf(u.id)), daily: this.daily(u) }); return r; }
   online(id) { return this.ctx.getWebSockets(id).some(w => w.readyState === 1); }
   daily(u) { const d = JSON.parse(u.d), t = day(); return { can: d.day !== t, n: d.day === day(Date.now() - DAY) || d.day === t ? d.n || 0 : 0, box: Math.max(0, (d.box || 0) + 4 * 36e5 - Date.now()), task: d.td === t ? d.task || {} : {}, got: d.td === t ? d.got || [] : [] }; }
   money(uid, bit, star, why, by = '') { this.q('UPDATE users SET bit=MAX(0,bit+?), star=MAX(0,star+?) WHERE id=?', bit, star, uid); this.q('INSERT INTO led(uid,bit,star,why,by,t) VALUES(?,?,?,?,?,?)', uid, bit, star, why, by, Date.now()); }
   async auth(b, ip) {
     try {
-      this.limit('auth' + ip, 200, 6e5); const now = Date.now(); let u, gid = null;
+      this.limit('auth' + ip, 200, 6e5); const now = Date.now(); let u, gid = null, tg = null;
       if (b.google) { if (!this.env.GOOGLE_CLIENT_ID) E('nogoogle'); const r = await fetch((this.env.G_INFO || 'https://oauth2.googleapis.com/tokeninfo') + '?id_token=' + encodeURIComponent(b.google)), g = await r.json(); if (!r.ok || g.aud !== this.env.GOOGLE_CLIENT_ID || +g.exp * 1000 < now) E('google'); gid = g.sub; u = this.one('SELECT * FROM users WHERE gid=?', gid); }
+      if (b.info) return { ok: 1, tg: this.tok ? this.kv('tgbot', null)?.u || '' : '' };
+      if (b.tgc === 'new') { this.limit('tgc' + ip, 20, 6e5); const r = this.tgCode('login', ''); return { ok: 1, key: r.key, n: r.n, u: r.u }; }
+      if (b.tgc || b.hand) { u = this.tgClaim(b.tgc || b.hand); if (!u) E('eski'); }
+      else if (b.tg) { tg = await this.tgCheck(b.tg); const r = this.tgSeen(tg, tg.pm), k = b.token ? await sha(b.token) : ''; u = r.uid && this.user(r.uid); if (u && u.ban > now) E('ban'); if (u && k && this.one('SELECT uid FROM tokens WHERE h=?', k)?.uid === u.id) return { ok: 1, token: b.token, me: this.pub(u, true) }; if (!u && !b.adult) E('new'); b.token = ''; b.nick ||= tg.nick; if (b.tg && !u) { const z = this.tgSeen(tg); if (z.uid) u = this.user(z.uid); } }
       if (!u && b.token) { const t = this.one('SELECT uid FROM tokens WHERE h=?', await sha(b.token)); if (t) { u = this.user(t.uid); if (u && gid && !u.gid) this.q('UPDATE users SET gid=? WHERE id=?', gid, u.id); if (u && u.ban > now) E('ban'); if (u && !gid) return { ok: 1, token: b.token, me: this.pub(u, true) }; } }
       if (!u) {
         this.limit('new' + ip, 60, 36e5); const nick = str(b.nick, 20); if (!nick || !b.adult) E('nick'); let id; do id = String(1e7 + Math.floor(Math.random() * 9e7)); while (this.user(id));
         const ref = b.ref && this.user(String(b.ref)) ? String(b.ref) : null;
-        this.q('INSERT INTO users(id,nick,user,gender,age,region,av,gid,ref,created,seen,bit) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)', id, nick, 'u' + id, ['m', 'f'].includes(b.gender) ? b.gender : '', int(b.age, 0, 120, 0), str(b.region, 30), C.avFree(b.av) ? String(b.av) : '10', gid, ref, now, now, this.eco().start); u = this.user(id); if (ref) this.referred(ref, u);
+        this.q('INSERT INTO users(id,nick,user,gender,age,region,av,gid,ref,created,seen,bit) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)', id, nick, 'u' + id, ['m', 'f'].includes(b.gender) ? b.gender : '', int(b.age, 0, 120, 0), str(b.region, 30), C.avFree(b.av) ? String(b.av) : '10', gid, ref, now, now, this.eco().start); u = this.user(id); if (tg) { this.tgBind(tg.id, id); this.q('UPDATE users SET lang=? WHERE id=?', LN.includes(b.lang) ? b.lang : 'uz', id); } if (ref) this.referred(ref, u);
       }
       if (u.ban > now) E('ban'); const token = rid(24); this.q('INSERT INTO tokens VALUES(?,?,?)', await sha(token), u.id, now); return { ok: 1, token, me: this.pub(this.user(u.id), true) };
     } catch (e) { if (e.err) return e; throw e; }
@@ -133,7 +139,7 @@ export class Hub extends DurableObject {
     s.send(JSON.stringify({ e: 'hi', req: this.q('SELECT u.* FROM friends f JOIN users u ON u.id=f.a WHERE f.b=? AND f.st=0 LIMIT 20', w.id).map(x => this.pub(x)), sup: this.one("SELECT COUNT(*) n FROM sup WHERE uid=? AND adm<>'' AND seen=0", w.id).n, me: this.pub(this.user(w.id), true), conf: this.cconf(), unread: this.unread(w.id), warns: this.q('SELECT id,x,t FROM warns WHERE uid=? AND seen=0', w.id) })); if (!was) this.presence(w.id, true);
     return new Response(null, { status: 101, webSocket: c });
   }
-  cconf() { return { ...this.conf(), eco: this.eco(), sfu: !!this.env.SFU_APP_ID, yt: !!this.env.YT_KEY, push: !!this.env.FCM_SA }; }
+  cconf() { return { ...this.conf(), eco: this.eco(), sfu: !!this.env.SFU_APP_ID, yt: !!this.env.YT_KEY, push: !!this.env.FCM_SA, tg: this.tok ? this.kv('tgbot', null) : null, tgpr: this.tok && !this.conf().tgoff ? this.tgPrice() : null }; }
   conf() { return this.kv('conf', { min: 0, last: 0, note: '', shop: {}, off: [], eco: {}, stop: '' }); }
   presence(id, on) { const u = this.user(id); for (const f of this.friends(id)) this.send(f, { e: 'on', id, on, nick: u?.nick }); }
   friends(id) { return this.q('SELECT b FROM friends WHERE a=? AND st=1', id).map(x => x.b); }
@@ -235,7 +241,7 @@ export class Hub extends DurableObject {
   }
   log(who, act, x) { this.q('INSERT INTO audit(who,act,x,t) VALUES(?,?,?,?)', who, act, typeof x === 'string' ? x : JSON.stringify(x), Date.now()); }
   price(i) { const p = this.conf().shop?.[i.id]; return { ...i, ...(p || {}) }; }
-  async wipe(id) { const av = this.user(id)?.av; for (const [t, c] of [['warns', 'uid'], ['tokens', 'uid'], ['days', 'uid'], ['friends', 'a'], ['friends', 'b'], ['blocks', 'a'], ['blocks', 'b'], ['mem', 'uid'], ['msgs', 'uid'], ['media', 'uid'], ['app', 'uid'], ['push', 'uid'], ['led', 'uid'], ['users', 'id']]) this.q(`DELETE FROM ${t} WHERE ${c}=?`, id); for (const w of this.ctx.getWebSockets(id)) w.close(4003, 'oʻchdi'); return av; }
+  async wipe(id) { const av = this.user(id)?.av; if (this.tok) this.ctx.waitUntil(this.tgStop(id).catch(e => console.error('tg', e))); for (const [t, c] of [['tg', 'uid'], ['warns', 'uid'], ['tokens', 'uid'], ['days', 'uid'], ['friends', 'a'], ['friends', 'b'], ['blocks', 'a'], ['blocks', 'b'], ['mem', 'uid'], ['msgs', 'uid'], ['media', 'uid'], ['app', 'uid'], ['push', 'uid'], ['led', 'uid'], ['users', 'id']]) this.q(`DELETE FROM ${t} WHERE ${c}=?`, id); for (const w of this.ctx.getWebSockets(id)) w.close(4003, 'oʻchdi'); return av; }
 }
 const CHAT = { dm: 0, group: 1, channel: 2 };
 const API = {
@@ -297,8 +303,8 @@ const API = {
     const o = { id, uid: u.id, k, x, m: m && JSON.parse(m), t, ex, re, nick: u.nick, av: u.av, prem: !!u.prem, emo: u.prem ? u.emo : '', vip: u.vip > t }, tx = k === 't' ? x.slice(0, 140) : k === 'inv' ? '108 (101) Card club' : 'file', off = [];
     for (const p of this.q('SELECT uid FROM mem WHERE chat=? AND role>=0 LIMIT 3000', c.id)) if (p.uid !== u.id && !this.send(p.uid, { e: 'msg', chat: c.id, k: c.k, name: c.name, msg: o })) off.push(p.uid);
     /* oʻyinga taklif: guruhdagi hammaga birdan */
-    if ((d.inv?.r || d.inv?.t) && c.k !== 'dm') { const T = str(d.inv.t, 8), R = str(d.inv.r, 12); let n = 0; for (const p of this.q('SELECT uid FROM mem WHERE chat=? AND role>=0 LIMIT 3000', c.id)) if (p.uid !== u.id) { n++; if (!this.send(p.uid, T ? { e: 'tinv', id: '', c: T, n: str(d.inv.n, 30), u: this.pub(u), g: c.name } : { e: 'invite', id: R, u: this.pub(u), g: c.name }) && this.env.FCM_SA) { const l = Math.max(0, LN.indexOf(this.user(p.uid)?.lang)); this.q('INSERT INTO pq(uid,title,body,go) SELECT DISTINCT uid,?,?,? FROM push WHERE uid=?', c.name, PX.inv[l].replace('{n}', u.nick), T ? 't:' + T : 'j:' + R, p.uid); } } this.ctx.waitUntil(this.ctx.storage.setAlarm(t + 500)); return { msg: o, n }; }
-    if (this.env.FCM_SA && off.length) { if (c.k === 'dm') this.push(off[0], null, u.nick, 'chat-' + c.id, tx); else { this.gp ||= new Map(); if (c.k === 'channel' || t - (this.gp.get(c.id) || 0) > 6e5) { this.gp.set(c.id, t); for (const x of off.slice(0, 1000)) this.q('INSERT INTO pq(uid,title,body,go) SELECT DISTINCT uid,?,?,? FROM push WHERE uid=?', c.name, `${u.nick}: ${tx === 'file' ? '📎' : tx}`, 'chat-' + c.id, x); this.ctx.waitUntil(this.ctx.storage.setAlarm(t + 500)); } } }
+    if ((d.inv?.r || d.inv?.t) && c.k !== 'dm') { const T = str(d.inv.t, 8), R = str(d.inv.r, 12); let n = 0; for (const p of this.q('SELECT uid FROM mem WHERE chat=? AND role>=0 LIMIT 3000', c.id)) if (p.uid !== u.id) { n++; if (!this.send(p.uid, T ? { e: 'tinv', id: '', c: T, n: str(d.inv.n, 30), u: this.pub(u), g: c.name } : { e: 'invite', id: R, u: this.pub(u), g: c.name }) && this.pushOn) { const l = Math.max(0, LN.indexOf(this.user(p.uid)?.lang)); this.q(`INSERT INTO pq(uid,title,body,go) SELECT DISTINCT uid,?,?,? FROM ${PU} WHERE uid=?`, c.name, PX.inv[l].replace('{n}', u.nick), T ? 't:' + T : 'j:' + R, p.uid); } } this.ctx.waitUntil(this.ctx.storage.setAlarm(t + 500)); return { msg: o, n }; }
+    if (this.pushOn && off.length) { if (c.k === 'dm') this.push(off[0], null, u.nick, 'chat-' + c.id, tx); else { this.gp ||= new Map(); if (c.k === 'channel' || t - (this.gp.get(c.id) || 0) > 6e5) { this.gp.set(c.id, t); for (const x of off.slice(0, 1000)) this.q(`INSERT INTO pq(uid,title,body,go) SELECT DISTINCT uid,?,?,? FROM ${PU} WHERE uid=?`, c.name, `${u.nick}: ${tx === 'file' ? '📎' : tx}`, 'chat-' + c.id, x); this.ctx.waitUntil(this.ctx.storage.setAlarm(t + 500)); } } }
     return { msg: o };
   },
   seen(u, d) { this.q('UPDATE mem SET seen=MAX(seen,?) WHERE chat=? AND uid=?', int(d.n, 0, 9e15), String(d.id), u.id); return { unread: this.unread(u.id) }; },
@@ -431,7 +437,7 @@ const ADM = {
   shop: { p: 'shop', f() { const c = this.conf(); return { items: C.ITEMS.map(i => ({ ...this.price(i), off: !!c.off?.includes(i.id) })), sku: C.SKU }; } },
   price: { p: 'shop', f(d, s) { if (!C.ITEMS.some(i => i.id === d.id)) E('yoʻq'); const c = this.conf(); c.shop = { ...c.shop, [d.id]: { b: int(d.b, 0, 1e9, 0), s: int(d.s, 0, 1e7, 0) } }; c.off = (c.off || []).filter(x => x !== d.id); if (d.off) c.off.push(d.id); this.setkv('conf', c); this.log(s.login, 'narx', { id: d.id, b: d.b, s: d.s, off: d.off }); } },
   buys: { p: 'money', f() { return { list: this.q('SELECT b.sku,b.ord,b.t,b.uid,b.st,b.ex,u.nick FROM buys b LEFT JOIN users u ON u.id=b.uid ORDER BY b.t DESC LIMIT 200'), by: this.q("SELECT sku,COUNT(*) n FROM buys WHERE t>? GROUP BY sku", Date.now() - 30 * DAY) }; } },
-  conf: { f() { return { conf: this.conf(), eco: this.eco(), set: { google: !!this.env.GOOGLE_CLIENT_ID, pay: !!this.env.PLAY_SA, push: !!this.env.FCM_SA, sfu: !!this.env.SFU_APP_ID, turn: !!this.env.TURN_KEY_ID, yt: !!this.env.YT_KEY } }; } },
+  conf: { f() { return { conf: this.conf(), eco: this.eco(), set: { google: !!this.env.GOOGLE_CLIENT_ID, pay: !!this.env.PLAY_SA, push: !!this.env.FCM_SA, sfu: !!this.env.SFU_APP_ID, turn: !!this.env.TURN_KEY_ID, yt: !!this.env.YT_KEY, tg: !!this.tok } }; } },
   setconf: { p: 'own', f(d, s) { const c = this.conf(); c.last = int(d.last, 0, 1e9, 0); c.min = int(d.min, 0, 1e9, 0); c.note = str(d.note, 200); c.pub = d.pub ? 1 : 0; this.setkv('conf', c); this.log(s.login, 'sozlama', c); for (const w of this.ctx.getWebSockets()) try { w.send(JSON.stringify({ e: 'conf', conf: this.cconf() })); } catch { } } },
   staff: { p: 'own', f() { return { list: this.q('SELECT login,perms,t,off FROM staff ORDER BY t').map(x => ({ ...x, perms: JSON.parse(x.perms) })), all: PERMS }; } },
   mkstaff: { p: 'own', async f(d, s) { const l = str(d.login, 30).toLowerCase(); if (!/^[a-z0-9_]{3,30}$/.test(l) || l === 'egasi') E('login'); const pr = JSON.stringify((d.perms || []).filter(x => PERMS.includes(x))), old = this.one('SELECT 1 x FROM staff WHERE login=?', l); if (d.pass) { if (String(d.pass).length < 8) E('qisqa'); const salt = rid(8), h = await pw(String(d.pass), salt); this.q('INSERT INTO staff VALUES(?,?,?,?,?,0) ON CONFLICT(login) DO UPDATE SET h=excluded.h,salt=excluded.salt,perms=excluded.perms,off=0', l, h, salt, pr, Date.now()); this.q('DELETE FROM sess WHERE login=?', l); } else { if (!old) E('qisqa'); this.q('UPDATE staff SET perms=? WHERE login=?', pr, l); } this.log(s.login, 'xodim', { l, perms: pr }); } },
@@ -439,3 +445,4 @@ const ADM = {
   audit: { p: 'own', f(d) { return { list: this.q('SELECT * FROM audit ORDER BY id DESC LIMIT 100 OFFSET ?', int(d.off, 0, 1e6)) }; } }
 };
 install(Hub, API, ADM);
+tgInstall(Hub, API, ADM);
