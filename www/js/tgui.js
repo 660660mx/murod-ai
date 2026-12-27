@@ -19,7 +19,7 @@ if (G.on) {
 
 /* birinchi kirish: hisob bor boʻlsa savolsiz ochiladi */
 G.first = async () => {
-  const r = await N.post('/api/auth', { tg: G.data, token: N.token }); if (r.ok) { Object.assign(S.me, { ok: true, adult: true, nick: r.me.nick, gender: r.me.gender || '' }); S.save(); S.put('token', r.token); N.start(); return APP.go('home'); }
+  const r = await N.post('/api/auth', { b: G.bid, tg: G.data, token: N.token }); if (r.ok) { Object.assign(S.me, { ok: true, adult: true, nick: r.me.nick, gender: r.me.gender || '' }); S.save(); S.put('token', r.token); N.start(); return APP.go('home'); }
   if (r.err === 'net') { clearTimeout(timer); timer = setTimeout(G.first, 3000); return; } if (r.err === 'ban') return APP.toast(t('blocked')); if (!S.me.nick) S.me.nick = [G.user.first_name, G.user.last_name].filter(Boolean).join(' ').slice(0, 20); APP.go('hello'); if (r.err === 'notg') APP.toast(t('tgOff')); };
 
 /* kamera yoki mikrofon ochilmasa */

@@ -52,7 +52,7 @@ export class Hub extends DurableObject {
   limit(k, n, ms) { const t = Date.now(); let a = this.rate.get(k); if (!a || a.t < t) { if (this.rate.size > 20000) this.rate.clear(); a = { n: 0, t: t + ms }; this.rate.set(k, a); } if (++a.n > n) E('slow'); }
   async alarm() {
     const t = Date.now(); if (this.one('SELECT 1 x FROM pq LIMIT 1')) await this.drain();
-    this.purge(); const tx = Math.min(this.exTours(), this.cTick()); if (t - this.kv('clean', 0) > 6 * 36e5) { this.setkv('clean', t); this.q('DELETE FROM media WHERE keep=0 AND t<?', t - 30 * DAY); this.q("DELETE FROM media WHERE uid='dalil' AND t<?", t - 180 * DAY); this.q('DELETE FROM rep WHERE t<?', t - 180 * DAY); this.q('DELETE FROM sess WHERE t<?', t - 7 * DAY); this.q("DELETE FROM tours WHERE t<? AND st='done'", t - 14 * DAY); this.q('DELETE FROM audit WHERE t<?', t - 365 * DAY); await this.playSync().catch(e => console.error('play', e)); await this.tgUp().catch(e => console.error('tg', e)); this.q('DELETE FROM tgc WHERE t<?', t - 36e5); }
+    this.purge(); const tx = Math.min(this.exTours(), this.cTick(), await this.tgRemind().catch(() => t + 36e5)); if (t - this.kv('clean', 0) > 6 * 36e5) { this.setkv('clean', t); this.q('DELETE FROM media WHERE keep=0 AND t<?', t - 30 * DAY); this.q("DELETE FROM media WHERE uid='dalil' AND t<?", t - 180 * DAY); this.q('DELETE FROM rep WHERE t<?', t - 180 * DAY); this.q('DELETE FROM sess WHERE t<?', t - 7 * DAY); this.q("DELETE FROM tours WHERE t<? AND st='done'", t - 14 * DAY); this.q('DELETE FROM audit WHERE t<?', t - 365 * DAY); await this.playSync().catch(e => console.error('play', e)); await this.tgUp().catch(e => console.error('tg', e)); this.q('DELETE FROM tgc WHERE t<?', t - 36e5); }
     await this.ctx.storage.setAlarm(t + (this.one('SELECT 1 x FROM pq LIMIT 1') ? 1500 : Math.max(1000, Math.min(6 * 36e5, tx - t))));
   }
   /* muddati oʻtgan turnirlar: pul qaytadi */
@@ -94,7 +94,7 @@ export class Hub extends DurableObject {
       if (b.info) return { ok: 1, tg: this.tok ? this.kv('tgbot', null)?.u || '' : '' };
       if (b.tgc === 'new') { this.limit('tgc' + ip, 20, 6e5); const r = this.tgCode('login', ''); return { ok: 1, key: r.key, n: r.n, u: r.u }; }
       if (b.tgc || b.hand) { u = this.tgClaim(b.tgc || b.hand); if (!u) E('eski'); }
-      else if (b.tg) { tg = await this.tgCheck(b.tg); const r = this.tgSeen(tg, tg.pm), k = b.token ? await sha(b.token) : ''; u = r.uid && this.user(r.uid); if (u && u.ban > now) E('ban'); if (u && k && this.one('SELECT uid FROM tokens WHERE h=?', k)?.uid === u.id) return { ok: 1, token: b.token, me: this.pub(u, true) }; if (!u && !b.adult) E('new'); b.token = ''; b.nick ||= tg.nick; if (b.tg && !u) { const z = this.tgSeen(tg); if (z.uid) u = this.user(z.uid); } }
+      else if (b.tg) { const B0 = await this.bot(str(b.b, 20)); if (!B0) E('tg'); tg = await B0.tgCheck(b.tg); const r = B0.tgSeen(tg, tg.pm), k = b.token ? await sha(b.token) : ''; u = r.uid && this.user(r.uid); if (u && u.ban > now) E('ban'); if (u && k && this.one('SELECT uid FROM tokens WHERE h=?', k)?.uid === u.id) return { ok: 1, token: b.token, me: this.pub(u, true) }; if (!u && !b.adult) E('new'); b.token = ''; b.nick ||= tg.nick; if (b.tg && !u) { const z = B0.tgSeen(tg); if (z.uid) u = this.user(z.uid); } }
       if (!u && b.token) { const t = this.one('SELECT uid FROM tokens WHERE h=?', await sha(b.token)); if (t) { u = this.user(t.uid); if (u && gid && !u.gid) this.q('UPDATE users SET gid=? WHERE id=?', gid, u.id); if (u && u.ban > now) E('ban'); if (u && !gid) return { ok: 1, token: b.token, me: this.pub(u, true) }; } }
       if (!u) {
         this.limit('new' + ip, 60, 36e5); const nick = str(b.nick, 20); if (!nick || !b.adult) E('nick'); let id; do id = String(1e7 + Math.floor(Math.random() * 9e7)); while (this.user(id));
@@ -136,10 +136,10 @@ export class Hub extends DurableObject {
     const w = await this.who(u.searchParams.get('k')), [c, s] = Object.values(new WebSocketPair());
     if (!w) { s.accept(); s.send('{"e":"bye","r":"auth"}'); s.close(4003, 'auth'); return new Response(null, { status: 101, webSocket: c }); }
     const was = this.online(w.id); this.ctx.acceptWebSocket(s, [w.id]); s.serializeAttachment({ uid: w.id }); this.q('UPDATE users SET seen=? WHERE id=?', Date.now(), w.id); this.visit(w.id);
-    s.send(JSON.stringify({ e: 'hi', req: this.q('SELECT u.* FROM friends f JOIN users u ON u.id=f.a WHERE f.b=? AND f.st=0 LIMIT 20', w.id).map(x => this.pub(x)), sup: this.one("SELECT COUNT(*) n FROM sup WHERE uid=? AND adm<>'' AND seen=0", w.id).n, me: this.pub(this.user(w.id), true), conf: this.cconf(), unread: this.unread(w.id), warns: this.q('SELECT id,x,t FROM warns WHERE uid=? AND seen=0', w.id) })); if (!was) this.presence(w.id, true);
+    s.send(JSON.stringify({ e: 'hi', req: this.q('SELECT u.* FROM friends f JOIN users u ON u.id=f.a WHERE f.b=? AND f.st=0 LIMIT 20', w.id).map(x => this.pub(x)), sup: this.one("SELECT COUNT(*) n FROM sup WHERE uid=? AND adm<>'' AND seen=0", w.id).n, me: this.pub(this.user(w.id), true), conf: this.cconf(w.id), unread: this.unread(w.id), warns: this.q('SELECT id,x,t FROM warns WHERE uid=? AND seen=0', w.id) })); if (!was) this.presence(w.id, true);
     return new Response(null, { status: 101, webSocket: c });
   }
-  cconf() { return { ...this.conf(), eco: this.eco(), sfu: !!this.env.SFU_APP_ID, yt: !!this.env.YT_KEY, push: !!this.env.FCM_SA, tg: this.tok ? this.kv('tgbot', null) : null, tgpr: this.tok && !this.conf().tgoff ? this.tgPrice() : null }; }
+  cconf(uid) { return { ...this.conf(), eco: this.eco(), sfu: !!this.env.SFU_APP_ID, yt: !!this.env.YT_KEY, push: !!this.env.FCM_SA, tg: this.tok ? this.tgInfo(uid) : null, tgpr: this.tok && !this.conf().tgoff ? this.tgPrice() : null }; }
   conf() { return this.kv('conf', { min: 0, last: 0, note: '', shop: {}, off: [], eco: {}, stop: '' }); }
   presence(id, on) { const u = this.user(id); for (const f of this.friends(id)) this.send(f, { e: 'on', id, on, nick: u?.nick }); }
   friends(id) { return this.q('SELECT b FROM friends WHERE a=? AND st=1', id).map(x => x.b); }

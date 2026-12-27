@@ -16,6 +16,7 @@ export default {
       if (p === '/ws' || p.startsWith('/m/')) return hub.fetch(req);
       if (p.startsWith('/t/')) return env.TABLE.get(env.TABLE.idFromName(p.slice(3))).fetch(req);
       if (p === '/tg/hook') { const k = env.TELEGRAM_BOT_TOKEN; if (req.method !== 'POST' || !k || !same(req.headers.get('x-telegram-bot-api-secret-token') || '', await hookKey(k))) return J({ err: 'yoʻq' }, 404); return J(await hub.tgHook(await req.json())); }
+      if (p.startsWith('/tg/hook/')) { if (req.method !== 'POST') return J({ err: 'yoʻq' }, 404); const r = await hub.tgHookB(p.slice(9).slice(0, 20), req.headers.get('x-telegram-bot-api-secret-token') || '', await req.json()); return r ? J(r) : J({ err: 'yoʻq' }, 404); }
       if (p === '/api/media') return hub.fetch(req);
       if (p === '/api/health') return J({ ok: 1 });
       if (p.startsWith('/api/') && req.method === 'POST') {

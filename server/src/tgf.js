@@ -2,7 +2,7 @@
    Fayllar server bilan birga turadi (fayl/). Birinchi odamga yuborilganda Telegramga bir marta yuklanadi, keyin file_id bilan darrov ketadi.
    Admin botga oʻzi yangi APK yuborsa, keyingi server yangilanishigacha oʻshani tarqatadi. */
 import { sha, str, code, enc, rid } from './util.js';
-const MIN = 6e4, E = e => { throw { err: e }; }, LN = ['uz', 'ru', 'en'];
+const MIN = 6e4, E = e => { throw { err: e }; }, LN = ['uz', 'ru', 'en', 'en', 'en'];
 export const FX = {
   start: ['Assalomu alaykum, {n}!\n\n108 (101) Card club – onlayn karta oʻyini. Videoda hammasi qisqacha koʻrsatilgan.\n\n🃏 Shu yerda oʻynash: pastdagi «Oʻynash» tugmasi. Hech narsa oʻrnatilmaydi, roʻyxatdan oʻtilmaydi.\n📲 Ilova qilib oʻrnatish: keyingi xabardagi fayl (Android).\nIkkalasi ham bepul, istaganingizni tanlang.\n\n👥 Doʻstlar bilan yoki kompyuterga qarshi\n📹 Oʻyin ichida ovozli va video qoʻngʻiroq\n💬 Chat, stiker va sovgʻalar\n🎙 Ovoz bilan boshqarish: «yetti chir» desangiz, karta oʻzi tushadi\n🏆 Turnir, chempionat va missiyalar\n\n18+. Oʻyindagi soʻm(bit) va yulduz pulga almashtirilmaydi.',
     'Здравствуйте, {n}!\n\n108 (101) Card club – карточная игра онлайн. В видео коротко показано всё главное.\n\n🃏 Играть прямо здесь: кнопка «Играть» ниже. Без установки и регистрации.\n📲 Установить приложение: файл в следующем сообщении (Android).\nИ то и другое бесплатно, выбирайте сами.\n\n👥 С друзьями или против компьютера\n📹 Голосовые и видеозвонки во время игры\n💬 Чат, стикеры и подарки\n🎙 Управление голосом: скажите «семь крести», и карта ляжет сама\n🏆 Турниры, чемпионаты и миссии\n\n18+. Игровые сум(bit) и звёзды не обмениваются на деньги.',
@@ -10,14 +10,15 @@ export const FX = {
   apk: ['📲 Android ilova {v} · {s} MB\n\n1. Faylni yuklab oling va ustiga bosing.\n2. Telefon soʻrasa, Telegramga ilova oʻrnatishga ruxsat bering.\n3. «Oʻrnatish» ni bosing, keyin ilovani oching.\n\nTelegramdagi hisobingiz bilan kirmoqchi boʻlsangiz, ilovada «Telegram bilan kirish» ni tanlang. Bu shart emas.\n\niPhone uchun ilova yoʻq, u yerda «Oʻynash» tugmasi bilan shu botda oʻynaladi.',
     '📲 Приложение для Android {v} · {s} МБ\n\n1. Скачайте файл и нажмите на него.\n2. Если телефон спросит, разрешите Telegram устанавливать приложения.\n3. Нажмите «Установить», затем откройте приложение.\n\nЧтобы войти со своим аккаунтом из Telegram, выберите в приложении «Войти через Telegram». Это не обязательно.\n\nДля iPhone приложения нет: играйте здесь, в боте, кнопкой «Играть».',
     '📲 Android app {v} · {s} MB\n\n1. Download the file and tap it.\n2. If the phone asks, allow Telegram to install apps.\n3. Tap “Install”, then open the app.\n\nTo use your Telegram account in the app, choose “Sign in with Telegram” there. This is optional.\n\nThere is no iPhone app: play here in the bot with the “Play” button.'],
+  gcap: ['🎬 Toʻliq qoʻllanma: 0 dan boshlab hammasi. Savol qolsa, «Adminga yozish» ni bosing.', '🎬 Полная инструкция: всё с нуля. Остались вопросы, нажмите «Написать админу».', '🎬 Full guide: everything from zero. Questions? Tap “Write to admin”.', '🎬 전체 안내: 처음부터 모두. 질문은 “관리자에게 쓰기”.', '🎬 Anleitung: alles von Anfang an. Fragen? „Admin schreiben“.'],
   link: ['📲 Android ilovani shu yerdan yuklab oling:', '📲 Скачайте приложение для Android здесь:', '📲 Download the Android app here:'], dl: ['Yuklab olish', 'Скачать', 'Download'],
   noapk: ['Ilova fayli hozircha yopiq. Oʻyinni pastdagi tugma bilan oching.', 'Файл приложения пока недоступен. Откройте игру кнопкой ниже.', 'The app file is unavailable for now. Open the game with the button below.']
 };
 const own = { ask: 'Endi yangi APK faylni shu yerga yuboring (Fayl qilib, 15 daqiqa ichida).\n\nFayl nomida versiyasi boʻlsin, masalan 108-Card-club-1.4.113.apk', ok: '✅ Qabul qilindi: {v}, {s} MB. Endi oʻyinchilarga shu fayl boradi.\n\nTekshirish uchun /ilova deb yozing.', bad: 'Bu APK fayl emas. Nomi .apk bilan tugaydigan faylni «Fayl» qilib yuboring.', old: 'Bu havolaning vaqti oʻtgan. Admin paneldan qaytadan bosing.' };
 const mb = n => (n / 1048576).toFixed(1).replace('.', ','), fill = (s, o) => s.replace(/\{(\w)\}/g, (_, a) => o[a] ?? '');
 
-export function tgFiles(Hub, ADM, { li, appB, say }) {
-  const P = Hub.prototype, F = (k, l, o = {}) => fill(FX[k][li(l)], o);
+export function tgFiles(Hub, ADM, { li, appB, say, T }) {
+  const P = Hub.prototype, F = (k, l, o = {}) => fill(FX[k][li(l)] ?? FX[k][2], o);
   P.tgMan = async function () { if (this.man) return this.man; try { const r = await this.env.ASSETS.fetch('http://x/fayl/m.json'); if (r.ok) this.man = await r.json(); } catch { } return this.man || null; };
 
   /* faylni boʻlaklab, xotiraga yigʻmasdan Telegramga yuklash */
@@ -31,19 +32,21 @@ export function tgFiles(Hub, ADM, { li, appB, say }) {
   };
   /* k: 'apk' | 'uz' | 'ru' | 'en' */
   P.tgFile = async function (k, tid, caption, btn) {
-    const M = await this.tgMan(), apk = k === 'apk', src = apk ? M?.apk : M?.vid?.[k], m = apk ? 'sendDocument' : 'sendVideo', field = apk ? 'document' : 'video';
-    const base = c => ({ chat_id: +tid, caption: typeof caption === 'function' ? caption(c) : caption, ...(btn ? { reply_markup: { inline_keyboard: [[btn]] } } : {}), ...(apk ? {} : { supports_streaming: true, ...(src ? { width: src.w, height: src.t, duration: src.d } : {}) }) }), cur = () => { const c = this.kv('tgf', {})[k]; return c && (!src || c.h === src.h) ? c : null; };
+    const M = await this.tgMan(), apk = k === 'apk', src = apk ? M?.apk : k[0] === '+' ? M?.gid?.[k.slice(1)] : M?.vid?.[k], m = apk ? 'sendDocument' : 'sendVideo', field = apk ? 'document' : 'video';
+    const base = c => ({ chat_id: +tid, caption: typeof caption === 'function' ? caption(c) : caption, ...(btn ? { reply_markup: { inline_keyboard: Array.isArray(btn) ? btn : [[btn]] } } : {}), ...(apk ? {} : { supports_streaming: true, ...(src ? { width: src.w, height: src.t, duration: src.d } : {}) }) }), cur = () => { const c = this.kv('tgf' + this.bid, {})[k]; return c && (!src || c.h === src.h) ? c : null; };
     for (let i = 0; i < 2; i++) {
-      const c = cur(); if (c) { const r = await this.tgApi(m, { ...base(c), [field]: c.id }); if (r.ok || r.error_code !== 400) return r; const K = this.kv('tgf', {}); if (K[k]?.id === c.id) { delete K[k]; this.setkv('tgf', K); } }
+      const c = cur(); if (c) { const r = await this.tgApi(m, { ...base(c), [field]: c.id }); if (r.ok || r.error_code !== 400) return r; const K = this.kv('tgf' + this.bid, {}); if (K[k]?.id === c.id) { delete K[k]; this.setkv('tgf' + this.bid, K); } }
       this.tgUl ||= new Map(); const w = this.tgUl.get(k); if (w) { await w; if (cur()) continue; return { ok: false }; } if (!src) return { ok: false };
-      const go = this.tgSendUp(m, field, src, base(src)); this.tgUl.set(k, go.catch(() => { })); let r; try { r = await go; const id = r.ok && (r.result.document || r.result.video || r.result.animation)?.file_id; if (id) { const K = this.kv('tgf', {}); K[k] = { id, h: src.h, v: src.v || '', s: src.s }; this.setkv('tgf', K); } } finally { this.tgUl.delete(k); } return r;
+      const go = this.tgSendUp(m, field, src, base(src)); this.tgUl.set(k, go.catch(() => { })); let r; try { r = await go; const id = r.ok && (r.result.document || r.result.video || r.result.animation)?.file_id; if (id) { const K = this.kv('tgf' + this.bid, {}); K[k] = { id, h: src.h, v: src.v || '', s: src.s }; this.setkv('tgf' + this.bid, K); } } finally { this.tgUl.delete(k); } return r;
     } return { ok: false };
   };
   P.tgApk = async function (tid, l) {
     if (this.conf().tgaoff) return say(this, tid, F('noapk', l), appB(this, l)); const r = await this.tgFile('apk', tid, c => F('apk', l, { v: c.v, s: mb(c.s) }));
     if (r.ok) this.q('UPDATE tg SET apk=apk+1 WHERE tid=?', tid); else if (r.error_code !== 403) await say(this, tid, F('link', l), { text: F('dl', l), url: (this.env.PUBLIC_URL || '').replace(/\/$/, '') + '/ilova.apk' }); return r;
   };
-  P.tgVideo = async function (tid, l, n, b = appB(this, l)) { const x = F('start', l, { n }), r = await this.tgFile(LN[li(l)], tid, x, b); if (!r.ok && r.error_code !== 403) await say(this, tid, x, b); return r; };
+  P.tgVideo = async function (tid, l, n, b = appB(this, l)) { const x = F('start', l, { n }), r = await this.tgFile(LN[li(l)], tid, x, [[b], [{ text: T('k_vid', l), callback_data: 'v:1' }]]); if (!r.ok && r.error_code !== 403) await say(this, tid, x, b); return r; };
+  /* toʻliq qoʻllanma; hali yuklanmagan boʻlsa qisqa video */
+  P.tgGuide = async function (tid, l) { const r = await this.tgFile('+' + LN[li(l)], tid, F('gcap', l), appB(this, l)); if (r.ok || r.error_code === 403) return r; return this.tgVideo(tid, l, this.one('SELECT name FROM tg WHERE tid=?', tid)?.name || ''); };
   /* birinchi xabar: video + «Oʻynash», keyin APK. Tugma ketma-ket bosilsa, fayllar qayta-qayta ketmaydi */
   P.tgHello = async function (tid, l, n, b) {
     this.tgHs ||= new Map(); if (this.tgHs.size > 5000) this.tgHs.clear(); const t = Date.now(); if (t - (this.tgHs.get(tid) || 0) < 15e3) return; this.tgHs.set(tid, t);
@@ -53,12 +56,12 @@ export function tgFiles(Hub, ADM, { li, appB, say }) {
   /* ---- admin yangi APK qoʻyadi ---- */
   P.tgOwnAsk = async function (tid, c) { const r = this.one("SELECT * FROM tgc WHERE code=? AND k='fayl' AND t>?", str(c, 20), Date.now() - 5 * MIN); if (!r) return say(this, tid, own.old); this.q('DELETE FROM tgc WHERE code=?', r.code); this.setkv('tgfw', { tid, t: Date.now(), who: r.key }); return say(this, tid, own.ask); };
   P.tgOwnDoc = async function (tid, d) {
-    const w = this.kv('tgfw', null); if (!w || w.tid !== tid || Date.now() - w.t > 15 * MIN) return false; if (!d?.file_id || !/\.apk$/i.test(d.file_name || '')) { await say(this, tid, own.bad); return true; }
-    const M = await this.tgMan(), K = this.kv('tgf', {}), v = (/(\d+\.\d+(?:\.\d+)?)/.exec(d.file_name) || [])[1] || ''; K.apk = { id: d.file_id, h: M?.apk?.h || '', v, s: d.file_size || 0, own: 1 }; this.setkv('tgf', K); this.setkv('tgfw', null); this.log(w.who || 'admin', 'botga yangi APK', { v, s: d.file_size }); await say(this, tid, fill(own.ok, { v: v || 'versiyasi nomida yoʻq', s: mb(d.file_size || 0) })); return true;
+    const w = this.kv('tgfw', null); if (this.bid || !w || w.tid !== tid || Date.now() - w.t > 15 * MIN) return false; if (!d?.file_id || !/\.apk$/i.test(d.file_name || '')) { await say(this, tid, own.bad); return true; }
+    const M = await this.tgMan(), K = this.kv('tgf' + this.bid, {}), v = (/(\d+\.\d+(?:\.\d+)?)/.exec(d.file_name) || [])[1] || ''; K.apk = { id: d.file_id, h: M?.apk?.h || '', v, s: d.file_size || 0, own: 1 }; this.setkv('tgf' + this.bid, K); this.setkv('tgfw', null); this.log(w.who || 'admin', 'botga yangi APK', { v, s: d.file_size }); await say(this, tid, fill(own.ok, { v: v || 'versiyasi nomida yoʻq', s: mb(d.file_size || 0) })); return true;
   };
   ADM.tgfile = { p: 'own', f(d, s) { const b = this.kv('tgbot', null); if (!this.tok || !b) E('yoʻq'); this.q("DELETE FROM tgc WHERE k='fayl' OR t<?", Date.now() - 6 * MIN); const c = code(16); this.q("INSERT INTO tgc(code,k,key,uid,n,t) VALUES(?,'fayl',?,'',0,?)", c, s.login, Date.now()); return { u: `https://t.me/${b.u}?start=f_${c}` }; } };
   ADM.tgaoff = { p: 'own', f(d, s) { const c = this.conf(); c.tgaoff = d.off ? 1 : 0; this.setkv('conf', c); this.log(s.login, d.off ? 'botda APK toʻxtatildi' : 'botda APK yoqildi', {}); } };
-  const old = ADM.tg.f; ADM.tg.f = async function (d, s) { const r = await old.call(this, d, s), M = await this.tgMan(), c = this.kv('tgf', {}).apk, a = c && (!M?.apk || c.h === M.apk.h) ? c : M?.apk; return { ...r, apk: a ? { v: a.v, s: a.s, own: !!a.own } : null, apkn: this.one('SELECT COUNT(*) n FROM tg WHERE apk>0').n, apkoff: !!this.conf().tgaoff, vid: !!M?.vid }; };
+  const old = ADM.tg.f; ADM.tg.f = async function (d, s) { const r = await old.call(this, d, s), M = await this.tgMan(), c = this.kv('tgf' + this.bid, {}).apk, a = c && (!M?.apk || c.h === M.apk.h) ? c : M?.apk; return { ...r, apk: a ? { v: a.v, s: a.s, own: !!a.own } : null, apkn: this.one('SELECT COUNT(*) n FROM tg WHERE apk>0').n, apkoff: !!this.conf().tgaoff, vid: !!M?.vid }; };
 }
 /* brauzerdan yuklab olish: /ilova.apk (boʻlaklar bitta fayl qilib uzatiladi) */
 export async function apkFile(env) {

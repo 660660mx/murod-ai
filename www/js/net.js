@@ -9,7 +9,7 @@ const N = self.NET = {
   setMe(m) { if (!m) return; N.me = m; S.put('meOn', m); N.fire('me', m); },
   async post(p, b) { const c = new AbortController(), t = setTimeout(() => c.abort(), 15000); try { const r = await fetch(N.base + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b), signal: c.signal }); return await r.json(); } catch { return { err: 'net' }; } finally { clearTimeout(t); } },
   async start(google) {
-    if (!N.has || !S.me.ok) return false; dead = false; const m = S.me, r = await N.post('/api/auth', { token: N.token, google, tg: self.TGW?.on ? TGW.data : undefined, nick: m.nick, adult: true, gender: m.gender, age: m.age, region: m.region, av: CAT.avFree(m.av) ? m.av : 10, lang: S.set.lang, ref: S.get('ref', '') });
+    if (!N.has || !S.me.ok) return false; dead = false; const m = S.me, r = await N.post('/api/auth', { token: N.token, google, tg: self.TGW?.on ? TGW.data : undefined, b: self.TGW?.bid || undefined, nick: m.nick, adult: true, gender: m.gender, age: m.age, region: m.region, av: CAT.avFree(m.av) ? m.av : 10, lang: S.set.lang, ref: S.get('ref', '') });
     if (r.err) { if (r.err === 'ban') { dead = true; APP.toast(t('blocked')); } else if (r.err !== 'net') APP.toast(N.why(r.err)); else retry(); return false; }
     S.put('token', r.token); N.setMe(r.me); open(); return true;
   },
