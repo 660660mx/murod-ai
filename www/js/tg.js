@@ -12,7 +12,7 @@ if (data) {
   try { const id = localStorage.getItem('go108.tgu'); if (id !== String(user.id)) { for (const k of Object.keys(localStorage)) if (k.startsWith('go108.') && k !== 'go108.voice') localStorage.removeItem(k); localStorage.setItem('go108.tgu', String(user.id)); localStorage.setItem('go108.set', JSON.stringify({ lang: ['uz', 'ru', 'en', 'ko', 'de'].includes(user.language_code) ? user.language_code : user.language_code ? 'en' : 'uz' })); } } catch { }
 }
 const qs = new URLSearchParams(location.search), bid = (/^\d{4,20}$/.exec(qs.get('b') || '') || [ss.get('go108.bid') || ''])[0]; if (data && bid) ss.put('go108.bid', bid);
-const G = self.TGW = { bid, on: !!data, data, user, hand: !data && !native ? h.get('h') || '' : '', start: (ss.get('go108.tgs') ? '' : h.get('tgWebAppStartParam') || p.get('start_param') || ''), get W() { return self.Telegram?.WebApp; }, ready: null };
+const G = self.TGW = { bid, q0: location.search, k0: location.hash, on: !!data, data, user, hand: !data && !native ? h.get('h') || '' : '', start: (ss.get('go108.tgs') ? '' : h.get('tgWebAppStartParam') || p.get('start_param') || ''), get W() { return self.Telegram?.WebApp; }, ready: null };
 if (G.on) { ss.put('go108.tgs', '1'); document.documentElement.classList.add('tgw'); G.ready = new Promise(r => { const s = document.createElement('script'); s.src = 'https://telegram.org/js/telegram-web-app.js'; s.onload = () => r(self.Telegram?.WebApp || null); s.onerror = () => r(null); document.head.append(s); }); }
 if (G.hand) history.replaceState(null, '', location.pathname + location.search);
 })();

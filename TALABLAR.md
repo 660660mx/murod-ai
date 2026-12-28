@@ -31,3 +31,7 @@ Sinov 1.3: 29 qoida, 45 server, 7 Google (soxta server), 4 telefonli ekran sinov
 - Sinovlar: `test/group15.js`, `team15.js`, `more15.js`, `ui15.py`, `ui16.py`, `seq15.py`, `tg.js`
 - Yangi versiya: `node scripts/fayl.js ilova.apk qisqa-video-papka qollanma-papka`
 - 28-dekabr: botda til bosilganda (birinchi marta ham, keyin almashtirilganda ham) oʻsha tildagi toʻliq qoʻllanma keladi; koreys va nemisga inglizcha
+
+## 1.5.1 sayt va bot (28-dekabr): hamma qurilmaga oʻrnatish
+1. Sayt tepasida «Ilovani oʻrnatish» (`www/js/inst.js`) | 2. qurilma tanlovi | 3. APK, Windows .exe (`win/ilova.nsi`, makensis), PWA (`manifest.webmanifest`, `sw.js`) | 4. iPhone/iPad koʻrsatmasi, hisob kaliti bilan | 5. keng ekran | 6–7. botda «iPhone, Windows, Mac» boʻlimi | 8. oʻz boti: Bot Management Mode keyin yoqilsa ham darrov bilinadi
+- Sinov: `test/inst.py`, `test/tg.js`. Yangi .exe: `cd win && makensis -DOUT=108-Card-club-Windows.exe ilova.nsi`, keyin `node scripts/fayl.js …`

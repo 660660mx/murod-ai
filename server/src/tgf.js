@@ -7,9 +7,9 @@ export const FX = {
   start: ['Assalomu alaykum, {n}!\n\n108 (101) Card club – onlayn karta oʻyini. Videoda hammasi qisqacha koʻrsatilgan.\n\n🃏 Shu yerda oʻynash: pastdagi «Oʻynash» tugmasi. Hech narsa oʻrnatilmaydi, roʻyxatdan oʻtilmaydi.\n📲 Ilova qilib oʻrnatish: keyingi xabardagi fayl (Android).\nIkkalasi ham bepul, istaganingizni tanlang.\n\n👥 Doʻstlar bilan yoki kompyuterga qarshi\n📹 Oʻyin ichida ovozli va video qoʻngʻiroq\n💬 Chat, stiker va sovgʻalar\n🎙 Ovoz bilan boshqarish: «yetti chir» desangiz, karta oʻzi tushadi\n🏆 Turnir, chempionat va missiyalar\n\n18+. Oʻyindagi soʻm(bit) va yulduz pulga almashtirilmaydi.',
     'Здравствуйте, {n}!\n\n108 (101) Card club – карточная игра онлайн. В видео коротко показано всё главное.\n\n🃏 Играть прямо здесь: кнопка «Играть» ниже. Без установки и регистрации.\n📲 Установить приложение: файл в следующем сообщении (Android).\nИ то и другое бесплатно, выбирайте сами.\n\n👥 С друзьями или против компьютера\n📹 Голосовые и видеозвонки во время игры\n💬 Чат, стикеры и подарки\n🎙 Управление голосом: скажите «семь крести», и карта ляжет сама\n🏆 Турниры, чемпионаты и миссии\n\n18+. Игровые сум(bit) и звёзды не обмениваются на деньги.',
     'Hello, {n}!\n\n108 (101) Card club is an online card game. The video shows the basics.\n\n🃏 Play right here: the “Play” button below. Nothing to install, no sign-up.\n📲 Install the app: the file in the next message (Android).\nBoth are free, choose whichever you like.\n\n👥 With friends or against the computer\n📹 Voice and video calls during the game\n💬 Chat, stickers and gifts\n🎙 Voice control: say “seven clubs” and the card is played\n🏆 Tournaments, championships and missions\n\n18+. In-game soʻm(bit) and stars cannot be exchanged for money.'],
-  apk: ['📲 Android ilova {v} · {s} MB\n\n1. Faylni yuklab oling va ustiga bosing.\n2. Telefon soʻrasa, Telegramga ilova oʻrnatishga ruxsat bering.\n3. «Oʻrnatish» ni bosing, keyin ilovani oching.\n\nTelegramdagi hisobingiz bilan kirmoqchi boʻlsangiz, ilovada «Telegram bilan kirish» ni tanlang. Bu shart emas.\n\niPhone uchun ilova yoʻq, u yerda «Oʻynash» tugmasi bilan shu botda oʻynaladi.',
-    '📲 Приложение для Android {v} · {s} МБ\n\n1. Скачайте файл и нажмите на него.\n2. Если телефон спросит, разрешите Telegram устанавливать приложения.\n3. Нажмите «Установить», затем откройте приложение.\n\nЧтобы войти со своим аккаунтом из Telegram, выберите в приложении «Войти через Telegram». Это не обязательно.\n\nДля iPhone приложения нет: играйте здесь, в боте, кнопкой «Играть».',
-    '📲 Android app {v} · {s} MB\n\n1. Download the file and tap it.\n2. If the phone asks, allow Telegram to install apps.\n3. Tap “Install”, then open the app.\n\nTo use your Telegram account in the app, choose “Sign in with Telegram” there. This is optional.\n\nThere is no iPhone app: play here in the bot with the “Play” button.'],
+  apk: ['📲 Android ilova {v} · {s} MB\n\n1. Faylni yuklab oling va ustiga bosing.\n2. Telefon soʻrasa, Telegramga ilova oʻrnatishga ruxsat bering.\n3. «Oʻrnatish» ni bosing, keyin ilovani oching.\n\nTelegramdagi hisobingiz bilan kirmoqchi boʻlsangiz, ilovada «Telegram bilan kirish» ni tanlang. Bu shart emas.\n\niPhone, iPad, Windows yoki Mac uchun pastdagi tugmani bosing.',
+    '📲 Приложение для Android {v} · {s} МБ\n\n1. Скачайте файл и нажмите на него.\n2. Если телефон спросит, разрешите Telegram устанавливать приложения.\n3. Нажмите «Установить», затем откройте приложение.\n\nЧтобы войти со своим аккаунтом из Telegram, выберите в приложении «Войти через Telegram». Это не обязательно.\n\nДля iPhone, iPad, Windows или Mac нажмите кнопку ниже.',
+    '📲 Android app {v} · {s} MB\n\n1. Download the file and tap it.\n2. If the phone asks, allow Telegram to install apps.\n3. Tap “Install”, then open the app.\n\nTo use your Telegram account in the app, choose “Sign in with Telegram” there. This is optional.\n\nFor iPhone, iPad, Windows or Mac, tap the button below.'],
   gcap: ['🎬 Toʻliq qoʻllanma: 0 dan boshlab hammasi. Savol qolsa, «Adminga yozish» ni bosing.', '🎬 Полная инструкция: всё с нуля. Остались вопросы, нажмите «Написать админу».', '🎬 Full guide: everything from zero. Questions? Tap “Write to admin”.', '🎬 전체 안내: 처음부터 모두. 질문은 “관리자에게 쓰기”.', '🎬 Anleitung: alles von Anfang an. Fragen? „Admin schreiben“.'],
   link: ['📲 Android ilovani shu yerdan yuklab oling:', '📲 Скачайте приложение для Android здесь:', '📲 Download the Android app here:'], dl: ['Yuklab olish', 'Скачать', 'Download'],
   noapk: ['Ilova fayli hozircha yopiq. Oʻyinni pastdagi tugma bilan oching.', 'Файл приложения пока недоступен. Откройте игру кнопкой ниже.', 'The app file is unavailable for now. Open the game with the button below.']
@@ -32,7 +32,7 @@ export function tgFiles(Hub, ADM, { li, appB, say, T }) {
   };
   /* k: 'apk' | 'uz' | 'ru' | 'en' */
   P.tgFile = async function (k, tid, caption, btn) {
-    const M = await this.tgMan(), apk = k === 'apk', src = apk ? M?.apk : k[0] === '+' ? M?.gid?.[k.slice(1)] : M?.vid?.[k], m = apk ? 'sendDocument' : 'sendVideo', field = apk ? 'document' : 'video';
+    const M = await this.tgMan(), apk = k === 'apk' || k === 'exe', src = apk ? M?.[k] : k[0] === '+' ? M?.gid?.[k.slice(1)] : M?.vid?.[k], m = apk ? 'sendDocument' : 'sendVideo', field = apk ? 'document' : 'video';
     const base = c => ({ chat_id: +tid, caption: typeof caption === 'function' ? caption(c) : caption, ...(btn ? { reply_markup: { inline_keyboard: Array.isArray(btn) ? btn : [[btn]] } } : {}), ...(apk ? {} : { supports_streaming: true, ...(src ? { width: src.w, height: src.t, duration: src.d } : {}) }) }), cur = () => { const c = this.kv('tgf' + this.bid, {})[k]; return c && (!src || c.h === src.h) ? c : null; };
     for (let i = 0; i < 2; i++) {
       const c = cur(); if (c) { const r = await this.tgApi(m, { ...base(c), [field]: c.id }); if (r.ok || r.error_code !== 400) return r; const K = this.kv('tgf' + this.bid, {}); if (K[k]?.id === c.id) { delete K[k]; this.setkv('tgf' + this.bid, K); } }
@@ -41,10 +41,17 @@ export function tgFiles(Hub, ADM, { li, appB, say, T }) {
     } return { ok: false };
   };
   P.tgApk = async function (tid, l) {
-    if (this.conf().tgaoff) return say(this, tid, F('noapk', l), appB(this, l)); const r = await this.tgFile('apk', tid, c => F('apk', l, { v: c.v, s: mb(c.s) }));
+    if (this.conf().tgaoff) return say(this, tid, F('noapk', l), appB(this, l)); const r = await this.tgFile('apk', tid, c => F('apk', l, { v: c.v, s: mb(c.s) }), { text: T('k_dev', l), callback_data: 'o:x' });
     if (r.ok) this.q('UPDATE tg SET apk=apk+1 WHERE tid=?', tid); else if (r.error_code !== 403) await say(this, tid, F('link', l), { text: F('dl', l), url: (this.env.PUBLIC_URL || '').replace(/\/$/, '') + '/ilova.apk' }); return r;
   };
   /* birinchi xabar: tanlangan tildagi toʻliq qoʻllanma; u ketmasa, qisqa video */
+  /* «Ilovalar» boʻlimi: har bir qurilma uchun alohida */
+  P.tgDev = function (tid, l) { return this.tgApi('sendMessage', { chat_id: +tid, text: T('dev', l), reply_markup: { inline_keyboard: [[{ text: '🤖 Android', callback_data: 'o:a' }, { text: '🪟 Windows', callback_data: 'o:w' }], [{ text: '🍏 iPhone, iPad', callback_data: 'o:i' }, { text: '💻 Mac', callback_data: 'o:m' }]] } }); };
+  P.tgDevK = async function (tid, l, k) {
+    this.tgHs ||= new Map(); const h = tid + 'o' + k, n = Date.now(); if (n - (this.tgHs.get(h) || 0) < 8e3) return; this.tgHs.set(h, n); if (k === 'x') return this.tgDev(tid, l); if (k === 'a') return this.tgApk(tid, l);
+    const site = (this.env.PUBLIC_URL || '').replace(/\/$/, '') + '/?go=inst&d=' + k, open = { text: T('devw', l), url: site }; if (k === 'i') return say(this, tid, T('devi', l), { text: T('devo', l), web_app: { url: this.tgUrl('inst', l) } }); if (k === 'm') return say(this, tid, T('devm', l), open);
+    if (k === 'w') { const r = await this.tgFile('exe', tid, T('devx', l), open); if (!r.ok && r.error_code !== 403) return say(this, tid, T('devx', l), { text: T('devw', l), url: site }); return r; }
+  };
   P.tgVideo = async function (tid, l, n, b = appB(this, l)) { const r = await this.tgFile('+' + LN[li(l)], tid, F('start', l, { n }), b); return r.ok || r.error_code === 403 ? r : this.tgShort(tid, l, n, b); };
   P.tgShort = async function (tid, l, n, b = appB(this, l)) { const x = F('start', l, { n }), r = await this.tgFile(LN[li(l)], tid, x, [[b], [{ text: T('k_vid', l), callback_data: 'v:1' }]]); if (!r.ok && r.error_code !== 403) await say(this, tid, x, b); return r; };
   /* toʻliq qoʻllanma; hali yuklanmagan boʻlsa qisqa video */
@@ -68,8 +75,8 @@ export function tgFiles(Hub, ADM, { li, appB, say, T }) {
   const old = ADM.tg.f; ADM.tg.f = async function (d, s) { const r = await old.call(this, d, s), M = await this.tgMan(), c = this.kv('tgf' + this.bid, {}).apk, a = c && (!M?.apk || c.h === M.apk.h) ? c : M?.apk; return { ...r, apk: a ? { v: a.v, s: a.s, own: !!a.own } : null, apkn: this.one('SELECT COUNT(*) n FROM tg WHERE apk>0').n, apkoff: !!this.conf().tgaoff, vid: !!M?.vid }; };
 }
 /* brauzerdan yuklab olish: /ilova.apk (boʻlaklar bitta fayl qilib uzatiladi) */
-export async function apkFile(env) {
-  const r = await env.ASSETS.fetch('http://x/fayl/m.json'); if (!r.ok) return null; const a = (await r.json()).apk; if (!a) return null; const { readable, writable } = new FixedLengthStream(a.p.reduce((s, p) => s + p[1], 0));
+export async function apkFile(env, k = 'apk') {
+  const r = await env.ASSETS.fetch('http://x/fayl/m.json'); if (!r.ok) return null; const a = (await r.json())[k]; if (!a) return null; const { readable, writable } = new FixedLengthStream(a.p.reduce((s, p) => s + p[1], 0));
   const go = (async () => { for (const p of a.p) await (await env.ASSETS.fetch('http://x/fayl/' + p[0])).body.pipeTo(writable, { preventClose: true }); await writable.close(); })().catch(e => writable.abort(e).catch(() => { }));
   return { go, res: new Response(readable, { headers: { 'content-type': a.ct, 'content-disposition': `attachment; filename="${a.n}"`, 'cache-control': 'no-cache' } }) };
 }
