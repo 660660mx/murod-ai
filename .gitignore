@@ -11,3 +11,5 @@ server/.dev.vars
 test/shots/
 capacitor.config.json
 test/qol/
+server/src/kod.js
+server/public/

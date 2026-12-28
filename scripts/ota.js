@@ -1,0 +1,6 @@
+/* Versiya roʻyxati: www dagi har bir faylning belgisi (sha256). Saytda ham, APK da ham bir xil chiqadi. node scripts/ota.js [chiqish.json] */
+const fs = require('fs'), path = require('path'), crypto = require('crypto'), R = path.join(__dirname, '..'), W = path.join(R, 'www');
+const SKIP = p => p === 'js/config.js' || p === 'sw.js' || p === 'ota.json' || p === 'manifest.webmanifest' || /(^|\/)\./.test(p);
+function list() { const F = {}; (function go(d) { for (const e of fs.readdirSync(path.join(W, d), { withFileTypes: true }).sort((a, b) => a.name < b.name ? -1 : 1)) { const p = d ? d + '/' + e.name : e.name; if (e.isDirectory()) go(p); else if (!SKIP(p)) { const b = fs.readFileSync(path.join(W, p)); F[p] = [crypto.createHash('sha256').update(b).digest('hex'), b.length]; } } })(''); const v = crypto.createHash('sha256').update(Object.keys(F).sort().map(p => p + ':' + F[p][0]).join('\n')).digest('hex').slice(0, 12); return { v, n: JSON.parse(fs.readFileSync(path.join(R, 'package.json'))).version, files: F }; }
+module.exports = list;
+if (require.main === module) { const o = list(); if (process.argv[2]) fs.writeFileSync(process.argv[2], JSON.stringify(o)); console.log('versiya', o.n, o.v, Object.keys(o.files).length, 'fayl'); }

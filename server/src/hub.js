@@ -9,6 +9,10 @@ import { v15Install, v15Schema } from './v15.js';
 import { v16Install, v16Schema } from './v16.js';
 import { tggInstall, tggSchema } from './tgg.js';
 import { v17Install, v17Schema } from './v17.js';
+import { v18Install } from './v18.js';
+import { otaInstall, otaSchema } from './ota.js';
+import { uiInstall, uiSchema } from './ui.js';
+import { omInstall, omSchema } from './ombor.js';
 import { rid, code, sha, same, pw, day, str, int, gToken } from './util.js';
 const { Game, minPacks } = globalThis.E108, B = globalThis.BOT108, C = globalThis.CAT;
 const DAY = 864e5, E = e => { throw { err: e }; };
@@ -46,7 +50,7 @@ export class Hub extends DurableObject {
       CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);`);
       for (const x of ["users ADD COLUMN mis INT DEFAULT 0", "users ADD COLUMN lim TEXT DEFAULT '{}'", 'msgs ADD COLUMN ex INT DEFAULT 0', "msgs ADD COLUMN re TEXT DEFAULT ''", "rep ADD COLUMN med TEXT DEFAULT ''", "rep ADD COLUMN ctx TEXT DEFAULT ''", 'users ADD COLUMN refp INT DEFAULT 0', 'users ADD COLUMN avn INT DEFAULT 0', 'users ADD COLUMN refj INT DEFAULT 0']) try { ctx.storage.sql.exec('ALTER TABLE ' + x); } catch { }
       ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS warns(id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, x TEXT, by TEXT, t INT, seen INT DEFAULT 0); CREATE INDEX IF NOT EXISTS ms2 ON msgs(ex) WHERE ex>0;');
-      schema(ctx.storage.sql); tgSchema(ctx.storage.sql); v15Schema(ctx.storage.sql); v16Schema(ctx.storage.sql); tggSchema(ctx.storage.sql); v17Schema(ctx.storage.sql); const cl = this.kv('calls', []); if (cl.length) this.calls = new Map(cl.map(([c, s]) => [c, new Set(s)]));
+      schema(ctx.storage.sql); tgSchema(ctx.storage.sql); v15Schema(ctx.storage.sql); v16Schema(ctx.storage.sql); tggSchema(ctx.storage.sql); v17Schema(ctx.storage.sql); otaSchema(ctx.storage.sql); uiSchema(ctx.storage.sql); omSchema(ctx.storage.sql); const cl = this.kv('calls', []); if (cl.length) this.calls = new Map(cl.map(([c, s]) => [c, new Set(s)]));
       const r = await ctx.storage.get('rooms'); if (r) this.rooms = new Map(r);
       if (!await ctx.storage.getAlarm()) await ctx.storage.setAlarm(Date.now() + 6 * 36e5);
     });
@@ -56,7 +60,7 @@ export class Hub extends DurableObject {
   limit(k, n, ms) { const t = Date.now(); let a = this.rate.get(k); if (!a || a.t < t) { if (this.rate.size > 20000) this.rate.clear(); a = { n: 0, t: t + ms }; this.rate.set(k, a); } if (++a.n > n) E('slow'); }
   async alarm() {
     const t = Date.now(); if (this.one('SELECT 1 x FROM pq LIMIT 1')) await this.drain();
-    this.purge(); const tx = Math.min(this.exTours(), this.cTick(), await this.tgRemind().catch(() => t + 36e5)); if (t - this.kv('clean', 0) > 6 * 36e5) { this.setkv('clean', t); this.q('DELETE FROM media WHERE keep=0 AND t<?', t - 30 * DAY); this.q("DELETE FROM media WHERE uid='dalil' AND t<?", t - 180 * DAY); this.q('DELETE FROM rep WHERE t<?', t - 180 * DAY); this.q('DELETE FROM sess WHERE t<?', t - SESS); this.q("DELETE FROM tours WHERE t<? AND st='done'", t - 14 * DAY); this.q('DELETE FROM audit WHERE t<?', t - 365 * DAY); await this.playSync().catch(e => console.error('play', e)); await this.tgUp().catch(e => console.error('tg', e)); this.q('DELETE FROM tgc WHERE t<?', t - 36e5); }
+    this.purge(); await this.omTick().catch(e => console.error('ombor', String(e?.err || e?.message || e).slice(0, 200))); const tx = Math.min(this.uiTick(), this.exTours(), this.cTick(), await this.tgRemind().catch(() => t + 36e5)); if (t - this.kv('clean', 0) > 6 * 36e5) { this.setkv('clean', t); this.q('DELETE FROM media WHERE keep=0 AND t<?', t - 30 * DAY); this.q("DELETE FROM media WHERE uid='dalil' AND t<?", t - 180 * DAY); this.q('DELETE FROM rep WHERE t<?', t - 180 * DAY); this.q('DELETE FROM sess WHERE t<?', t - SESS); this.q("DELETE FROM tours WHERE t<? AND st='done'", t - 14 * DAY); this.q('DELETE FROM audit WHERE t<?', t - 365 * DAY); await this.playSync().catch(e => console.error('play', e)); await this.tgUp().catch(e => console.error('tg', e)); this.q('DELETE FROM tgc WHERE t<?', t - 36e5); }
     await this.ctx.storage.setAlarm(t + (this.one('SELECT 1 x FROM pq LIMIT 1') ? 1500 : Math.max(1000, Math.min(6 * 36e5, tx - t))));
   }
   /* muddati oʻtgan turnirlar: pul qaytadi */
@@ -127,6 +131,7 @@ export class Hub extends DurableObject {
       const r = /^bytes=(\d+)-(\d*)$/.exec(req.headers.get('range') || ''); if (r) { const a = +r[1], b = Math.min(n - 1, r[2] ? +r[2] : n - 1); if (a <= b) return new Response(o.slice(a, b + 1), { status: 206, headers: { ...h, 'content-range': `bytes ${a}-${b}/${n}` } }); }
       return new Response(o, { headers: h });
     }
+    if (u.pathname === '/api/store') return this.omFetch(req, u);
     if (u.pathname === '/api/media') {
       const cors = { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: cors }), tok = (req.headers.get('authorization') || '').replace('Bearer ', '');
       const w = await this.who(tok), st = w ? null : await this.sessOf(tok); if (!w && !st) return J({ err: 'auth' }, 401); try { this.limit('med' + (w?.id || st.login), 40, 6e5); } catch { return J({ err: 'slow' }, 429); }
@@ -168,7 +173,7 @@ export class Hub extends DurableObject {
   finish(f) {
     const pay = {}, now = Date.now(), td = day();
     for (const x of f.res) {
-      const u = this.user(x.uid); if (!u) continue; const real = f.n - f.bots, p = x.w ? (f.stake ? f.each : f.tour || f.mis ? 0 : this.eco().free) : 0, star = f.stake && f.cur === 's'; pay[x.uid] = p;
+      const u = this.user(x.uid); if (!u) continue; const real = f.n - f.bots, p = x.w ? (f.stake ? f.each : f.tour || f.mis ? 0 : Math.round((z => z.free * z.mul)(this.ecoU(x.uid)))) : 0, star = f.stake && f.cur === 's'; pay[x.uid] = p;
       const ball = x.w ? Math.round((10 + 5 * Math.min(18, f.units - 2)) * (real > 1 ? 1 : .5)) : 1, st = x.w ? u.streak + 1 : 0;
       this.q('UPDATE users SET games=games+1,wins=wins+?,ball=ball+?,streak=?,best=MAX(best,?),qs=qs+?,ms=ms+? WHERE id=?', x.w, ball, st, st, x.w ? x.qs : 0, f.ms, u.id); if (p) this.money(u.id, star ? 0 : p, star ? p : 0, 'yutuq', f.tid);
       this.q('INSERT INTO days(uid,day,games,wins,ball,ms,money) VALUES(?,?,1,?,?,?,?) ON CONFLICT(uid,day) DO UPDATE SET games=games+1,wins=wins+excluded.wins,ball=ball+excluded.ball,ms=ms+excluded.ms,money=money+excluded.money', u.id, td, x.w, ball, f.ms, star ? 0 : p - f.stake);
@@ -249,7 +254,7 @@ export class Hub extends DurableObject {
       if (d.m === 'login') {
         this.limit('adm' + ip, 6, 9e5); this.limit('admall', 60, 9e5); const l = str(d.login, 30).toLowerCase(), p = String(d.pass || ''); let ok = false;
         if (l === 'egasi') { const s = this.env.ADMIN_PASSWORD; if (!s || s.length < 8) E('noset'); ok = same(await sha(p), await sha(s)); } else { const f = this.one('SELECT * FROM staff WHERE login=? AND off=0', l); ok = f && same(await pw(p, f.salt), f.h); }
-        if (!ok) E('parol'); const k = rid(24); if (l === 'egasi') { const p = (await sha('sess:' + this.env.ADMIN_PASSWORD)).slice(0, 16), o = this.kv('pwh', ''); if (o !== p) { if (o) this.q("DELETE FROM sess WHERE login='egasi'"); this.setkv('pwh', p); } } this.q('INSERT INTO sess VALUES(?,?,?)', await sha(k), l, Date.now()); this.log(l, 'kirdi', ip); return { ok: 1, token: k };
+        if (!ok) E('parol'); const k = rid(24); if (l === 'egasi') { const p = (await sha('sess:' + this.env.ADMIN_PASSWORD)).slice(0, 16), o = this.kv('pwh', ''); if (o !== p) { if (o) this.q("DELETE FROM sess WHERE login='egasi'"); this.setkv('pwh', p); } } this.q('INSERT INTO sess(h,login,t,su) VALUES(?,?,?,?)', await sha(k), l, Date.now(), Date.now()); this.log(l, 'kirdi', ip); return { ok: 1, token: k };
       }
       const s = await this.sessOf(tok); if (!s) E('auth'); const f = Object.hasOwn(ADM, d.m) && ADM[d.m]; if (d.m === 'logout') { if (d.all) this.q('DELETE FROM sess WHERE login=? AND h<>?', s.login, await sha(tok)); else this.q('DELETE FROM sess WHERE h=?', await sha(tok)); this.log(s.login, d.all ? 'boshqa qurilmalardan chiqarildi' : 'chiqdi', ip); return { ok: 1 }; } if (!f) E('yoʻq'); if (f.p && !s.own && !(f.p !== 'own' && s.perms.includes(f.p))) E('ruxsat'); return { ok: 1, ...(await f.f.call(this, d, s) || {}) };
     } catch (e) { if (e.err) return e; console.error(d.m, e.stack || e); return { err: 'server' }; }
@@ -261,7 +266,7 @@ export class Hub extends DurableObject {
 const SESS = 30 * DAY;   // admin 30 kun kirmasa, parol qayta soʻraladi
 const CHAT = { dm: 0, group: 1, channel: 2 };
 const API = {
-  me(u) { return { me: this.pub(u, true), conf: this.conf() }; },
+  me(u) { return { me: this.pub(u, true), conf: this.cconf(u.id) }; },
   save(u, d) {
     const nick = str(d.nick ?? u.nick, 20) || u.nick, usr = str(d.user ?? u.user, 24).replace(/^@/, '').toLowerCase(); if (!/^[a-z0-9_]{4,24}$/.test(usr)) E('user'); const o = this.one('SELECT id FROM users WHERE user=?', usr); if (o && o.id !== u.id) E('band');
     let av = String(d.av ?? u.av); if (!/^\d{1,3}$/.test(av)) { const id = av.replace(/^m:/, ''), m = this.one('SELECT type FROM media WHERE id=? AND uid=? AND part=0', id, u.id); if (!m || !/^image\/(jpeg|png|webp)$/.test(m.type)) { if (av !== u.av) E('rasm'); } else { if ((u.avn || 0) >= 1 + (u.refj || 0) && !u.prem) E('avinv'); this.q('UPDATE media SET keep=1 WHERE id=?', id); av = 'm:' + id; this.q('UPDATE users SET avn=avn+1 WHERE id=?', u.id); } } else if (!C.avOk(av) || (!C.avFree(av) && !JSON.parse(u.inv).includes('a' + +av))) E('buyum');
@@ -382,7 +387,7 @@ const API = {
     if (by === 'star' || by === 'bit') { const L = this.q(`SELECT * FROM users WHERE ${by}>0 AND ban<? ORDER BY ${by} DESC, id LIMIT 100`, T); return { list: L.map((x, i) => ({ ...this.pub(x), v: x[by], i: i + 1 })), my: { v: u[by], i: this.one(`SELECT COUNT(*) n FROM users WHERE ${by}>?`, u[by]).n + 1 } }; }
     if (by === 'mis') { const L = this.q('SELECT * FROM users WHERE mis>0 AND ban<? ORDER BY mis DESC, wins DESC LIMIT 100', T); return { list: L.map((x, i) => ({ ...this.pub(x), v: x.mis, i: i + 1 })), my: { v: u.mis || 0, i: u.mis ? this.one('SELECT COUNT(*) n FROM users WHERE mis>?', u.mis).n + 1 : 0 } }; }
     if (by === 'rank') { const L = this.q('SELECT * FROM users WHERE ban<? ORDER BY (CASE WHEN rkt>? THEN rk ELSE 0 END) DESC, ball DESC LIMIT 100', T, T); return { list: L.map((x, i) => ({ ...this.pub(x), v: x.ball, i: i + 1 })), my: { v: u.ball, i: 0 } }; }
-    const mn = { day: 3, week: 10, month: 25, year: 50 }[per] || 50, V = { games: 'SUM(d.games)', time: 'SUM(d.ms)', money: 'SUM(d.money)', wp: `CASE WHEN SUM(d.games)>=${mn} THEN ROUND(SUM(d.wins)*100.0/SUM(d.games)) ELSE 0 END` }[by];
+    const mn = { day: 1, week: 3, month: 5, year: 10 }[per] || 10, V = { games: 'SUM(d.games)', time: 'SUM(d.ms)', money: 'SUM(d.money)', wp: `CASE WHEN SUM(d.games)>=${mn} THEN ROUND(SUM(d.wins)*100.0/SUM(d.games)) ELSE 0 END` }[by];
     if (V) { const L = this.q(`SELECT u.*, ${V} v0, SUM(d.games) g FROM days d JOIN users u ON u.id=d.uid WHERE d.day>=? AND u.ban<? GROUP BY d.uid HAVING v0>0 ORDER BY v0 DESC, g DESC LIMIT 100`, f, T), my = this.one(`SELECT ${V} v FROM days d WHERE uid=? AND day>=?`, u.id, f)?.v || 0; return { list: L.map((x, i) => ({ ...this.pub(x), v: x.v0, g: x.g, i: i + 1 })), my: { v: my, i: my > 0 ? this.one(`SELECT COUNT(*) n FROM (SELECT ${V} v FROM days d WHERE d.day>=? GROUP BY d.uid HAVING v>?)`, f, my).n + 1 : 0 }, mn }; }
     const L = this.q('SELECT u.*, SUM(d.ball) b, SUM(d.buy) by0, SUM(d.games) g, SUM(d.wins) w, SUM(d.ms) m, SUM(d.money) mn FROM days d JOIN users u ON u.id=d.uid WHERE d.day>=? AND u.ban<? GROUP BY d.uid ORDER BY b+by0 DESC, u.id LIMIT 100', f, T);
     const my = this.one('SELECT COALESCE(SUM(ball),0) b, COALESCE(SUM(buy),0) y, COALESCE(SUM(games),0) g, COALESCE(SUM(wins),0) w, COALESCE(SUM(ms),0) m, COALESCE(SUM(money),0) mn FROM days WHERE uid=? AND day>=?', u.id, f), i = this.one('SELECT COUNT(*) n FROM (SELECT SUM(ball+buy) s FROM days WHERE day>=? GROUP BY uid HAVING s>?)', f, my.b + my.y).n + 1;
@@ -398,7 +403,7 @@ const API = {
   boost(u) { const t = day(), r = this.one('SELECT buy FROM days WHERE uid=? AND day=?', u.id, t); if ((r?.buy || 0) + C.BOOST.n > C.BOOST.max) E('chegara'); if (u.star < C.BOOST.s) E('money'); this.money(u.id, 0, -C.BOOST.s, '⭐ ball'); this.q('INSERT INTO days(uid,day,buy) VALUES(?,?,?) ON CONFLICT(uid,day) DO UPDATE SET buy=buy+excluded.buy', u.id, t, C.BOOST.n); return { me: this.pub(this.user(u.id), true) }; },
   shr(u) { const x = JSON.parse(u.d), t = day(); if (x.shr === t) return { bit: 0 }; x.shr = t; this.q('UPDATE users SET d=? WHERE id=?', JSON.stringify(x), u.id); this.money(u.id, C.SHARE, 0, 'ulashish'); this.send(u.id, { e: 'me', me: this.pub(this.user(u.id), true) }); return { bit: C.SHARE }; },
   gift(u, d) {
-    const x = JSON.parse(u.d), t = day(); let b = 0; if (d.k === 'day') { if (x.day === t) E('olindi'); x.n = x.day === day(Date.now() - DAY) ? (x.n || 0) % 7 + 1 : 1; x.day = t; b = C.DAILY[x.n - 1] + (u.vip > Date.now() ? this.eco().vip : 0); } else if (d.k === 'box') { if ((x.box || 0) + 4 * 36e5 > Date.now()) E('olindi'); x.box = Date.now(); b = 200 + Math.floor(Math.random() * 9) * 50; } else { const q = C.TASKS.find(y => y[0] === d.k); if (!q || x.td !== t || (x.task?.[q[0]] || 0) < q[1] || x.got?.includes(q[0])) E('erta'); x.got.push(q[0]); b = q[2] + (x.got.length === C.TASKS.length ? 500 : 0); }
+    const x = JSON.parse(u.d), t = day(); let b = 0; if (d.k === 'day') { if (x.day === t) E('olindi'); x.n = x.day === day(Date.now() - DAY) ? (x.n || 0) % 7 + 1 : 1; x.day = t; b = C.DAILY[x.n - 1] + (u.vip > Date.now() ? this.ecoU(u.id).vip : 0); } else if (d.k === 'box') { if ((x.box || 0) + 4 * 36e5 > Date.now()) E('olindi'); x.box = Date.now(); b = 200 + Math.floor(Math.random() * 9) * 50; } else { const q = C.TASKS.find(y => y[0] === d.k); if (!q || x.td !== t || (x.task?.[q[0]] || 0) < q[1] || x.got?.includes(q[0])) E('erta'); x.got.push(q[0]); b = q[2] + (x.got.length === C.TASKS.length ? 500 : 0); } b = Math.round(b * this.ecoU(u.id).mul);
     this.q('UPDATE users SET d=? WHERE id=?', JSON.stringify(x), u.id); this.money(u.id, b, 0, 'sovgʻa ' + d.k); return { bit: b, me: this.pub(this.user(u.id), true) };
   },
   news() { return { list: this.q('SELECT * FROM news ORDER BY id DESC LIMIT 30') }; },
@@ -449,7 +454,7 @@ const ADM = {
   mknews: { p: 'news', f(d, s) { const t = str(d.title, 100); if (!t) E('nom'); this.q('INSERT INTO news(title,body,img,t) VALUES(?,?,?,?)', t, str(d.body, 4000), /^[a-f0-9]{24}$/.test(d.img || '') ? d.img : '', Date.now()); this.log(s.login, 'yangilik', t); for (const w of this.ctx.getWebSockets()) try { w.send(JSON.stringify({ e: 'news', title: t })); } catch { } if (d.push) this.ctx.waitUntil(this.blast(t, str(d.body, 140), 'news')); } },
   blast: { p: 'news', async f(d, s) { const t = str(d.title, 80); if (!t) E('nom'); await this.blast(t, str(d.body, 200), str(d.go, 20) || 'home'); this.log(s.login, 'hammaga xabar', t); return { n: this.one('SELECT COUNT(DISTINCT uid) n FROM push').n }; } },
   killroom: { p: 'tours', async f(d, s) { const id = uq(d); if (!this.rooms.has(id)) E('yoʻq'); this.ctx.waitUntil(this.env.TABLE.get(this.env.TABLE.idFromName(id)).kill()); this.log(s.login, 'stol yopildi', { id }); } },
-  seteco: { p: 'own', f(d, s) { const c = this.conf(); c.eco = { ...(c.eco || {}), start: int(d.start, 0, 1e9), free: int(d.free, 0, 1e6), vip: int(d.vip, 0, 1e7), org: int(d.org, 0, 100), rate: int(d.rate, 1, 1e6, 1000) }; c.stop = str(d.stop, 200); this.setkv('conf', c); this.log(s.login, 'iqtisod', { ...c.eco, stop: c.stop }); for (const w of this.ctx.getWebSockets()) try { w.send(JSON.stringify({ e: 'conf', conf: this.cconf() })); } catch { } } },
+  seteco: { p: 'own', f(d, s) { const c = this.conf(); c.eco = { ...(c.eco || {}), start: int(d.start, 0, 1e9), free: int(d.free, 0, 1e6), vip: int(d.vip, 0, 1e7), org: int(d.org, 0, 100), rate: int(d.rate, 1, 1e6, 1000) }; c.stop = str(d.stop, 200); this.setkv('conf', c); this.log(s.login, 'iqtisod', { ...c.eco, stop: c.stop }); for (const w of this.ctx.getWebSockets()) try { w.send(JSON.stringify({ e: 'conf', conf: this.cconf(w.deserializeAttachment()?.uid) })); } catch { } } },
   sync: { p: 'money', async f(d, s) { if (!this.env.PLAY_SA) E('nopay'); const n = await this.playSync(); this.log(s.login, 'Play bilan solishtirdi', { qaytgan: n || 0 }); return { n: n || 0 }; } },
   csv: { p: 'users', f(d) { return { list: this.q('SELECT id,nick,user,gender,age,region,games,wins,ball,bit,star,vip,prem,created,seen FROM users ORDER BY created LIMIT 20000') }; } },
   delnews: { p: 'news', f(d, s) { this.q('DELETE FROM news WHERE id=?', int(d.id, 0, 9e15)); this.log(s.login, 'yangilik oʻchdi', { id: d.id }); } },
@@ -459,11 +464,11 @@ const ADM = {
   price: { p: 'shop', f(d, s) { if (!C.ITEMS.some(i => i.id === d.id)) E('yoʻq'); const c = this.conf(); c.shop = { ...c.shop, [d.id]: { b: int(d.b, 0, 1e9, 0), s: int(d.s, 0, 1e7, 0) } }; c.off = (c.off || []).filter(x => x !== d.id); if (d.off) c.off.push(d.id); this.setkv('conf', c); this.log(s.login, 'narx', { id: d.id, b: d.b, s: d.s, off: d.off }); } },
   buys: { p: 'money', f() { return { list: this.q('SELECT b.sku,b.ord,b.t,b.uid,b.st,b.ex,u.nick FROM buys b LEFT JOIN users u ON u.id=b.uid ORDER BY b.t DESC LIMIT 200'), by: this.q("SELECT sku,COUNT(*) n FROM buys WHERE t>? GROUP BY sku", Date.now() - 30 * DAY) }; } },
   conf: { f() { return { conf: this.conf(), eco: this.eco(), set: { google: !!this.env.GOOGLE_CLIENT_ID, pay: !!this.env.PLAY_SA, push: !!this.env.FCM_SA, sfu: !!this.env.SFU_APP_ID, turn: !!this.env.TURN_KEY_ID, yt: !!this.env.YT_KEY, tg: !!this.tok } }; } },
-  setconf: { p: 'own', f(d, s) { const c = this.conf(); c.last = int(d.last, 0, 1e9, 0); c.min = int(d.min, 0, 1e9, 0); c.note = str(d.note, 200); c.pub = d.pub ? 1 : 0; this.setkv('conf', c); this.log(s.login, 'sozlama', c); for (const w of this.ctx.getWebSockets()) try { w.send(JSON.stringify({ e: 'conf', conf: this.cconf() })); } catch { } } },
+  setconf: { p: 'own', f(d, s) { const c = this.conf(); c.last = int(d.last, 0, 1e9, 0); c.min = int(d.min, 0, 1e9, 0); c.note = str(d.note, 200); c.pub = d.pub ? 1 : 0; this.setkv('conf', c); this.log(s.login, 'sozlama', c); for (const w of this.ctx.getWebSockets()) try { w.send(JSON.stringify({ e: 'conf', conf: this.cconf(w.deserializeAttachment()?.uid) })); } catch { } } },
   staff: { p: 'own', f() { return { list: this.q('SELECT login,perms,t,off FROM staff ORDER BY t').map(x => ({ ...x, perms: JSON.parse(x.perms) })), all: PERMS }; } },
   mkstaff: { p: 'own', async f(d, s) { const l = str(d.login, 30).toLowerCase(); if (!/^[a-z0-9_]{3,30}$/.test(l) || l === 'egasi') E('login'); const pr = JSON.stringify((d.perms || []).filter(x => PERMS.includes(x))), old = this.one('SELECT 1 x FROM staff WHERE login=?', l); if (d.pass) { if (String(d.pass).length < 8) E('qisqa'); const salt = rid(8), h = await pw(String(d.pass), salt); this.q('INSERT INTO staff VALUES(?,?,?,?,?,0) ON CONFLICT(login) DO UPDATE SET h=excluded.h,salt=excluded.salt,perms=excluded.perms,off=0', l, h, salt, pr, Date.now()); this.q('DELETE FROM sess WHERE login=?', l); } else { if (!old) E('qisqa'); this.q('UPDATE staff SET perms=? WHERE login=?', pr, l); } this.log(s.login, 'xodim', { l, perms: pr }); } },
   delstaff: { p: 'own', f(d, s) { this.q('DELETE FROM staff WHERE login=?', str(d.login, 30)); this.q('DELETE FROM sess WHERE login=?', str(d.login, 30)); this.log(s.login, 'xodim oʻchdi', d.login); } },
   audit: { p: 'own', f(d) { return { list: this.q('SELECT * FROM audit ORDER BY id DESC LIMIT 100 OFFSET ?', int(d.off, 0, 1e6)) }; } }
 };
 install(Hub, API, ADM);
-v15Install(Hub, API); v16Install(Hub, API, ADM); tgInstall(Hub, API, ADM); tggInstall(Hub, API, ADM); v17Install(Hub, API, ADM);
+v15Install(Hub, API); v16Install(Hub, API, ADM); tgInstall(Hub, API, ADM); tggInstall(Hub, API, ADM); v17Install(Hub, API, ADM); v18Install(Hub, API, ADM); otaInstall(Hub, API, ADM); uiInstall(Hub, API, ADM); omInstall(Hub, API, ADM);

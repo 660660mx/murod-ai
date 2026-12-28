@@ -3,7 +3,8 @@ import { page } from './pages.js';
 import { hookKey } from './tg.js';
 import { apkFile } from './tgf.js';
 import { same } from './util.js';
-let tgT = 0;
+import { otaServe } from './ota.js';
+let tgT = 0, cf = null;
 export { Hub } from './hub.js';
 export { Table } from './table.js';
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization,content-type,x-name', 'access-control-allow-methods': 'GET,POST,OPTIONS' };
@@ -17,10 +18,12 @@ export default {
       if (p.startsWith('/t/')) return env.TABLE.get(env.TABLE.idFromName(p.slice(3))).fetch(req);
       if (p === '/tg/hook') { const k = env.TELEGRAM_BOT_TOKEN; if (req.method !== 'POST' || !k || !same(req.headers.get('x-telegram-bot-api-secret-token') || '', await hookKey(k))) return J({ err: 'yoʻq' }, 404); return J(await hub.tgHook(await req.json())); }
       if (p.startsWith('/tg/hook/')) { if (req.method !== 'POST') return J({ err: 'yoʻq' }, 404); const r = await hub.tgHookB(p.slice(9).slice(0, 20), req.headers.get('x-telegram-bot-api-secret-token') || '', await req.json()); return r ? J(r) : J({ err: 'yoʻq' }, 404); }
-      if (p === '/api/media') return hub.fetch(req);
+      if (p === '/api/media' || p === '/api/store') return hub.fetch(req);
+      if (p === '/api/ota') return J(await hub.otaMan((u.searchParams.get('v') || '').slice(0, 20), parseInt(u.searchParams.get('b'), 10) || 0, u.searchParams.get('p') === '1' ? 1 : 0));
+      if (p.startsWith('/o/')) return otaServe(hub, decodeURIComponent(p.slice(3)), u.origin);
       if (p === '/api/health') return J({ ok: 1 });
       if (p.startsWith('/api/') && req.method === 'POST') {
-        const len = +req.headers.get('content-length') || 0; if (len > 200000) return J({ err: 'big' }, 413);
+        const len = +req.headers.get('content-length') || 0; if (len > (p === '/api/admin' ? 5e6 : 200000)) return J({ err: 'big' }, 413);
         const ip = req.headers.get('cf-connecting-ip') || 'local', body = await req.json().catch(() => ({})), tok = (req.headers.get('authorization') || '').replace('Bearer ', '');
         if (p === '/api/auth') return J(await hub.auth(body, ip));
         if (p === '/api/admin') return J(await hub.admin(tok, body, ip));
@@ -28,8 +31,10 @@ export default {
       }
       if (p.startsWith('/j/')) return Response.redirect(`${u.origin}/?j=${encodeURIComponent(p.slice(3))}${u.searchParams.get('ref') ? '&ref=' + encodeURIComponent(u.searchParams.get('ref')) : ''}`, 302);
       if (p === '/js/config.js' && env.TELEGRAM_BOT_TOKEN && Date.now() - tgT > 6e5) { tgT = Date.now(); ctx.waitUntil(hub.tgUp().catch(() => { })); }
-      if (p === '/js/config.js') return new Response(`self.GO108 = { server: '', google: ${JSON.stringify(env.GOOGLE_CLIENT_ID || '')}, build: 0 };\n`, { headers: { 'content-type': 'text/javascript', 'cache-control': 'no-cache' } });
+      if (p === '/js/config.js' && (!cf || Date.now() - cf.t > 15000)) cf = { t: Date.now(), v: await hub.otaWeb().catch(() => ({ v: '', ov: {} })) };
+      if (p === '/js/config.js') return new Response(`self.GO108 = { server: '', google: ${JSON.stringify(env.GOOGLE_CLIENT_ID || '')}, build: 0, v: ${JSON.stringify(cf.v.v)}, ov: ${JSON.stringify(cf.v.ov)} };\n`, { headers: { 'content-type': 'text/javascript', 'cache-control': 'no-cache' } });
       if (p.startsWith('/r/')) return Response.redirect(`${u.origin}/?t=${encodeURIComponent(p.slice(3))}${u.searchParams.get('ref') ? '&ref=' + encodeURIComponent(u.searchParams.get('ref')) : ''}`, 302);
+      if (p.startsWith('/n/')) return Response.redirect(`${u.origin}/?n=${encodeURIComponent(p.slice(3).slice(0, 400))}`, 302);
       if (p.startsWith('/g/')) return Response.redirect(`${u.origin}/?g=${encodeURIComponent(p.slice(3))}`, 302);
       if (p === '/.well-known/assetlinks.json') return new Response(JSON.stringify((env.CERT_SHA256 || '').split(',').map(x => x.trim()).filter(Boolean).length ? [{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: env.ANDROID_PACKAGE, sha256_cert_fingerprints: env.CERT_SHA256.split(',').map(x => x.trim()) } }] : []), { headers: { 'content-type': 'application/json' } });
       if (p === '/ilova.apk' || p === '/ilova.exe') { const a = await apkFile(env, p.slice(7)); if (!a) return J({ err: 'yoʻq' }, 404); ctx.waitUntil(a.go); return a.res; }

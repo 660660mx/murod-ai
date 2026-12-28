@@ -1,0 +1,24 @@
+/* 1.7: yangi APK siz yangilanish. Ilovada faqat oʻzgargan fayllar yuklanadi; yangi versiya ochilmasa, telefon oʻzi eskisiga qaytadi */
+(function () {
+'use strict';
+const S = STORE, N = NET, G = GO108, nat = !!self.Capacitor?.isNativePlatform?.(), U = () => OTA.mock || (nat ? self.Capacitor.Plugins.CapacitorUpdater : null); let busy = false, note = '';
+const lsd = k => { try { localStorage.removeItem(k); } catch { } }, busyNow = () => TABLE.open || SOC.inCall;
+/* yangi versiya tayyor: oʻyin paytida soʻralmaydi */
+function offer(v, f, test) { if (note === v) return; if (busyNow()) return void setTimeout(() => offer(v, f, test), 15000); note = v; APP.dlg(`<div class="pf"><h2>${t(test ? 'otT' : 'otR')}</h2><p>${t(test ? 'otTs' : 'otRs')}</p></div><button class="btn go" data-y>${t('otY')}</button><button class="btn gh" data-x>${t('otL')}</button>`, e => { const b = e.target.closest('button'); if (!b) return; APP.dlg(); if ('y' in b.dataset) f(); }); }
+/* ilova ochildi va ishlayapti */
+async function ready() { const p = U(); if (p) { try { await p.notifyAppReady(); const c = await p.current(); if (c?.bundle?.id === 'builtin' && G.v) S.put('otaB', G.v); } catch (e) { console.warn('ota', e); } } else try { const L = JSON.parse(localStorage.getItem('otaT') || 'null'); if (L) { L.n = 0; localStorage.setItem('otaT', JSON.stringify(L)); } } catch { } }
+const tell = (v, ok) => { const k = v + ok; if (N.ok && S.get('otaS', '') !== k) N.do('otar', { v, ok }).then(r => r.err || S.put('otaS', k)); };
+async function check() {
+  const o = N.conf?.ota; if (!N.ok || !o) return; if (G.v) tell(G.v, 1);
+  if (!U()) { if (nat) return; if (o.t && o.v !== G.v) { try { localStorage.setItem('otaT', JSON.stringify({ v: o.v, ov: o.ov, n: 0 })); } catch { return; } return offer(o.v, () => location.reload(), 1); } if (!o.t && G.test) { lsd('otaT'); return offer(o.v || 'x', () => location.reload()); } if (!o.t) lsd('otaT'); if (!o.t && o.v && G.v && o.v !== G.v) offer(o.v, () => location.reload()); return; }
+  const v = o.v; if (!v || v === G.v || busy) return; if (S.get('otaX', '') === v) return; busy = true; const p = U();
+  try {
+    if (v === S.get('otaB', '')) { await p.next({ id: 'builtin' }); return offer(v, () => p.reset({ toLastSuccessful: false }), o.t); }
+    const L = (await p.list()).bundles || []; let b = L.find(x => x.version === v); if (b?.status === 'error') { S.put('otaX', v); return tell(v, 0); }
+    if (!b || !['success', 'pending'].includes(b.status)) { const r = await (await fetch(`${N.base}/api/ota?v=${encodeURIComponent(v)}&b=${G.build || 0}&p=${G.push ? 1 : 0}`)).json(); if (r.err) return; const n = S.get('otaN', {}), k = n.v === v ? n.n + 1 : 1; S.put('otaN', { v, n: k }); if (k > 6) { S.put('otaX', v); return; } b = await p.download({ url: N.base + '/ota', version: v, manifest: r.man }); }
+    await p.next({ id: b.id }); offer(v, () => p.set({ id: b.id }), o.t);
+  } catch (e) { console.warn('ota', String(e?.message || e)); setTimeout(check, 10 * 6e4); } finally { busy = false; }
+}
+self.OTA = { mock: null, check, ready, get v() { return G.v || ''; } };
+N.on('up', () => setTimeout(check, 2500)); N.on('conf', () => setTimeout(check, 800)); addEventListener('load', () => setTimeout(ready, 1500));
+})();

@@ -61,13 +61,9 @@ let rk = null; function watch(m) { if (!m) return; if (rk !== null && m.rank > r
 N.on('me', watch);
 /* ---------- Telegram guruh va kanal ---------- */
 const tgOpen = u => { if (TGW.on && TGW.W?.openTelegramLink) return TGW.W.openTelegramLink(u); window.open(u, '_blank', 'noopener'); }, tgm = () => N.ok && N.conf.tgm || {};
-/* bosh sahifada bitta qator: bot, guruh, kanal, doʻst chaqirish, adminga yozish */
-const strip = () => {
-  if (!N.has || !S.me.ok) return ''; const o = tgm(), bu = !TGW.on && N.conf?.tg?.u, L = [bu && [`data-tgu="https://t.me/${esc(bu)}"`, 'bot', 'qBot', 'Telegram bot @' + bu], o.g && [`data-tgu="${esc(o.g.u)}"`, 'two', 'qGrp', `${t('tgG')}: ${o.g.n}`], o.c && [`data-tgu="${esc(o.c.u)}"`, 'send', 'qChn', `${t('tgC')}: ${o.c.n}`], ['id="shr"', 'addp', 'qInv', t('invF')], ['data-go="sup"', 'chat', 'qAdm', t('suT')]].filter(Boolean);
-  return `<div class="tgr6">${L.map(([a, k, l, f]) => `<button ${a} aria-label="${esc(f)}">${C.ln(k)}<b>${t(l)}</b></button>`).join('')}</div>`;
-};
+const strip = () => self.UIX?.strip() || '';
 document.addEventListener('click', e => { const b = e.target.closest('[data-tgu]'); if (b) { e.stopPropagation(); tgOpen(b.dataset.tgu); } }, true);
 const toGroup = async (id, b) => { if (b) b.disabled = true; const r = await N.run('tggo', { id }); if (r) { S.sfx('win'); APP.toast(t('tgSent')); } else if (b) b.disabled = false; };
 let adm = { t: 0, ok: false }; const isAdm = async () => { if (!TGW.on && !N.me?.tg || !tgm().c) return false; if (Date.now() - adm.t > 6e5) { const r = await N.do('tgadm'); adm = { t: Date.now(), ok: !!r.ok1 }; } return adm.ok; };
-self.H16 = { strip, toGroup, isAdm, tgm, card, bot, mine, ladder, rankBar, medal, gifts, iq, myIq, title, after, localIq, localGot, land, flag, done };
+self.H16 = { tgOpen, strip, toGroup, isAdm, tgm, card, bot, mine, ladder, rankBar, medal, gifts, iq, myIq, title, after, localIq, localGot, land, flag, done };
 })();

@@ -14,9 +14,9 @@ export class Table extends DurableObject {
   size() { const c = this.s.cfg; return c.team ? c.ts * 2 : c.n; }
   /* Hub chaqiradi */
   async open(id, cfg, host, seats) {
-    this.s = { id, cfg, host, seats: [], st: 'lobby', t: Date.now(), chat: [] }; this.g = null; this.lg = [];
+    const G0 = await this.hub().gconf(); this.s = { id, cfg, host, turn: G0.turn * 1000, seats: [], st: 'lobby', t: Date.now(), chat: [] }; this.g = null; this.lg = [];
     for (const x of seats || []) this.s.seats.push(this.seat(x));
-    if (cfg.quick) this.s.fill = Date.now() + (cfg.team ? 19000 : 9000); if (cfg.tour) this.s.rd = Date.now() + READY;
+    if (cfg.quick) this.s.fill = Date.now() + (cfg.team ? 10000 : 0) + G0.wait * 1000; if (cfg.tour) this.s.rd = Date.now() + READY;
     await this.plan(); await this.save();
     return true;
   }
@@ -99,7 +99,7 @@ export class Table extends DurableObject {
     if (s.st === 'play') {
       if (this.empty()) { s.em ||= Date.now(); d = Math.max(200, s.em + (+this.env.TB_GONE || GONE) - Date.now()); }   // hech kim yoʻq: navbat toʻxtaydi, bitta tekshiruv qoladi
       else if (g.phase === 'roundEnd') d = 7000;
-      else { const x = s.seats[g.turn], big = g.nActive > 8; if (this.autoSeat(x)) { d = x.soft ? B.pace(g, g.turn, x.iq) / (g.nActive > 5 ? 3 : 1) : big ? 450 : 1650 - (x.iq || 100) * 6 + Math.random() * 500; const u = g.unsaid; if (u !== null && !this.autoSeat(s.seats[u])) d = Math.max(d, 2600); } else { if (s.tk !== g.mv) { s.tk = g.mv; s.tS = Date.now(); } d = Math.max(50, s.tS + (x.away ? 10000 : TURN) - Date.now()); } }
+      else { const x = s.seats[g.turn], big = g.nActive > 8; if (this.autoSeat(x)) { d = x.soft ? B.pace(g, g.turn, x.iq) / (g.nActive > 5 ? 3 : 1) : big ? 450 : 1650 - (x.iq || 100) * 6 + Math.random() * 500; const u = g.unsaid; if (u !== null && !this.autoSeat(s.seats[u])) d = Math.max(d, 2600); } else { if (s.tk !== g.mv) { s.tk = g.mv; s.tS = Date.now(); } d = Math.max(50, s.tS + (x.away ? 10000 : s.turn || TURN) - Date.now()); } }
     } else if (s.st === 'lobby') d = s.rd ? Math.max(100, s.rd - Date.now()) : s.fill ? Math.max(200, s.fill - Date.now()) : 20 * 6e4; else d = s.mt ? Math.max(100, s.mt - Date.now()) : 10 * 6e4;
     s.due = Date.now() + d; await this.ctx.storage.setAlarm(s.due);
   }
