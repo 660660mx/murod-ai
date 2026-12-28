@@ -44,9 +44,13 @@ export function tgFiles(Hub, ADM, { li, appB, say, T }) {
     if (this.conf().tgaoff) return say(this, tid, F('noapk', l), appB(this, l)); const r = await this.tgFile('apk', tid, c => F('apk', l, { v: c.v, s: mb(c.s) }));
     if (r.ok) this.q('UPDATE tg SET apk=apk+1 WHERE tid=?', tid); else if (r.error_code !== 403) await say(this, tid, F('link', l), { text: F('dl', l), url: (this.env.PUBLIC_URL || '').replace(/\/$/, '') + '/ilova.apk' }); return r;
   };
-  P.tgVideo = async function (tid, l, n, b = appB(this, l)) { const x = F('start', l, { n }), r = await this.tgFile(LN[li(l)], tid, x, [[b], [{ text: T('k_vid', l), callback_data: 'v:1' }]]); if (!r.ok && r.error_code !== 403) await say(this, tid, x, b); return r; };
+  /* birinchi xabar: tanlangan tildagi toʻliq qoʻllanma; u ketmasa, qisqa video */
+  P.tgVideo = async function (tid, l, n, b = appB(this, l)) { const r = await this.tgFile('+' + LN[li(l)], tid, F('start', l, { n }), b); return r.ok || r.error_code === 403 ? r : this.tgShort(tid, l, n, b); };
+  P.tgShort = async function (tid, l, n, b = appB(this, l)) { const x = F('start', l, { n }), r = await this.tgFile(LN[li(l)], tid, x, [[b], [{ text: T('k_vid', l), callback_data: 'v:1' }]]); if (!r.ok && r.error_code !== 403) await say(this, tid, x, b); return r; };
   /* toʻliq qoʻllanma; hali yuklanmagan boʻlsa qisqa video */
-  P.tgGuide = async function (tid, l) { const r = await this.tgFile('+' + LN[li(l)], tid, F('gcap', l), appB(this, l)); if (r.ok || r.error_code === 403) return r; return this.tgVideo(tid, l, this.one('SELECT name FROM tg WHERE tid=?', tid)?.name || ''); };
+  P.tgGuide = async function (tid, l) { const r = await this.tgFile('+' + LN[li(l)], tid, F('gcap', l), appB(this, l)); if (r.ok || r.error_code === 403) return r; return this.tgShort(tid, l, this.one('SELECT name FROM tg WHERE tid=?', tid)?.name || ''); };
+  /* til keyin almashtirilsa ham oʻsha tildagi qoʻllanma keladi; bir tugma ketma-ket bosilsa, bir marta */
+  P.tgGuideL = async function (tid, l) { this.tgHs ||= new Map(); const k = tid + l, t = Date.now(); if (t - (this.tgHs.get(k) || 0) < 15e3) return; this.tgHs.set(k, t); return this.tgGuide(tid, l); };
   /* birinchi xabar: video + «Oʻynash», keyin APK. Tugma ketma-ket bosilsa, fayllar qayta-qayta ketmaydi */
   P.tgHello = async function (tid, l, n, b) {
     this.tgHs ||= new Map(); if (this.tgHs.size > 5000) this.tgHs.clear(); const t = Date.now(); if (t - (this.tgHs.get(tid) || 0) < 15e3) return; this.tgHs.set(tid, t);

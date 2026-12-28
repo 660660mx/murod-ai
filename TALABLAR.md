@@ -30,3 +30,4 @@ Sinov 1.3: 29 qoida, 45 server, 7 Google (soxta server), 4 telefonli ekran sinov
 11. videoda kino va qoʻshiq | 12. kamera butun ekranda, kartalar tagida (1–9 kishi) | 13. YouTube oynasi Telegram tugmasi tagiga kirmaydi | 14. chiqqan odam kuzatadi, karta va maslahat koʻrinmaydi | 15. shu stolda «Yana oʻynash», suhbat uzilmaydi
 - Sinovlar: `test/group15.js`, `team15.js`, `more15.js`, `ui15.py`, `ui16.py`, `seq15.py`, `tg.js`
 - Yangi versiya: `node scripts/fayl.js ilova.apk qisqa-video-papka qollanma-papka`
+- 28-dekabr: botda til bosilganda (birinchi marta ham, keyin almashtirilganda ham) oʻsha tildagi toʻliq qoʻllanma keladi; koreys va nemisga inglizcha
