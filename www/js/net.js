@@ -8,9 +8,9 @@ const N = self.NET = {
   on(e, f) { (on[e] ||= []).push(f); }, fire(e, d) { (on[e] || []).forEach(f => f(d)); },
   setMe(m) { if (!m) return; N.me = m; S.put('meOn', m); N.fire('me', m); },
   async post(p, b) { const c = new AbortController(), t = setTimeout(() => c.abort(), 15000); try { const r = await fetch(N.base + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b), signal: c.signal }); return await r.json(); } catch { return { err: 'net' }; } finally { clearTimeout(t); } },
-  async start(google) {
-    if (!N.has || !S.me.ok) return false; dead = false; const m = S.me, r = await N.post('/api/auth', { token: N.token, google, tg: self.TGW?.on ? TGW.data : undefined, b: self.TGW?.bid || undefined, nick: m.nick, adult: true, gender: m.gender, age: m.age, region: m.region, av: CAT.avFree(m.av) ? m.av : 10, lang: S.set.lang, ref: S.get('ref', '') });
-    if (r.err) { if (r.err === 'ban') { dead = true; APP.toast(t('blocked')); } else if (r.err !== 'net') APP.toast(N.why(r.err)); else retry(); return false; }
+  async start(google, sw) {
+    if (!N.has || !S.me.ok) return false; dead = false; const m = S.me, r = await N.post('/api/auth', { token: N.token, google, sw, tg: self.TGW?.on ? TGW.data : undefined, b: self.TGW?.bid || undefined, nick: m.nick, adult: true, gender: m.gender, age: m.age, region: m.region, av: CAT.avFree(m.av) ? m.av : 10, lang: S.set.lang, ref: S.get('ref', '') });
+    if (r.err === 'gother') { await N.start(); APP.gask(google, r); return false; } if (r.err) { if (r.err === 'ban') { dead = true; APP.toast(t('blocked')); } else if (r.err !== 'net') APP.toast(N.why(r.err)); else retry(); return false; }
     S.put('token', r.token); N.setMe(r.me); open(); return true;
   },
   do(m, o = {}) { return new Promise(r => { if (!N.ok) return r({ err: 'net' }); const id = ++k, x = setTimeout(() => { q.delete(id); r({ err: 'net' }); }, 15000); q.set(id, d => { clearTimeout(x); if (d.me) N.setMe(d.me); r(d); }); ws.send(JSON.stringify({ ...o, m, r: id })); }); },

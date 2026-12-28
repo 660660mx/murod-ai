@@ -94,7 +94,7 @@ export class Hub extends DurableObject {
   async auth(b, ip) {
     try {
       this.limit('auth' + ip, 200, 6e5); const now = Date.now(); let u, gid = null, tg = null;
-      if (b.google) { if (!this.env.GOOGLE_CLIENT_ID) E('nogoogle'); const r = await fetch((this.env.G_INFO || 'https://oauth2.googleapis.com/tokeninfo') + '?id_token=' + encodeURIComponent(b.google)), g = await r.json(); if (!r.ok || g.aud !== this.env.GOOGLE_CLIENT_ID || +g.exp * 1000 < now) E('google'); gid = g.sub; u = this.one('SELECT * FROM users WHERE gid=?', gid); }
+      if (b.google) { if (!this.env.GOOGLE_CLIENT_ID) E('nogoogle'); const r = await fetch((this.env.G_INFO || 'https://oauth2.googleapis.com/tokeninfo') + '?id_token=' + encodeURIComponent(b.google)), g = await r.json(); if (!r.ok || g.aud !== this.env.GOOGLE_CLIENT_ID || +g.exp * 1000 < now) E('google'); gid = g.sub; u = this.one('SELECT * FROM users WHERE gid=?', gid); if (u && b.token && !b.sw) { const o = this.one('SELECT uid FROM tokens WHERE h=?', await sha(b.token)), z = o && o.uid !== u.id && this.user(o.uid); if (z && !z.gid && !this.tgOf(z.id) && (z.games || z.star)) return { err: 'gother', nick: u.nick, bit: u.bit, star: u.star }; } }
       if (b.info) return { ok: 1, tg: this.tok ? this.kv('tgbot', null)?.u || '' : '' };
       if (b.tgc === 'new') { this.limit('tgc' + ip, 20, 6e5); const r = this.tgCode('login', ''); return { ok: 1, key: r.key, n: r.n, u: r.u }; }
       if (b.tgc || b.hand) { u = this.tgClaim(b.tgc || b.hand); if (!u) E('eski'); }
