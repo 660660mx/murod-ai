@@ -7,7 +7,7 @@ async function mk(nick,x={}){const a=await post('/api/auth',{nick,adult:true,...
 function table(c,id,auto=true){const t={c,id,v:null,log:[],bye:null};t.ws=new WebSocket(`${W}/t/${id}?k=${c.tok}`);t.ws.onmessage=e=>{const d=JSON.parse(e.data);if(d.t==='bye')t.bye=d.r;if(d.t==='chat'&&d.one)t.log.push(d.one);if(d.t!=='v')return;t.v=d;if(d.rd&&t.rdy!==false&&d.seats[d.me]&&!d.seats[d.me].ok)t.ws.send('{"a":"ready"}');if(!auto||d.st!=='play'||!d.v||d.v.phase!=='play')return;const v=d.v;
  for(const e of d.ev)A(!(e.t==='take'&&e.i!==v.i&&e.cards),'raqib kartasi oqdi');
  if(v.hand.length===1)t.ws.send('{"a":"say"}');if(v.turn!==v.i)return;const top=v.pile.at(-1),su=v.wild??E.suitOf(top),lg=c=>v.pend?(v.pend.k===7?E.rankOf(c)===1:E.isKS(c)):E.rankOf(c)===6||E.rankOf(c)===E.rankOf(top)&&v.wild===null||E.suitOf(c)===su;const c=v.hand.find(lg);
- setTimeout(()=>{try{t.ws.send(JSON.stringify(c!==undefined?{a:'play',c,s:1}:v.drew&&!v.cover?{a:'pass'}:{a:'draw'}))}catch{}},15)};return t}
+ const f=()=>{try{t.ws.send(JSON.stringify(c!==undefined?{a:'play',c,s:1}:v.drew&&!v.cover?{a:'pass'}:{a:'draw'}))}catch{}};setTimeout(f,15);clearTimeout(t.rt);t.rt=setTimeout(f,1600)};return t}
 const until=async(f,ms=60000,w='')=>{const t=Date.now();while(!f()){if(Date.now()-t>ms)throw Error('kutish tugadi '+w);await sleep(50)}};
 (async()=>{
  const ali=await mk('Ali',{gender:'m',av:12}),lola=await mk('Lola',{gender:'f',av:3}),vali=await mk('Vali',{gender:'m'});ok('hisob ochildi: '+ali.me.id);
