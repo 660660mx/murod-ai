@@ -59,5 +59,11 @@ function localIq(g, seats, win, cfg) { if (acc()) return 0; const a = S.me.iq, u
 /* yangi unvon: sahifa ustida tabrik */
 let rk = null; function watch(m) { if (!m) return; if (rk !== null && m.rank > rk) { const r = m.rank; S.sfx('win'); setTimeout(() => APP.note(t('rkUp', { r: lbl(r) }), () => mine()), 1200); } rk = m.rank; }
 N.on('me', watch);
-self.H16 = { card, bot, mine, ladder, rankBar, medal, gifts, iq, myIq, title, after, localIq, localGot, land, flag, done };
+/* ---------- Telegram guruh va kanal ---------- */
+const tgOpen = u => { if (TGW.on && TGW.W?.openTelegramLink) return TGW.W.openTelegramLink(u); window.open(u, '_blank', 'noopener'); }, tgm = () => N.ok && N.conf.tgm || {};
+const strip = () => { const o = tgm(); return o.g || o.c ? `<div class="tgr6">${o.g ? `<button data-tgu="${esc(o.g.u)}">${C.ln('two')}<span><b>${t('tgG')}</b><small>${esc(o.g.n)}</small></span></button>` : ''}${o.c ? `<button data-tgu="${esc(o.c.u)}">${C.ln('send')}<span><b>${t('tgC')}</b><small>${esc(o.c.n)}</small></span></button>` : ''}</div>` : ''; };
+document.addEventListener('click', e => { const b = e.target.closest('[data-tgu]'); if (b) { e.stopPropagation(); tgOpen(b.dataset.tgu); } }, true);
+const toGroup = async (id, b) => { if (b) b.disabled = true; const r = await N.run('tggo', { id }); if (r) { S.sfx('win'); APP.toast(t('tgSent')); } else if (b) b.disabled = false; };
+let adm = { t: 0, ok: false }; const isAdm = async () => { if (!TGW.on && !N.me?.tg || !tgm().c) return false; if (Date.now() - adm.t > 6e5) { const r = await N.do('tgadm'); adm = { t: Date.now(), ok: !!r.ok1 }; } return adm.ok; };
+self.H16 = { strip, toGroup, isAdm, tgm, card, bot, mine, ladder, rankBar, medal, gifts, iq, myIq, title, after, localIq, localGot, land, flag, done };
 })();

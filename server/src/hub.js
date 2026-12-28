@@ -7,6 +7,7 @@ import { install, schema } from './v14.js';
 import { tgInstall, tgSchema } from './tg.js';
 import { v15Install, v15Schema } from './v15.js';
 import { v16Install, v16Schema } from './v16.js';
+import { tggInstall, tggSchema } from './tgg.js';
 import { rid, code, sha, same, pw, day, str, int, gToken } from './util.js';
 const { Game, minPacks } = globalThis.E108, B = globalThis.BOT108, C = globalThis.CAT;
 const DAY = 864e5, E = e => { throw { err: e }; };
@@ -44,7 +45,7 @@ export class Hub extends DurableObject {
       CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);`);
       for (const x of ["users ADD COLUMN mis INT DEFAULT 0", "users ADD COLUMN lim TEXT DEFAULT '{}'", 'msgs ADD COLUMN ex INT DEFAULT 0', "msgs ADD COLUMN re TEXT DEFAULT ''", "rep ADD COLUMN med TEXT DEFAULT ''", "rep ADD COLUMN ctx TEXT DEFAULT ''", 'users ADD COLUMN refp INT DEFAULT 0', 'users ADD COLUMN avn INT DEFAULT 0', 'users ADD COLUMN refj INT DEFAULT 0']) try { ctx.storage.sql.exec('ALTER TABLE ' + x); } catch { }
       ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS warns(id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, x TEXT, by TEXT, t INT, seen INT DEFAULT 0); CREATE INDEX IF NOT EXISTS ms2 ON msgs(ex) WHERE ex>0;');
-      schema(ctx.storage.sql); tgSchema(ctx.storage.sql); v15Schema(ctx.storage.sql); v16Schema(ctx.storage.sql); const cl = this.kv('calls', []); if (cl.length) this.calls = new Map(cl.map(([c, s]) => [c, new Set(s)]));
+      schema(ctx.storage.sql); tgSchema(ctx.storage.sql); v15Schema(ctx.storage.sql); v16Schema(ctx.storage.sql); tggSchema(ctx.storage.sql); const cl = this.kv('calls', []); if (cl.length) this.calls = new Map(cl.map(([c, s]) => [c, new Set(s)]));
       const r = await ctx.storage.get('rooms'); if (r) this.rooms = new Map(r);
       if (!await ctx.storage.getAlarm()) await ctx.storage.setAlarm(Date.now() + 6 * 36e5);
     });
@@ -338,7 +339,7 @@ const API = {
   async mk(u, d) {
     this.limit('room' + u.id, 30, 6e5); const team = d.team ? 1 : 0, ts = int(d.ts, 2, 50, 2), n = team ? ts * 2 : int(d.n, 2, 100, 2), deal = int(d.deal, 5, 10, 5), stake = int(d.stake, 0, 1e9, 0), cur = d.cur === 's' && stake ? 's' : 'b'; if ((cur === 's' ? u.star : u.bit) < stake) E('money'); if (this.conf().stop) E('stop');
     const id = d.quick ? code(12) : code(6), cfg = { n, ts, team, deal, packs: int(d.packs, minPacks(n, deal), minPacks(n, deal) + 20), mode: d.mode === '108' ? '108' : 'single', stake, cur, open: d.open ? 1 : 0, quick: !!d.quick, level: d.level === 'mix' ? 'mix' : int(d.level, 10, 100, 50), name: str(d.name, 30) || u.nick };
-    await this.env.TABLE.get(this.env.TABLE.idFromName(id)).open(id, cfg, u.id, []); return { id };
+    await this.env.TABLE.get(this.env.TABLE.idFromName(id)).open(id, cfg, d.nohost ? null : u.id, []); return { id };
   },
   async quick(u, d) { const T = [2, 3, 4, 5].includes(d?.ts) ? d.ts : 0; for (const r of this.rooms.values()) if (r.quick && r.st === 'lobby' && (T ? r.team && r.ts === T : !r.team) && r.n < r.max && Date.now() - r.t < (T ? 19000 : 9000)) return { id: r.id }; return API.mk.call(this, u, { quick: 1, n: 2, team: T ? 1 : 0, ts: T || 2, deal: 5, packs: 1, mode: 'single', stake: 0, level: 'mix' }); },
   invite(u, d) { this.limit('inv' + u.id, 40, 6e5); let n = 0; for (const x of (d.ids || []).slice(0, 50)) if (!this.blk(u.id, String(x)) && (this.fr(u.id, String(x)) || this.online(String(x)))) n += this.send(String(x), { e: 'invite', id: str(d.id, 12), u: this.pub(u) }) ? 1 : (this.push(String(x), 'inv', u.nick, 'j:' + str(d.id, 12)), 0); return { n }; },
@@ -459,4 +460,4 @@ const ADM = {
   audit: { p: 'own', f(d) { return { list: this.q('SELECT * FROM audit ORDER BY id DESC LIMIT 100 OFFSET ?', int(d.off, 0, 1e6)) }; } }
 };
 install(Hub, API, ADM);
-v15Install(Hub, API); v16Install(Hub, API, ADM); tgInstall(Hub, API, ADM);
+v15Install(Hub, API); v16Install(Hub, API, ADM); tgInstall(Hub, API, ADM); tggInstall(Hub, API, ADM);

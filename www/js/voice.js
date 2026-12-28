@@ -110,7 +110,7 @@ function understand(r, l, m) {
   /* doʻst nomi bilan: «Lolaga yoz», «Anvarni oʻyinga chaqir» */
   if (m === 'menu' && fr.length && sure.length > 1) { const T = M.toks(txt), n = M.name(T, fr, .78); if (n) for (const k of ['w', 'c', 'p', 's']) if (T.some(x => x !== n.t && TO[l][k].test(x))) return { a: 'to', k, id: n.o.id, txt: n.o.n }; }
   if (m === 'code') return a; const ex = [...labels()].map(([p, e], i) => ({ k: 'tap' + i, p, e: e[0] })), b = M.ask(txt, { only: m === 'table' ? new Set(TBL) : m === 'dlg' ? new Set(DLG) : null, extra: ex }); if (!b) return a;
-  const c = b.e ? { a: 'tap', e: b.e, txt: b.p } : { a: b.k === 'one' && m !== 'table' ? 'one1' : b.k, txt: b.p }; VOICE.score = [b.k, b.s, b.gap, cf]; const s = b.s * (.8 + .2 * Math.min(1, cf / .6)); if (s >= .75 && (b.gap > .04 || b.s > .9)) return c; if (s >= .63 && !txt.includes('[unk]') && R.length < 7) return { a: 'ask', c, txt: b.p }; return a;
+  const c = b.e ? { a: 'tap', e: b.e, txt: b.p } : { a: b.k === 'one' && m !== 'table' ? 'one1' : b.k, txt: b.p }; VOICE.score = [b.k, b.s, b.gap, cf]; const s = b.s * (.8 + .2 * Math.min(1, cf / .6)); /* stolda oddiy suhbat buyruq boʻlib ketmasin: talab qattiqroq, shubhalisi soʻralmaydi */ if (m === 'table') return s >= (txt.includes('[unk]') ? .92 : .8) && b.gap > .04 ? c : a; if (s >= .75 && (b.gap > .04 || b.s > .9)) return c; if (s >= .63 && !txt.includes('[unk]') && R.length < 7) return { a: 'ask', c, txt: b.p }; return a;
 }
 function exact(r, l, m) {
   const w = W[l]; let T = []; for (const x of r.result || []) { if (x.word === '[unk]') { if (x.end - x.start > .32) return null; continue; } T.push(x); } if (!T.length) return null;
