@@ -42,6 +42,16 @@ public class Go108 extends Plugin {
     private WebChromeClient.CustomViewCallback fullCb;
 
     /* ---- qulf: barmoq izi, yuz yoki PIN (telefonning oʻz oynasi) ---- */
+    /* oʻchadigan surat ochiq paytda ekranni suratga olib boʻlmaydi */
+    @PluginMethod
+    public void secure(final PluginCall call) {
+        final boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        getActivity().runOnUiThread(() -> {
+            if (on) getActivity().getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE); else getActivity().getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+            call.resolve();
+        });
+    }
+
     @PluginMethod
     public void canLock(PluginCall call) {
         KeyguardManager k = (KeyguardManager) getContext().getSystemService(Context.KEYGUARD_SERVICE);

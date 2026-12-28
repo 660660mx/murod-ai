@@ -10,3 +10,6 @@
 - Ovoz egasini tanish: WeSpeaker ResNet34-LM (Apache 2.0, VoxCeleb, k2-fsa/sherpa-onnx reliz fayli), int8 ga siqilgan; ONNX Runtime Web 1.31.1 (MIT)
 - Belgi: Murodjon bergan rasm asosida noldan SVG qilib chizilgan; yozuvlar Alfa Slab One va Anton (SIL OFL 1.1)
 - Bot videosi (`server/fayl/v-*.mp4`): oʻyinning oʻz ekranlaridan yozilgan. Oʻzbekcha ovoz: Microsoft Edge TTS (Madina, Sardor); ruscha: Piper ru_RU-dmitri, ru_RU-denis (maʼlumoti CC0, github.com/NabuCasa/voice-datasets); inglizcha: Piper en_US-ljspeech (ommaviy mulk), en_US-joe (CC0). Fon musiqasi shu loyiha uchun hisoblab yasalgan
+
+- Qoʻllanma videosidagi film: Big Buck Bunny (30 soniyalik namuna), © Blender Foundation, https://peach.blender.org, CC BY 3.0. Videoning oʻzida yozilgan. Ilova ichida yoʻq.
+- Qoʻllanma ovozi: uz – Microsoft Edge oʻqish ovozi; ru – Piper dmitri/denis; en – Piper ljspeech/joe. Fon musiqasi va tovushlar oʻzimiz yozgan.

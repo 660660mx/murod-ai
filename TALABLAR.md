@@ -24,3 +24,9 @@ Sinov 1.3: 29 qoida, 45 server, 7 Google (soxta server), 4 telefonli ekran sinov
 ## Tashlab ketilgan stol (28-dekabr)
 - Hamma chiqib ketsa (yoki 80 s signal boʻlmasa) navbat toʻxtaydi; 2 daqiqada qaytmasa stol yopiladi. Hamma odam boʻlsa tikilgan pul qaytadi; bot bilan, turnirda yoki kimdir oldin chiqib ketgan boʻlsa oʻyin darrov yakunlanadi
 - Ulanib turib ketma-ket 20 navbat hech kim yurmasa ham yopiladi (`test/gone.js`)
+
+## 1.5 (28-dekabr, 2-roʻyxat)
+1. Bot /start: avval til (5 til) | 2. doimiy tugmalar | 3. guruh va kanalga qoʻshish | 4. 10:00 va 22:00 eslatma (12 soat oʻynamagan boʻlsa) | 5. oʻz botini yaratish (Managed Bots, Stars egasiga) | 6. sheriklik 2x2–5x5: tezkor oʻyin va turnir | 7. ovoz: ketma-ket kartalar | 8. 50 soniya kutilsa ovozli taklif | 9. guruh/kanal sozlamalari, oʻchadigan surat (Androidda FLAG_SECURE) | 10. toʻliq qoʻllanma videosi (uz, ru, en)
+11. videoda kino va qoʻshiq | 12. kamera butun ekranda, kartalar tagida (1–9 kishi) | 13. YouTube oynasi Telegram tugmasi tagiga kirmaydi | 14. chiqqan odam kuzatadi, karta va maslahat koʻrinmaydi | 15. shu stolda «Yana oʻynash», suhbat uzilmaydi
+- Sinovlar: `test/group15.js`, `team15.js`, `more15.js`, `ui15.py`, `ui16.py`, `seq15.py`, `tg.js`
+- Yangi versiya: `node scripts/fayl.js ilova.apk qisqa-video-papka qollanma-papka`
