@@ -1,4 +1,4 @@
-# 108 (101) Card club talablari (1.4)
+# 108 (101) Card club talablari (1.6)
 Yangi (26.12.2026): Y1 har yurishga 15 s | Y2 oʻz navbatida jarima = navbat oʻtadi | Y3 22 pullik avatar | Y4 ✅ premium + stiker | Y5 oltin unvon | Y6 yulduz sovgʻasi, reyting | Y7 musiqa | Y8 ovoz va video, katta stolda SFU | Y9 bildirishnoma | Y10 Google kirish | Y11 toʻlov | Y12 Play Market va yangilash | Y13 kuchli bot | Y14 guruh va kanalga taklif | Y15 admin panel | Y16 yulduz tikilgan stol
 Sinov: 24 qoida, 27 server, 6 Google (soxta server), 3 telefonli ekran sinovi, admin panel.
 Haqiqiy xizmatda sinalmagan: APK yigʻish, Google kirish, Play toʻlovi, Firebase, Cloudflare SFU/TURN.
@@ -35,3 +35,8 @@ Sinov 1.3: 29 qoida, 45 server, 7 Google (soxta server), 4 telefonli ekran sinov
 ## 1.5.1 sayt va bot (28-dekabr): hamma qurilmaga oʻrnatish
 1. Sayt tepasida «Ilovani oʻrnatish» (`www/js/inst.js`) | 2. qurilma tanlovi | 3. APK, Windows .exe (`win/ilova.nsi`, makensis), PWA (`manifest.webmanifest`, `sw.js`) | 4. iPhone/iPad koʻrsatmasi, hisob kaliti bilan | 5. keng ekran | 6–7. botda «iPhone, Windows, Mac» boʻlimi | 8. oʻz boti: Bot Management Mode keyin yoqilsa ham darrov bilinadi
 - Sinov: `test/inst.py`, `test/tg.js`. Yangi .exe: `cd win && makensis -DOUT=108-Card-club-Windows.exe ilova.nsi`, keyin `node scripts/fayl.js …`
+
+## 1.6 (28-dekabr): 25 talab
+1 ovoz: xatoni tushunadi, 1500+ ibora | 2 kamida 20 gap bilan oʻrgatish, egasini tanish | 3 qoʻngʻiroq paytida ovoz | 4 hisob ustiga bosilsa sovgʻa, unvon | 5 VIP + maslahat: raqib kartasi ochiq (tikishsiz) | 6 «1 ta qoldi» xatosi qoidasi | 7–9 Game IQ, botlar daftarchasi, reyting | 10–13 missiyalar: 101 bot, 195 davlat, 2x2 va 4x4 (200 bosqich) | 14–18, 22 Telegram guruh, kanal, turnir, mukofot, buyruqlar | 19 qoʻl bilan boshqarish | 20 yonma-yon (Nearby) | 21 admin panel | 23 tezlik | 24 oʻyinlar daftari (`www/js/book.js`, `server/src/v17.js`) | 25 yon bosish, «qallob», joylashuv (`www/js/honest.js`)
+- Sinovlar: `rules, book, honest, tgg, tg` (.js), `ui17, admin17, voice16, hands, near, perf` (.py)
+- Yon bosish chegarasi taqlid qilingan 16 000 oʻyinda oʻlchangan: kuchli halol oʻyinchi 0%, boshlovchi 1–10%, ataylab yurmaydigan 85–91%. Kuniga 5 ta VA oʻyinlarining 30% i shubhali boʻlsagina belgi

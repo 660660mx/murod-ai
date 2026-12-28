@@ -13,3 +13,5 @@
 
 - Qoʻllanma videosidagi film: Big Buck Bunny (30 soniyalik namuna), © Blender Foundation, https://peach.blender.org, CC BY 3.0. Videoning oʻzida yozilgan. Ilova ichida yoʻq.
 - Qoʻllanma ovozi: uz – Microsoft Edge oʻqish ovozi; ru – Piper dmitri/denis; en – Piper ljspeech/joe. Fon musiqasi va tovushlar oʻzimiz yozgan.
+- Qoʻl bilan boshqarish: MediaPipe Hand Landmarker 1.5.0 (Google, Apache 2.0, model va wasm `server/ovoz/hand.*`); harakat yadrosi – loyihaning VISIONCORE X core kodi
+- Yonma-yon oʻyin: Google Play services Nearby Connections 19.3.0 (Android SDK shartlari); plagin (`scripts/Near.java`) shu loyiha uchun yozilgan

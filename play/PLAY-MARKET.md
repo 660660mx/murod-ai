@@ -19,12 +19,14 @@ Short: The 108 card game with friends, bots, tournaments, chat and video calls.
 Full: 108 (101) Card club brings a familiar card game to your phone. Practise offline with bots or invite friends with one link. 2 to 100 players, solo or in teams, 30 seconds a turn. Tournaments, ranks, leaderboards, groups and channels, chat, voice and video. Play your own music at the table. Five languages, no ads. For adults aged 18 and over. In-app currency has no cash value, cannot be exchanged for money, and no real money or prizes can be won.
 
 ## Content rating (IARC) javoblari
-Simulated gambling: **Yes** (tikish bor, pul yutilmaydi). Real money gambling: **No**. Users interact: **Yes**. Shares location: **No**. Digital purchases: **Yes**. Violence, sexual content, drugs: **No**.
+Simulated gambling: **Yes** (tikish bor, pul yutilmaydi). Real money gambling: **No**. Users interact: **Yes**. Shares location: **No** (boshqa oʻyinchilarga koʻrsatilmaydi). Digital purchases: **Yes**. Violence, sexual content, drugs: **No**.
 
 ## Target audience
 Faqat 18+. Ads: No.
 
 ## Data safety javoblari
+**Joylashuv (1.6):** Precise + Approximate location → Collected: **Yes**, Shared: **No**, Processed ephemerally: **Yes**, Optional: **Yes**, maqsad: *Fraud prevention, security*. Fonda joylashuv yoʻq.
+**Bluetooth/Nearby:** yonma-yon oʻyin uchun, maʼlumot yigʻilmaydi.
 Yigʻiladi: Voice or sound recordings (ovozli xabar yuborilsa; buyruqlar telefonda qoladi), Name (nik), User IDs, Gender/age (ixtiyoriy, Other info), Messages, Photos/Videos, Audio files, Files (foydalanuvchi yuborsa), Purchase history, App interactions, Device or other IDs (Firebase). Maqsad: App functionality, Account management. Shared: No. Encrypted in transit: Yes. Oʻchirish mumkin: Yes.
 
 ## Tartib
