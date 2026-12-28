@@ -5,10 +5,10 @@ import { tgFiles, FX } from './tgf.js';
 import { LL, LNM, N5, KD } from './tgx.js';
 import { G5, GCMD } from './tgg.js';
 import { enc, hex, rid, code, sha, str, int, day } from './util.js';
-const DAY = 864e5, MIN = 6e4, VER = 7, E = e => { throw { err: e }; }, C = globalThis.CAT, SUB = 2592000;
+const DAY = 864e5, MIN = 6e4, VER = 8, KB = 7, E = e => { throw { err: e }; }, C = globalThis.CAT, SUB = 2592000;
 /* Boshlangʻich narx, Telegram yulduzida. Admin paneldan oʻzgaradi */
 export const TGP = { stars_55: 50, stars_165: 150, stars_560: 500, stars_1900: 1500, stars_6800: 5000, stars_20000: 15000, stars_34000: 25000, vip_month: 250 };
-const LN = LL, li = l => { const k = LN.indexOf(String(l || 'uz').slice(0, 2)); return k < 0 ? 2 : k; }, OWN = 3;
+const LN = LL, li = l => { const k = LN.indexOf(String(l || 'uz').slice(0, 2)); return k < 0 ? 2 : k; }, OWN = 3, NAME = '108 (101) Card club';
 const X = {
   hi: ['Assalomu alaykum, {n}!\n\n108 (101) Card club – onlayn karta oʻyini. Doʻstlaringiz bilan yoki kompyuterga qarshi oʻynang.\n\nPastdagi tugmani bosing. Oʻyin 18 yoshdan kattalar uchun. Oʻyindagi soʻm(bit) va yulduz pulga almashtirilmaydi.', 'Здравствуйте, {n}!\n\n108 (101) Card club – карточная игра онлайн. Играйте с друзьями или против компьютера.\n\nНажмите кнопку ниже. Игра для лиц старше 18 лет. Игровые сум(bit) и звёзды не обмениваются на деньги.', 'Hello, {n}!\n\n108 (101) Card club is an online card game. Play with friends or against the computer.\n\nTap the button below. The game is for people over 18. In-game soʻm(bit) and stars cannot be exchanged for money.'],
   play: ['🃏 Oʻynash', '🃏 Играть', '🃏 Play'], open: ['Ochish', 'Открыть', 'Open'], join: ['Sizni oʻyinga chaqirishdi. Tugmani bossangiz, toʻgʻri stolga tushasiz.', 'Вас зовут в игру. Кнопка сразу откроет стол.', 'You are invited to a game. The button takes you straight to the table.'],
@@ -40,7 +40,7 @@ export function tgSchema(sql) {
   sql.exec(`CREATE TABLE IF NOT EXISTS tg(tid TEXT PRIMARY KEY, uid TEXT DEFAULT '', chat INT DEFAULT 0, ntf INT DEFAULT 1, lang TEXT DEFAULT 'uz', name TEXT DEFAULT '', t INT); CREATE INDEX IF NOT EXISTS tg1 ON tg(uid);
   CREATE TABLE IF NOT EXISTS tgc(code TEXT PRIMARY KEY, k TEXT, key TEXT, uid TEXT, n INT, got TEXT DEFAULT '', t INT);
   CREATE TABLE IF NOT EXISTS tgp(ch TEXT PRIMARY KEY, tid TEXT, uid TEXT, sku TEXT, amt INT, t INT, st TEXT, ex INT DEFAULT 0, one TEXT DEFAULT ''); CREATE INDEX IF NOT EXISTS tgp1 ON tgp(uid);`); for (const c of ['apk INT DEFAULT 0', "lg TEXT DEFAULT ''", "bid TEXT DEFAULT ''", "pa TEXT DEFAULT ''", 'act INT DEFAULT 0', 'kb INT DEFAULT 0']) try { sql.exec('ALTER TABLE tg ADD COLUMN ' + c); } catch { }
-  sql.exec("CREATE TABLE IF NOT EXISTS bots(id TEXT PRIMARY KEY, u TEXT, tok TEXT, own TEXT, t INT, off INT DEFAULT 0); CREATE TABLE IF NOT EXISTS rq(tid TEXT PRIMARY KEY)");
+  sql.exec("CREATE TABLE IF NOT EXISTS bots(id TEXT PRIMARY KEY, u TEXT, tok TEXT, own TEXT, t INT, off INT DEFAULT 0); CREATE TABLE IF NOT EXISTS rq(tid TEXT PRIMARY KEY); CREATE TABLE IF NOT EXISTS tgkb(tid TEXT, bid TEXT, v INT, PRIMARY KEY(tid, bid)); INSERT OR IGNORE INTO tgkb SELECT tid,'',kb FROM tg WHERE kb>=7 AND bid=''");   // tgkb: pastdagi tugmalar qaysi botda koʻrsatilgan
 }
 
 export function tgInstall(Hub, API, ADM) {
@@ -49,6 +49,8 @@ export function tgInstall(Hub, API, ADM) {
   /* odamlar yaratgan botlar: oʻsha server, faqat kaliti boshqa. Kalit asosiy bot kaliti bilan shifrlab saqlanadi */
   const key = async h => crypto.subtle.importKey('raw', new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode('bots:' + h.env.TELEGRAM_BOT_TOKEN))), 'AES-GCM', false, ['encrypt', 'decrypt']), unhex = x => new Uint8Array(x.match(/../g).map(y => parseInt(y, 16)));
   const lock = async (h, x) => { const iv = crypto.getRandomValues(new Uint8Array(12)); return hex(iv) + hex(new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await key(h), enc.encode(x)))); }, unlock = async (h, x) => { const b = unhex(x); return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, await key(h), b.slice(12))); };
+  /* bot uzilsa: asosiy botni ham ochgan odamlarga xabar endi oʻsha yerga boradi */
+  P.botGone = function (id) { this.q("UPDATE tg SET bid='' WHERE bid=? AND tid IN (SELECT tid FROM tgkb WHERE bid='')", id); this.q('UPDATE tg SET chat=0 WHERE bid=?', id); };
   P.root = function () { return this.rt || this; };
   P.bot = async function (id) {
     const R = this.root(); if (!id) return R; R.bv ||= new Map(); if (R.bv.has(id)) return R.bv.get(id); const b = R.one('SELECT * FROM bots WHERE id=? AND off=0', String(id)); if (!b) return null; let tok; try { tok = await unlock(R, b.tok); } catch { return null; }
@@ -57,7 +59,7 @@ export function tgInstall(Hub, API, ADM) {
   Object.defineProperty(P, 'pushOn', { get() { return !!(this.env.FCM_SA || this.tok); } });
   P.tgApi = async function (m, b = {}) {
     let j; try { j = await (await fetch(`${this.env.TG_API || 'https://api.telegram.org'}/bot${this.tok}/${m}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json(); } catch { j = { ok: false, error_code: 0, description: 'ulanmadi' }; }
-    if (!j.ok) { if (j.error_code === 401 && this.bid) { this.q('UPDATE bots SET off=1 WHERE id=?', this.bid); this.q("UPDATE tg SET chat=0 WHERE bid=?", this.bid); this.root().bv?.delete(this.bid); } if (j.error_code === 403 && b.chat_id) this.q('UPDATE tg SET chat=0 WHERE tid=? AND bid=?', String(b.chat_id), this.bid); else console.error('telegram', m, j.error_code, str(j.description, 120)); } return j;
+    if (!j.ok) { if (j.error_code === 401 && this.bid) { this.q('UPDATE bots SET off=1 WHERE id=?', this.bid); this.botGone(this.bid); this.root().bv?.delete(this.bid); } if (j.error_code === 403 && b.chat_id) this.q('UPDATE tg SET chat=0 WHERE tid=? AND bid=?', String(b.chat_id), this.bid); else console.error('telegram', m, j.error_code, str(j.description, 120)); } return j;
   };
   const url = (h, q = '') => (h.env.PUBLIC_URL || 'https://go108.murodjon108.workers.dev').replace(/\/$/, '') + '/' + q, info = h => h.bin || h.kv('tgbot', null), app = (h, q = '', l = '') => { const x = [q, h.bid ? 'b=' + h.bid : '', l ? 'l=' + LN[li(l)] : ''].filter(Boolean).join('&'); return url(h, x ? '?' + x : ''); };
   P.tgUrl = function (go, l) { return app(this, go ? 'go=' + encodeURIComponent(go) : '', l); };
@@ -71,7 +73,7 @@ export function tgInstall(Hub, API, ADM) {
     if (!force && Date.now() - (this.tgTry || 0) < 5 * MIN) return { err: 'slow' }; this.tgTry = Date.now();
     const m = await this.tgApi('getMe'); if (!m.ok) return { err: 'token' }; this.setkv('tgbot', { id: m.result.id, u: m.result.username, main: !!m.result.has_main_web_app, mgr: !!m.result.can_manage_bots });
     if (force || k.v !== v) {
-      const r = await this.tgSet(); if (r.err) return r; for (const b of this.q('SELECT id FROM bots WHERE off=0 LIMIT 40')) this.q('INSERT OR IGNORE INTO rq(tid) VALUES(?)', 'b' + b.id);
+      const r = await this.tgSet(); if (r.err) return r; for (const b of this.q('SELECT id FROM bots WHERE off=0')) this.q('INSERT OR IGNORE INTO rq(tid) VALUES(?)', 'b' + b.id); this.wake(Date.now() + 1000);
     }
     this.setkv('tgup', { v, t: Date.now() }); return { ok: 1 };
   };
@@ -79,8 +81,15 @@ export function tgInstall(Hub, API, ADM) {
   /* webhook, buyruqlar, tavsif va menyu tugmasi: asosiy bot ham, odamlar yaratgani ham bir xil sozlanadi */
   P.tgSet = async function () {
     const w = await this.tgApi('setWebhook', { url: url(this, 'tg/hook' + (this.bid ? '/' + this.bid : '')), secret_token: await hookKey(this.tok), allowed_updates: ['message', 'callback_query', 'my_chat_member', ...(this.bid ? [] : ['pre_checkout_query', 'managed_bot', 'chat_member'])], max_connections: 20 }); if (!w.ok) return { err: 'webhook' };
-    for (const i of this.bid ? [0, 1, 2] : [0, 1, 2, 3, 4]) { const lc = i ? { language_code: LN[i] } : {}, L = { commands: CMD.map(c => ({ command: c[0], description: c[i + 1] })), ...lc }; await this.tgApi('setMyCommands', L); if (!i) await this.tgApi('setMyCommands', { ...L, language_code: 'uz' }); await this.tgApi('setMyDescription', { description: X.hi[i].split('\n\n').slice(1).join('\n\n').slice(0, 512), ...lc }); await this.tgApi('setMyShortDescription', { short_description: X.about[i].slice(0, 120), ...lc }); }
-    await this.tgApi('setChatMenuButton', { menu_button: { type: 'web_app', text: '108', web_app: { url: app(this) } } }); return { ok: 1 };
+    for (const i of [0, 1, 2, 3, 4]) { const lc = i ? { language_code: LN[i] } : {}, L = { commands: CMD.map(c => ({ command: c[0], description: c[i + 1] })), ...lc }; await this.tgApi('setMyCommands', L); if (!i) await this.tgApi('setMyCommands', { ...L, language_code: 'uz' }); await this.tgApi('setMyDescription', { description: X.hi[i].split('\n\n').slice(1).join('\n\n').slice(0, 512), ...lc }); await this.tgApi('setMyShortDescription', { short_description: X.about[i].slice(0, 120), ...lc }); }
+    await this.tgApi('setChatMenuButton', { menu_button: { type: 'web_app', text: '108', web_app: { url: app(this) } } }); if (this.bid) await this.tgDress(); return { ok: 1 };
+  };
+  /* odam yaratgan bot asosiysiga oʻxshasin: nomi va rasmi. Egasi oʻzi qoʻygan nom yoki rasmga tegilmaydi */
+  P.tgDress = async function () {
+    const n = await this.tgApi('getMyName'); if (n.ok && ['', '108 Card club'].includes(n.result?.name ?? '-')) await this.tgApi('setMyName', { name: NAME });
+    const p = await this.tgApi('getUserProfilePhotos', { user_id: +this.bid, limit: 1 }); if (!p.ok || p.result?.total_count !== 0) return; const f = await this.env.ASSETS.fetch('http://x/img/bot.jpg'); if (!f.ok) return;
+    const d = new FormData(); d.append('photo', JSON.stringify({ type: 'static', photo: 'attach://rasm' })); d.append('rasm', new Blob([await f.arrayBuffer()], { type: 'image/jpeg' }), 'rasm.jpg');
+    try { const j = await (await fetch(`${this.env.TG_API || 'https://api.telegram.org'}/bot${this.tok}/setMyProfilePhoto`, { method: 'POST', body: d })).json(); if (!j.ok) console.error('telegram setMyProfilePhoto', j.error_code, str(j.description, 120)); } catch { }
   };
 
   /* ---- Mini App maʼlumotini tekshirish (Telegram imzosi) ---- */
@@ -150,13 +159,13 @@ export function tgInstall(Hub, API, ADM) {
     if (m.successful_payment) { if (!this.one('SELECT 1 x FROM tg WHERE tid=?', tid)) this.tgSeen({ id: tid, nick: str(m.from.first_name, 20), lang: m.from.language_code }, 1); const l = m.from.language_code; await this.tgPaid(tid, m.successful_payment, l); return {}; }
     if (m.refunded_payment) { this.tgTake(m.refunded_payment.telegram_payment_charge_id, 'Telegram'); return {}; }
     const b = info(this), tx = m.text || ''; let [, cmd, at, arg] = /^\/([a-z]+)(?:@(\w+))?(?:\s+([\w-]{1,64}))?/i.exec(tx) || []; if (at && b && at.toLowerCase() !== b.u.toLowerCase()) return {};
-    if (m.chat.type !== 'private') { if (!this.bid && await this.tggMsg(m, cmd, arg).catch(e => { if (!e.err) throw e; return true; })) return {}; if (['play', 'start'].includes(cmd)) await this.tgApi('sendMessage', { chat_id: m.chat.id, text: '108 (101) Card club', reply_markup: { inline_keyboard: [[{ text: T('play', l), url: this.tgLink('go') }]] } }); return {}; }
+    if (m.chat.type !== 'private') { if (await this.tggMsg(m, cmd, arg).catch(e => { if (!e.err) throw e; return true; })) return {}; if (['play', 'start'].includes(cmd)) await this.tgApi('sendMessage', { chat_id: m.chat.id, text: '108 (101) Card club', reply_markup: { inline_keyboard: [[{ text: T('play', l), url: this.tgLink('go') }]] } }); return {}; }
     try { this.limit('tgm' + tid, 40, 6e5); } catch { return {}; }
-    const g = this.tgSeen({ id: tid, nick: str([m.from.first_name, m.from.last_name].filter(Boolean).join(' '), 20) || 'Oʻyinchi', lang: l }, 1), u = g.uid && this.user(g.uid); l = lgOf(g, l); this.q('UPDATE tg SET act=? WHERE tid=?', Date.now(), tid); if (!cmd && KMAP.has(tx)) cmd = KMAP.get(tx); if (g.lg && g.kb < 7) await this.tgKeys(tid, l); const R = (k, o, btn) => say(this, tid, T(k, l, o), btn), hello = b => this.tgHello(tid, l, g.name, b).catch(e => console.error('tg start', String(e?.message || e).slice(0, 200)));
+    const g = this.tgSeen({ id: tid, nick: str([m.from.first_name, m.from.last_name].filter(Boolean).join(' '), 20) || 'Oʻyinchi', lang: l }, 1), u = g.uid && this.user(g.uid); l = lgOf(g, l); this.q('UPDATE tg SET act=? WHERE tid=?', Date.now(), tid); if (!cmd && KMAP.has(tx)) cmd = KMAP.get(tx); if (g.lg && !this.one('SELECT 1 x FROM tgkb WHERE tid=? AND bid=? AND v>=?', tid, this.bid, KB)) await this.tgKeys(tid, l); const R = (k, o, btn) => say(this, tid, T(k, l, o), btn), hello = b => this.tgHello(tid, l, g.name, b).catch(e => console.error('tg start', String(e?.message || e).slice(0, 200)));
     if (m.document && await this.tgOwnDoc(tid, m.document)) return {};
     if (cmd && await this.tggCmd(cmd.toLowerCase(), tid, l, u, g, go => appB(this, l, go ? 'open' : 'play', go))) return {};
     switch ((cmd || '').toLowerCase()) {
-      case 'start': { const [k, v, ref] = (arg || '').split('_'); if (!g.lg && !(k === 'l' || k === 'f')) { this.q('UPDATE tg SET pa=? WHERE tid=?', arg || '', tid); await this.tgLang(tid); return {}; } if (k === 'l' && v) return await this.tgAsk(tid, v, l), {}; if (k === 'f' && v) return await this.tgOwnAsk(tid, v), {}; if (/^[jtgr]$/.test(k) && v) { const r = k === 'r' ? v : ref; const b = { text: T('play', l), web_app: { url: url(this, '?' + (k === 'r' ? '' : `${k}=${encodeURIComponent(v)}&`) + (r ? 'ref=' + encodeURIComponent(r) : '')) } }; if (k !== 'r') return await R('join', { n: g.name }, b), {}; this.ctx.waitUntil(hello(b)); return {}; } this.ctx.waitUntil(hello()); return {}; }
+      case 'start': { const [k, v, ref] = (arg || '').split('_'); if (!g.lg && !(k === 'l' || k === 'f')) { this.q('UPDATE tg SET pa=? WHERE tid=?', arg || '', tid); await this.tgLang(tid); return {}; } if (k === 'l' && v) return await this.tgAsk(tid, v, l), {}; if (k === 'f' && v) return await this.tgOwnAsk(tid, v), {}; if (/^[jtgr]$/.test(k) && v) { const r = k === 'r' ? v : ref; const b = { text: T('play', l), web_app: { url: app(this, [k === 'r' ? '' : `${k}=${encodeURIComponent(v)}`, r ? 'ref=' + encodeURIComponent(r) : ''].filter(Boolean).join('&'), l) } }; if (k !== 'r') return await R('join', { n: g.name }, b), {}; this.ctx.waitUntil(hello(b)); return {}; } this.ctx.waitUntil(hello()); return {}; }
       case 'lang': await this.tgLang(tid); return {};
       case 'admin': await R('adm'); return {};
       case 'share': { let n = 0; if (u) n = API.shr.call(this.root(), u).bit; const lk = this.tgLink('r_' + (u ? u.id : 'go')); await say(this, tid, T('shr', l) + (n ? T('shrg', l, { n: fmt(n) }) : '') + '\n\n' + lk, { text: T('shrb', l), url: `https://t.me/share/url?url=${encodeURIComponent(lk)}&text=${encodeURIComponent(T('shrt', l))}` }); return {}; }
@@ -184,12 +193,12 @@ export function tgInstall(Hub, API, ADM) {
   };
   /* til tanlash va doimiy tugmalar */
   P.tgLang = function (tid) { return this.tgApi('sendMessage', { chat_id: +tid, text: '🌐 Tilni tanlang · Выберите язык · Choose a language\n언어를 선택하세요 · Sprache wählen', reply_markup: { inline_keyboard: LN.map((k, i) => [{ text: LNM[i], callback_data: 'g:' + k }]) } }); };
-  P.tgKeys = function (tid, l) { this.q('UPDATE tg SET kb=7 WHERE tid=?', tid); const k = x => ({ text: T(x, l) }); return this.tgApi('sendMessage', { chat_id: +tid, text: T('kb', l), reply_markup: { resize_keyboard: true, is_persistent: true, keyboard: [[k('k_play'), k('k_apk')], [k('k_dev')], [k('k_grp')], [k('k_me'), k('k_quiz')], [k('k_vid'), k('k_adm')], [k('k_shr'), k('k_add')], [k('k_own')], [k('k_lng'), k('k_ntf')]] } }); };
+  P.tgKeys = function (tid, l) { this.q('INSERT OR REPLACE INTO tgkb VALUES(?,?,?)', tid, this.bid, KB); const k = x => ({ text: T(x, l) }); return this.tgApi('sendMessage', { chat_id: +tid, text: T('kb', l), reply_markup: { resize_keyboard: true, is_persistent: true, keyboard: [[k('k_play'), k('k_apk')], [k('k_dev')], [k('k_grp')], [k('k_me'), k('k_quiz')], [k('k_vid'), k('k_adm')], [k('k_shr'), k('k_add')], [k('k_own')], [k('k_lng'), k('k_ntf')]] } }); };
   /* oʻz botini yaratish (Telegram Managed Bots): odam Telegram oynasida tasdiqlaydi, kalitni Telegram bizga beradi */
   P.tgOwn = async function (tid, l) {
     /* BotFather da «Bot Management Mode» keyin yoqilgan boʻlsa ham, shu zahoti bilinadi */
     const R = this.root(); let b = R.kv('tgbot', null); if (b && !b.mgr) { const m = await R.tgApi('getMe'); if (m.ok && m.result.can_manage_bots) { b = { ...b, u: m.result.username, mgr: true }; R.setkv('tgbot', b); await R.tgSet(); b = R.kv('tgbot', b); } } const L = R.q('SELECT u FROM bots WHERE own=? AND off=0 ORDER BY t', tid), mine = L.length ? `\n\n${T('ownl', l)}\n${L.map(x => '@' + x.u).join('\n')}` : ''; if (!b?.mgr) return say(this, tid, T('ownx', l) + mine); if (L.length >= OWN) return say(this, tid, T('ownm', l, { n: L.length }) + mine);
-    return say(this, tid, T('own', l, { n: OWN }) + mine, { text: T('ownb', l), url: `https://t.me/newbot/${b.u}/karta108_${rid(3)}_bot?name=${encodeURIComponent('108 Card club')}` });
+    return say(this, tid, T('own', l, { n: OWN }) + mine, { text: T('ownb', l), url: `https://t.me/newbot/${b.u}/karta108_${rid(3)}_bot?name=${encodeURIComponent(NAME)}` });
   };
   P.tgMade = async function (d) {
     const tid = String(d.user?.id || ''), id = String(d.bot?.id || ''); if (!tid || !id) return; const g = this.one('SELECT * FROM tg WHERE tid=?', tid), l = lgOf(g, d.user.language_code), old = this.one('SELECT * FROM bots WHERE id=?', id), via = g?.chat && await this.bot(g.bid) || this;
@@ -201,8 +210,10 @@ export function tgInstall(Hub, API, ADM) {
   P.tgRemind = async function (now = Date.now()) {
     const b = new Date(now + 5 * 36e5), H = b.getUTCHours(), slot = b.toISOString().slice(0, 10) + (H >= 22 ? 'b' : H >= 10 ? 'a' : ''), at = h => { const x = new Date(b); x.setUTCHours(h, 0, 5, 0); return x.getTime() - 5 * 36e5; }, next = H < 10 ? at(10) : H < 22 ? at(22) : at(34); if (!this.tok) return next;
     if (!this.conf().norem && /[ab]$/.test(slot) && this.kv('tgrem', '') !== slot && now - at(H >= 22 ? 22 : 10) < 2 * 36e5) { this.setkv('tgrem', slot); this.q("INSERT OR IGNORE INTO rq(tid) SELECT g.tid FROM tg g LEFT JOIN users u ON u.id=g.uid WHERE g.chat=1 AND g.ntf=1 AND g.act<? AND COALESCE(u.seen,0)<? AND COALESCE(u.ban,0)<?", now - 12 * 36e5, now - 12 * 36e5, now); }
+    /* odamlar botini sozlash koʻp soʻrov oladi: har safar bittadan */
+    const o = this.one("SELECT tid FROM rq WHERE tid LIKE 'b%' LIMIT 1"); if (o) { this.q('DELETE FROM rq WHERE tid=?', o.tid); try { await (await this.bot(o.tid.slice(1)))?.tgSet(); } catch (e) { console.error('odam boti', String(e?.message || e).slice(0, 200)); } return now + 1500; }
     const L = this.q('SELECT tid FROM rq LIMIT 20'); if (!L.length) return next; const n = Math.floor(now / DAY * 2);
-    await Promise.all(L.map(async x => { this.q('DELETE FROM rq WHERE tid=?', x.tid); if (x.tid[0] === 'b') { const h = await this.bot(x.tid.slice(1)); return h?.tgSet(); } const g = this.one('SELECT * FROM tg WHERE tid=?', x.tid); if (!g?.chat || !g.ntf || g.uid && this.online(g.uid)) return; const h = await this.bot(g.bid); if (!h) return; const l = lgOf(g), M = T('rem', l).split('|'); await h.tgApi('sendMessage', { chat_id: +g.tid, text: M[n % M.length], disable_notification: false, reply_markup: { inline_keyboard: [[appB(h, l)], [{ text: T('remx', l), callback_data: 'n:0' }]] } }); })).catch(e => console.error('eslatma', String(e?.message || e).slice(0, 200)));
+    await Promise.all(L.map(async x => { this.q('DELETE FROM rq WHERE tid=?', x.tid); const g = this.one('SELECT * FROM tg WHERE tid=?', x.tid); if (!g?.chat || !g.ntf || g.uid && this.online(g.uid)) return; const h = await this.bot(g.bid); if (!h) return; const l = lgOf(g), M = T('rem', l).split('|'); await h.tgApi('sendMessage', { chat_id: +g.tid, text: M[n % M.length], disable_notification: false, reply_markup: { inline_keyboard: [[appB(h, l)], [{ text: T('remx', l), callback_data: 'n:0' }]] } }); })).catch(e => console.error('eslatma', String(e?.message || e).slice(0, 200)));
     return this.one('SELECT 1 x FROM rq LIMIT 1') ? now + 1500 : next;
   };
   P.tgAsk = async function (tid, c, l) {
@@ -229,7 +240,7 @@ export function tgInstall(Hub, API, ADM) {
   ADM.tgset = { p: 'money', f(d, s) { const c = this.conf(); if (d.pr) { c.tgp = { ...(c.tgp || {}) }; for (const k of Object.keys(C.SKU)) if (k in d.pr) c.tgp[k] = int(d.pr[k], 0, C.SKU[k].sub ? 10000 : 100000, 0); } if ('off' in d) c.tgoff = d.off ? 1 : 0; if ('rem' in d) c.norem = d.rem ? 0 : 1; this.setkv('conf', c); this.log(s.login, 'Telegram narxlari', { pr: c.tgp, off: c.tgoff }); for (const w of this.ctx.getWebSockets()) try { w.send(JSON.stringify({ e: 'conf', conf: this.cconf() })); } catch { } } };
   ADM.tgfix = { p: 'money', async f() { const r = await this.tgUp(true); if (r.err) E(r.err); return { bot: info(this) }; } };
   ADM.tgremtest = { p: 'own', async f(d) { if (!this.env.TG_API) E('yoʻq'); return { next: await this.tgRemind(+d.at) }; } };   // faqat sinov serverida
-  ADM.tgbot = { p: 'own', async f(d, s) { const id = String(d.id), h = await this.bot(id); if (h) await h.tgApi('deleteWebhook'); this.q('UPDATE bots SET off=1 WHERE id=?', id); this.bv?.delete(id); this.log(s.login, 'odamning boti uzildi', { id }); } };
+  ADM.tgbot = { p: 'own', async f(d, s) { const id = String(d.id), h = await this.bot(id); if (h) await h.tgApi('deleteWebhook'); this.q('UPDATE bots SET off=1 WHERE id=?', id); this.botGone(id); this.bv?.delete(id); this.log(s.login, 'odamning boti uzildi', { id }); } };
   ADM.tgback = { p: 'money', async f(d, s) { const r = this.one("SELECT * FROM tgp WHERE ch=? AND st<>'qaytgan'", str(d.ch, 300)); if (!r) E('yoʻq'); const x = await this.tgApi('refundStarPayment', { user_id: +r.tid, telegram_payment_charge_id: r.ch }); if (!x.ok && !/ALREADY_REFUNDED/i.test(x.description || '')) E('tolov'); if (r.ex) await this.tgApi('editUserStarSubscription', { user_id: +r.tid, telegram_payment_charge_id: r.ch, is_canceled: true }); if (!this.tgTake(r.ch, s.login)) this.q("UPDATE tgp SET st='qaytgan' WHERE ch=?", r.ch); await say(this, r.tid, T('back', this.one('SELECT lang FROM tg WHERE tid=?', r.tid)?.lang, { n: fmt(r.amt) })); } };
   tgFiles(Hub, ADM, { li, appB, say, T });
   const hm = ADM.home.f; ADM.home.f = function (d, s) { return { ...hm.call(this, d, s), tg: this.one("SELECT COUNT(*) n FROM tg WHERE uid<>''").n }; };
