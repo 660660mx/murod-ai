@@ -10,3 +10,4 @@ server/.dev.vars
 *.jks
 test/shots/
 capacitor.config.json
+test/qol/

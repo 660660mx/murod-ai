@@ -18,7 +18,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle state) {
         setIntent(shared(getIntent()));
-        registerPlugin(Go108.class);
+        registerPlugin(Go108.class); registerPlugin(Near.class);
         super.onCreate(state);
     }
 
