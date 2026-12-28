@@ -41,4 +41,25 @@ public class AdminSave extends Plugin {
             call.resolve(new JSObject().put("where", where));
         } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
     }
+
+    /* barmoq izi, yuz yoki PIN: telefonning oʻz oynasi. Parol va barmoq izi ilovaga berilmaydi */
+    @PluginMethod
+    public void canLock(PluginCall call) {
+        android.app.KeyguardManager k = (android.app.KeyguardManager) getContext().getSystemService(android.content.Context.KEYGUARD_SERVICE);
+        call.resolve(new com.getcapacitor.JSObject().put("ok", k != null && k.isDeviceSecure()));
+    }
+
+    @PluginMethod
+    @SuppressWarnings("deprecation")
+    public void unlock(PluginCall call) {
+        android.app.KeyguardManager k = (android.app.KeyguardManager) getContext().getSystemService(android.content.Context.KEYGUARD_SERVICE);
+        android.content.Intent i = k == null ? null : k.createConfirmDeviceCredentialIntent(call.getString("title", ""), "");
+        if (i == null) { call.resolve(new com.getcapacitor.JSObject().put("ok", false).put("none", true)); return; }
+        startActivityForResult(call, i, "unlocked");
+    }
+
+    @com.getcapacitor.annotation.ActivityCallback
+    private void unlocked(PluginCall call, androidx.activity.result.ActivityResult r) {
+        if (call != null) call.resolve(new com.getcapacitor.JSObject().put("ok", r.getResultCode() == android.app.Activity.RESULT_OK));
+    }
 }

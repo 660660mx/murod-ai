@@ -56,7 +56,7 @@ export class Hub extends DurableObject {
   limit(k, n, ms) { const t = Date.now(); let a = this.rate.get(k); if (!a || a.t < t) { if (this.rate.size > 20000) this.rate.clear(); a = { n: 0, t: t + ms }; this.rate.set(k, a); } if (++a.n > n) E('slow'); }
   async alarm() {
     const t = Date.now(); if (this.one('SELECT 1 x FROM pq LIMIT 1')) await this.drain();
-    this.purge(); const tx = Math.min(this.exTours(), this.cTick(), await this.tgRemind().catch(() => t + 36e5)); if (t - this.kv('clean', 0) > 6 * 36e5) { this.setkv('clean', t); this.q('DELETE FROM media WHERE keep=0 AND t<?', t - 30 * DAY); this.q("DELETE FROM media WHERE uid='dalil' AND t<?", t - 180 * DAY); this.q('DELETE FROM rep WHERE t<?', t - 180 * DAY); this.q('DELETE FROM sess WHERE t<?', t - 7 * DAY); this.q("DELETE FROM tours WHERE t<? AND st='done'", t - 14 * DAY); this.q('DELETE FROM audit WHERE t<?', t - 365 * DAY); await this.playSync().catch(e => console.error('play', e)); await this.tgUp().catch(e => console.error('tg', e)); this.q('DELETE FROM tgc WHERE t<?', t - 36e5); }
+    this.purge(); const tx = Math.min(this.exTours(), this.cTick(), await this.tgRemind().catch(() => t + 36e5)); if (t - this.kv('clean', 0) > 6 * 36e5) { this.setkv('clean', t); this.q('DELETE FROM media WHERE keep=0 AND t<?', t - 30 * DAY); this.q("DELETE FROM media WHERE uid='dalil' AND t<?", t - 180 * DAY); this.q('DELETE FROM rep WHERE t<?', t - 180 * DAY); this.q('DELETE FROM sess WHERE t<?', t - SESS); this.q("DELETE FROM tours WHERE t<? AND st='done'", t - 14 * DAY); this.q('DELETE FROM audit WHERE t<?', t - 365 * DAY); await this.playSync().catch(e => console.error('play', e)); await this.tgUp().catch(e => console.error('tg', e)); this.q('DELETE FROM tgc WHERE t<?', t - 36e5); }
     await this.ctx.storage.setAlarm(t + (this.one('SELECT 1 x FROM pq LIMIT 1') ? 1500 : Math.max(1000, Math.min(6 * 36e5, tx - t))));
   }
   /* muddati oʻtgan turnirlar: pul qaytadi */
@@ -239,21 +239,26 @@ export class Hub extends DurableObject {
   tourPub(t, uid) { const nm = p => ({ id: p.id, name: p.bot ? p.name : this.user(p.id)?.nick || '?', av: p.bot ? p.av : this.user(p.id)?.av, bot: p.bot, pct: p.pct, tm: p.tm }); return { ...t, prize: t.st === 'lobby' ? this.prizeT(t) : t.prize, left: t.ex ? Math.max(0, t.ex - Date.now()) : 0, gname: t.grp ? this.one('SELECT name FROM chats WHERE id=?', t.grp)?.name : undefined, ownerAv: this.user(t.owner)?.av, code: t.owner === uid || (t.v === 2 && t.pl.some(p => p.id === uid)) ? t.code : undefined, locked: t.v !== 2 && !!t.code, ownerName: this.user(t.owner)?.nick, pl: t.pl.map(nm), en: t.en?.map(x => x.map(nm)), my: t.rd?.at(-1)?.find(m => m.t && m.w === null && (m.all ? t.pl.some(p => p.id === uid) : [m.a, m.b].some(e => t.en[e]?.some(p => p.id === uid))))?.t }; }
 
   /* ---- admin ---- */
-  async sessOf(tok) { if (!tok) return null; const s = this.one('SELECT * FROM sess WHERE h=?', await sha(tok)); if (!s || Date.now() - s.t > 7 * DAY) return null; if (s.login === 'egasi') return { login: 'egasi', perms: PERMS, own: true }; const f = this.one('SELECT * FROM staff WHERE login=? AND off=0', s.login); return f ? { login: f.login, perms: JSON.parse(f.perms) } : null; }
+  async sessOf(tok) {
+    if (!tok) return null; const h = await sha(tok), s = this.one('SELECT * FROM sess WHERE h=?', h); if (!s || Date.now() - s.t > SESS) return null;
+    /* egasi paroli Cloudflare da almashsa, hamma eski kirishlar yopiladi */
+    if (s.login === 'egasi') { const p = (await sha('sess:' + (this.env.ADMIN_PASSWORD || ''))).slice(0, 16), o = this.kv('pwh', ''); if (o !== p) { this.setkv('pwh', p); if (o) { this.q("DELETE FROM sess WHERE login='egasi'"); return null; } } }
+    if (Date.now() - s.t > DAY / 2) this.q('UPDATE sess SET t=? WHERE h=?', Date.now(), h); if (s.login === 'egasi') return { login: 'egasi', perms: PERMS, own: true }; const f = this.one('SELECT * FROM staff WHERE login=? AND off=0', s.login); return f ? { login: f.login, perms: JSON.parse(f.perms) } : null; }
   async admin(tok, d, ip) {
     try {
       if (d.m === 'login') {
         this.limit('adm' + ip, 6, 9e5); this.limit('admall', 60, 9e5); const l = str(d.login, 30).toLowerCase(), p = String(d.pass || ''); let ok = false;
         if (l === 'egasi') { const s = this.env.ADMIN_PASSWORD; if (!s || s.length < 8) E('noset'); ok = same(await sha(p), await sha(s)); } else { const f = this.one('SELECT * FROM staff WHERE login=? AND off=0', l); ok = f && same(await pw(p, f.salt), f.h); }
-        if (!ok) E('parol'); const k = rid(24); this.q('INSERT INTO sess VALUES(?,?,?)', await sha(k), l, Date.now()); this.log(l, 'kirdi', ip); return { ok: 1, token: k };
+        if (!ok) E('parol'); const k = rid(24); if (l === 'egasi') { const p = (await sha('sess:' + this.env.ADMIN_PASSWORD)).slice(0, 16), o = this.kv('pwh', ''); if (o !== p) { if (o) this.q("DELETE FROM sess WHERE login='egasi'"); this.setkv('pwh', p); } } this.q('INSERT INTO sess VALUES(?,?,?)', await sha(k), l, Date.now()); this.log(l, 'kirdi', ip); return { ok: 1, token: k };
       }
-      const s = await this.sessOf(tok); if (!s) E('auth'); const f = Object.hasOwn(ADM, d.m) && ADM[d.m]; if (!f) E('yoʻq'); if (f.p && !s.own && !(f.p !== 'own' && s.perms.includes(f.p))) E('ruxsat'); return { ok: 1, ...(await f.f.call(this, d, s) || {}) };
+      const s = await this.sessOf(tok); if (!s) E('auth'); const f = Object.hasOwn(ADM, d.m) && ADM[d.m]; if (d.m === 'logout') { if (d.all) this.q('DELETE FROM sess WHERE login=? AND h<>?', s.login, await sha(tok)); else this.q('DELETE FROM sess WHERE h=?', await sha(tok)); this.log(s.login, d.all ? 'boshqa qurilmalardan chiqarildi' : 'chiqdi', ip); return { ok: 1 }; } if (!f) E('yoʻq'); if (f.p && !s.own && !(f.p !== 'own' && s.perms.includes(f.p))) E('ruxsat'); return { ok: 1, ...(await f.f.call(this, d, s) || {}) };
     } catch (e) { if (e.err) return e; console.error(d.m, e.stack || e); return { err: 'server' }; }
   }
   log(who, act, x) { this.q('INSERT INTO audit(who,act,x,t) VALUES(?,?,?,?)', who, act, typeof x === 'string' ? x : JSON.stringify(x), Date.now()); }
   price(i) { const p = this.conf().shop?.[i.id]; return { ...i, ...(p || {}) }; }
   async wipe(id) { const av = this.user(id)?.av; if (this.tok) this.ctx.waitUntil(this.tgStop(id).catch(e => console.error('tg', e))); for (const [t, c] of [['tg', 'uid'], ['warns', 'uid'], ['tokens', 'uid'], ['days', 'uid'], ['friends', 'a'], ['friends', 'b'], ['blocks', 'a'], ['blocks', 'b'], ['mem', 'uid'], ['mx', 'uid'], ['jr', 'uid'], ['mo', 'uid'], ['msgs', 'uid'], ['media', 'uid'], ['app', 'uid'], ['push', 'uid'], ['led', 'uid'], ['users', 'id']]) this.q(`DELETE FROM ${t} WHERE ${c}=?`, id); for (const w of this.ctx.getWebSockets(id)) w.close(4003, 'oʻchdi'); return av; }
 }
+const SESS = 30 * DAY;   // admin 30 kun kirmasa, parol qayta soʻraladi
 const CHAT = { dm: 0, group: 1, channel: 2 };
 const API = {
   me(u) { return { me: this.pub(u, true), conf: this.conf() }; },
