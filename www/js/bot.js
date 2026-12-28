@@ -22,10 +22,14 @@ function value(g, i, c, W = WT) {                       // tez baho: qaysi karta
   if (g.nActive === 2 && (r === R6 || r === RA)) v += same ? W.rep : W.repNo;
   return v;
 }
+/* raqibda shu karta ustiga tushadigan karta yoʻqligi maʼlummi (yerdan olib ham yura olmagan edi) */
+function knows(g, x, c) { const o = g.p[x].no; if (!o || o.u) return false; const s = c === null ? g.suit : suitOf(c); return !!(o.s >> s & 1) && (c !== null || g.wild !== null || !!(o.r >> rankOf(g.top) & 1)); }
 function quick(g, i, rnd, noise, W) {
   const L = g.legalCards(i); if (!L.length) return { a: 'draw' };
-  let b = L[0], bv = -1e9;
-  for (const c of L) { const v = value(g, i, c, W) + (rnd() - 0.5) * noise; if (v > bv) { bv = v; b = c; } }
+  let b = L[0], bv = -1e9, bad = false; const hot = g.p[i].hand.length > 1 && g.p.some((q, j) => q.hand.length === 1 && g.one(i, j)), care = hot && noise < 5;
+  for (const c of L) { let v = value(g, i, c, W) + (rnd() - 0.5) * noise, d = false; if (care) { const x = g.after(i, c); if (g.one(i, x)) { d = !knows(g, x, c); v -= d ? 60 : 8; } } if (v > bv) { bv = v; b = c; bad = d; } }
+  /* raqibda 1 ta qoldi, toʻxtatadigan karta yoʻq: avval yerdan olib koʻradi, keyin kerak boʻlsa pas */
+  if (bad && !g.pend && !g.cover) { if (!g.drew) return { a: 'draw' }; const x = g.next(i); if (g.one(i, x) && knows(g, x, null)) return { a: 'pass' }; }
   return { a: 'play', c: b, s: rankOf(b) === RQ ? g.bestSuit(i) : undefined };
 }
 function apply(g, i, m) {
@@ -36,33 +40,36 @@ function imagine(g, i, rnd) {                   // koʻrinmagan kartalarni taqsi
   const s = Object.create(Game.prototype); Object.assign(s, g); s.rnd = rnd; s.ev = null; s.unsaid = null;
   s.score = g.score.slice(); s.out = g.out.slice(); s.pend = g.pend && Object.assign({}, g.pend); s.pile = g.pile.slice();
   const hid = shuffle(g.deck.concat(...g.p.map((q, k) => k === i ? [] : q.hand)), rnd);
-  s.p = g.p.map((q, k) => ({ unit: q.unit, hand: k === i ? q.hand.slice() : hid.splice(-q.hand.length || hid.length, q.hand.length) }));
-  s.deck = hid; return s;
+  s.p = g.p.map((q, k) => ({ unit: q.unit, hand: k === i ? q.hand.slice() : hid.splice(-q.hand.length || hid.length, q.hand.length), no: q.no && { ...q.no } }));
+  s.deck = hid; s.p.forEach((q, k) => { const o = q.no; if (k === i || !o) return; for (let a = 0; a < q.hand.length - o.u; a++) for (let t = 0; t < 8 && hid.length && (o.s >> suitOf(q.hand[a]) & 1 || o.r >> rankOf(q.hand[a]) & 1); t++) { const z = Math.floor(rnd() * hid.length); [q.hand[a], hid[z]] = [hid[z], q.hand[a]]; } }); return s;
 }
-/* cap: nechta tasavvur (server soati oʻyin ichida yurmaydi, shuning uchun son bilan cheklanadi) */
-function search(g, i, rnd, ms, now, cap = 400, open = false) {
-  const L = g.legalCards(i), M = [];
-  for (const c of L) if (!M.some(m => m.c % 36 === c % 36)) {
-    if (rankOf(c) === RQ) { const n = [0, 0, 0, 0]; g.p[i].hand.forEach(x => { if (rankOf(x) !== RQ) n[suitOf(x)]++; }); const any = n.some(x => x); for (let s = 0; s < 4; s++) if (n[s] || !any && s === g.bestSuit(i)) M.push({ a: 'play', c, s }); }
-    else M.push({ a: 'play', c });
-  }
-  if (g.pend) M.push({ a: 'draw' }); else if (g.drew && !g.cover) M.push({ a: 'pass' });
-  if (M.length < 2) return M[0] || quick(g, i, rnd, 0);
-  const u = g.p[i].unit, tot = M.map(() => 0), t0 = now(); let n = 0;
+/* Qaysi yurishlar bor (bir xil kartalar bitta hisoblanadi) */
+function moves(g, i) {
+  const M = [], h = g.p[i].hand, seen = new Set();
+  for (const c of h) if (g.legal(c) && !seen.has(c % 36)) { seen.add(c % 36); if (rankOf(c) === RQ && h.length > 1) { const n = [0, 0, 0, 0]; for (const x of h) if (rankOf(x) !== RQ) n[suitOf(x)]++; const any = n.some(x => x), d = g.bestSuit(i); for (let s = 0; s < 4; s++) if (n[s] || !any && s === d) M.push({ a: 'play', c, s, k: 'q' + c % 36 + s }); } else M.push({ a: 'play', c, k: 'p' + c % 36 }); }
+  if (g.pend) M.push({ a: 'draw', k: 'd' }); else if (g.cover) { if (!M.length) M.push({ a: 'draw', k: 'd' }); } else if (g.drew) M.push({ a: 'pass', k: 's' }); else M.push({ a: 'draw', k: 'd' });
+  return M;
+}
+function copy(g) { const s = Object.assign(Object.create(Game.prototype), g); s.ev = null; s.score = g.score.slice(); s.out = g.out.slice(); s.pend = g.pend && Object.assign({}, g.pend); s.pile = g.pile.slice(); s.deck = g.deck.slice(); s.p = g.p.map(q => ({ unit: q.unit, hand: q.hand.slice(), no: q.no && { ...q.no } })); return s; }
+/* Daraxt boʻylab izlash (ISMCTS). open: hamma karta va yerdagi tartib maʼlum (faqat huquqi borlarga).
+   cap: nechta oʻyin oʻynab koʻriladi (server soati oʻyin ichida yurmaydi, shuning uchun son bilan cheklanadi) */
+function search(g, i, rnd, ms, now, cap = 1500, open = false) {
+  const M = moves(g, i); if (M.length < 2) return M[0] || quick(g, i, rnd, 0);
+  const root = { n: 0, ch: new Map() }, t0 = now(); let it = 0;
   do {
-    const seed = open ? Object.assign(imagine(g, i, rnd), { p: g.p.map(q => ({ unit: q.unit, hand: q.hand.slice() })), deck: g.deck.slice() }) : imagine(g, i, rnd);
-    for (let k = 0; k < M.length; k++) {
-      const s = Object.assign(Object.create(Game.prototype), seed);
-      s.score = seed.score.slice(); s.out = seed.out.slice(); s.pend = seed.pend && Object.assign({}, seed.pend);
-      s.pile = seed.pile.slice(); s.deck = seed.deck.slice(); s.p = seed.p.map(q => ({ unit: q.unit, hand: q.hand.slice() }));
-      apply(s, i, M[k]);
-      for (let st = 0; st < 160 && s.phase === 'play'; st++) apply(s, s.turn, quick(s, s.turn, rnd, 1.5));
-      if (s.result) { const a = s.result.add; tot[k] += s.result.unit === u ? 45 - a[u] : -a[u]; } else tot[k] -= E.sum(s.p[i].hand);
+    const s = open ? copy(g) : imagine(g, i, rnd); s.rnd = rnd; let node = root; const path = [];
+    for (let d = 0; d < 40 && s.phase === 'play'; d++) {
+      const who = s.turn, L = moves(s, who); if (!L.length) break; let best = null, bv = -1e9, fresh = [];
+      for (const m of L) { let c = node.ch.get(m.k); if (!c) { fresh.push(m); continue; } c.a++; const v = c.w / c.n + .55 * Math.sqrt(Math.log(c.a + 1) / c.n); if (v > bv) { bv = v; best = [m, c]; } }
+      if (fresh.length) { let m = fresh[0]; if (fresh.length > 1) { const q = quick(s, who, rnd, 1); m = fresh.find(x => x.a === q.a && (q.a !== 'play' || x.c % 36 === q.c % 36 && (x.s === undefined || x.s === q.s))) || fresh[Math.floor(rnd() * fresh.length)]; } const c = { n: 0, w: 0, a: 1, ch: new Map(), u: s.p[who].unit, m }; node.ch.set(m.k, c); path.push(c); apply(s, who, m); break; }
+      path.push(best[1]); node = best[1]; apply(s, who, best[0]);
     }
-    n++;
-  } while (n < cap && now() - t0 < ms);
-  M.forEach((m, k) => { m.v = tot[k] / n; }); M.n = n;
-  return M.reduce((a, b) => b.v > a.v ? b : a);
+    for (let st = 0; st < 160 && s.phase === 'play'; st++) apply(s, s.turn, quick(s, s.turn, rnd, 1.5));
+    const R = s.score.map(() => .2); if (s.result) s.result.add.forEach((a, u) => { R[u] = u === s.result.unit ? 1 : Math.max(0, .42 - a / 130); });
+    root.n++; for (const c of path) { c.n++; c.w += R[c.u]; }
+    it++;
+  } while (it < cap && now() - t0 < ms);
+  let b = null; for (const m of M) { const c = root.ch.get(m.k); m.n = c ? c.n : 0; m.v = c ? c.w / c.n : 0; if (!b || m.n > b.n) b = m; } b.it = it; return b;
 }
 /* skill 0..1 */
 function choose(g, i, skill = 0.55, rnd = Math.random, ms = 30, cap = 400, now = () => performance.now()) {
@@ -71,6 +78,13 @@ function choose(g, i, skill = 0.55, rnd = Math.random, ms = 30, cap = 400, now =
   return quick(g, i, rnd, (1 - skill) * 6);
 }
 /* Botning bitta yurishi; kuchsiz bot «1 ta qoldi»ni unutib qoʻyadi */
+/* Odamning yurishi qanchalik toʻgʻri: 0..1. IQ uchun yigʻiladi (yurishdan OLDIN chaqiriladi) */
+function grade(g, i, a, c, s, dt) {
+  if (g.phase !== 'play' || g.turn !== i || !['play', 'draw', 'pass'].includes(a)) return; const q = g.p[i], L = g.legalCards(i), add = v => { q.ac = (q.ac || 0) + v; q.an = (q.an || 0) + 1; if (dt > 0) q.tt = (q.tt || 0) + Math.min(3e4, dt); };
+  if (a === 'play' && !L.includes(c)) return add(0); const m = moves(g, i); if (m.length < 2) return; const b = quick(g, i, () => .5, 0); if (b.a !== 'play') return add(a === b.a ? 1 : a === 'play' ? .25 : .5); if (a !== 'play') return add(g.p.some((_, j) => g.one(i, j)) ? .6 : .35);
+  const V = L.map(x => value(g, i, x)), mx = Math.max(...V), mn = Math.min(...V), v = value(g, i, c); let k = c % 36 === b.c % 36 ? 1 : mx > mn ? Math.max(0, (v - mn) / (mx - mn)) : 1; if (rankOf(c) === RQ && s !== undefined && g.p[i].hand.length > 1 && !g.p[i].hand.some(x => x !== c && suitOf(x) === s) && g.p[i].hand.some(x => rankOf(x) !== RQ)) k *= .5;
+  const x = g.next(i); if (g.p[x].unit !== q.unit && g.p[x].hand.length < 5 && rankOf(c) !== RQ && knows(g, x, c)) q.mm = (q.mm || 0) + 1; add(k);
+}
 function step(g, i, skill, ms, cap) {
   const m = choose(g, i, skill, Math.random, ms, cap); return move(g, i, m, skill);
 }
@@ -82,11 +96,11 @@ function casual(g, i, k = .35) {
   const r = m.a === 'play' ? g.play(i, m.c, m.s) : m.a === 'draw' ? g.draw(i) : g.pass(i); if (g.unsaid === i && Math.random() < .72 + .2 * k) g.say(i); return r;
 }
 /* Oʻylash vaqti, ms: karta koʻp yoki tanlov qiyin boʻlsa uzoqroq */
-const pace = (g, i) => { const n = g.legalCards(i).length; return Math.min(11000, 1700 + Math.random() * 2600 + Math.min(5, n) * 380 * Math.random() + (Math.random() < .12 ? 2500 + Math.random() * 3000 : 0)); };
+const pace = (g, i, iq) => { const n = g.legalCards(i).length; return Math.min(11000, 1700 + Math.random() * 2600 + Math.min(5, n) * 380 * Math.random() + (Math.random() < .12 ? 2500 + Math.random() * 3000 : 0)) * (iq ? Math.max(.55, Math.min(1.3, 1.95 - iq / 105)) : 1); };
 function move(g, i, m, skill) {
   const r = m.a === 'play' ? g.play(i, m.c, m.s) : m.a === 'draw' ? g.draw(i) : g.pass(i);
   if (g.unsaid === i && Math.random() < .6 + .4 * skill) g.say(i); return r;
 }
-const api = { choose, quick, search, apply, step, move, casual, pace, WT };
+const api = { moves, grade, knows, choose, quick, search, apply, step, move, casual, pace, WT };
 if (typeof module !== 'undefined') module.exports = api; root.BOT108 = api;
 })(typeof self !== 'undefined' ? self : globalThis);

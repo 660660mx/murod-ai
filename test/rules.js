@@ -35,6 +35,22 @@ T('3000 tasodifiy oʻyin tugaydi, kartalar soni saqlanadi',()=>{const rnd=rng(7)
  const g=new Game({deal,packs,teams,mode:rnd()<.2?'108':'single'},Array(N).fill({name:'x'}),rnd);let st=0;while(g.phase!=='over'){if(g.phase==='roundEnd'){g.deal()}const i=g.turn;const m=g.drew&&!g.cover&&!g.legalCards(i).length?{a:'pass'}:B.quick(g,i,rnd,4);if(rnd()<.02&&g.p[i].hand.length)g.play(i,g.p[i].hand[0]);else{const r=m.a==='play'?g.play(i,m.c,m.s):m.a==='draw'?g.draw(i):g.pass(i);A(r.ok||r.err==='unsaid'||r.err==='drew',JSON.stringify(r))}if(rnd()<.9&&g.unsaid!==null)g.say(g.unsaid);if(rnd()<.01)g.draw(g.turn);if(rnd()<.01)g.timeout(g.turn);const vw=g.view(0);A(!JSON.stringify(g.evFor(-1)).includes('cards'));g.ev=[];
  const all=g.deck.length+g.pile.length+g.p.reduce((a,q)=>a+q.hand.length,0);A.equal(all,packs*36);A(++st<200000,'qotdi')}mx=Math.max(mx,st)}console.log('  eng uzun',mx,'yurish')});
 T('50 missiya: hammasi yaroqli, borgan sari qiyin',()=>{const K=require('../www/js/catalog.js');let p=0;for(let L=1;L<=50;L++){const m=K.mis(L);A(m.n>=2&&m.pct>=p&&m.pct<=100);p=m.pct}A(K.mis(50).pct===100);const S=new Set([...Array(100)].map((_,k)=>K.soft(k,Math.random).name));A.equal(S.size,100)});
+T('Xato yurib «1 ta qoldi» degan odamga yutqazgan: boshqalarning eng katta kartasi unga oʻtadi',()=>{
+ // 0 xato: 6 bor edi, 9♠ yurdi; 1 da 9♥ → yutadi; 2 da tuz bor
+ let g=mk(3,[['9s','6s','Jd'],['9h'],['Ad','7d']],'Ks');g.turn=0;g.dir=1;g.wild=null;g.pend=null;g.p[1].hand=[C('9h')];g.play(0,g.p[0].hand[0]);A(g.mk&&g.mk.i===0,'xato belgilandi');g.play(1,g.p[1].hand[0]);A.equal(g.phase,'over');A.equal(g.result.mist.i,0);A.equal(g.result.mist.n,11);A.equal(g.result.add[2],7);A.equal(g.result.add[0],6+2+11);
+ // yerdan olib koʻrdi, toʻxtatadigani yoʻq: xato emas
+ g=mk(3,[['9s','10h','Jd'],['9h'],['Ad','7d']],'Js');g.turn=0;const k=g.deck.findIndex(c=>c%36===C('Kc'));g.deck.push(g.deck.splice(k,1)[0]);g.draw(0);A.equal(g.turn,0);g.play(0,g.p[0].hand[0]);A.equal(g.mk,null);g.play(1,g.p[1].hand[0]);A.equal(g.result.mist,null);A.equal(g.p[0].sd,1);
+ // yerdan olmasdan yurdi, toʻxtatadigani yoʻq: xato
+ g=mk(3,[['9s','10h','Jd'],['9h'],['Ad','7d']],'Js');g.turn=0;g.play(0,g.p[0].hand[0]);A(g.mk);g.play(1,g.p[1].hand[0]);A.equal(g.result.mist.i,0);
+ // toʻxtatdi: 6
+ g=mk(3,[['6s','10h','Jd'],['9h'],['Ad','7d']],'Js');g.turn=0;g.play(0,g.p[0].hand[0]);A.equal(g.mk,null);A.equal(g.p[0].st,1);A.equal(g.turn,2);
+ // sherigi yutsa xato emas
+ g=mk(4,[['9s','10h','Jd'],['Ad','7d'],['9h'],['Kd','7c']],'Js',{teams:2});g.turn=0;g.dir=1;g.play(0,g.p[0].hand[0]);A.equal(g.mk,null);
+ // 6 bilan qoʻshnini oʻtkazib, navbatni 1 ta qolganga berish ham xato
+ g=mk(4,[['6s','10s','Jd'],['Ad','7d'],['6h'],['Kd','7c']],'Js');g.turn=0;g.play(0,g.p[0].hand[0]);A.equal(g.turn,2);A(g.mk&&g.mk.x===2);
+});
+T('IQ: yutgan va toʻgʻri yurgan oshadi, xato qilgan tushadi',()=>{const K=require('../www/js/catalog.js'),q={an:6,ac:5.5,st:1,tt:3e4};A(K.iqNext(100,q,{win:1,foes:[100],n:2})>102);A(K.iqNext(100,{an:6,ac:2,ms:1,fl:2},{win:0,foes:[100],n:2})<96);let x=100;for(let i=0;i<400;i++)x=K.iqNext(x,q,{win:1,foes:[150],n:2});A(x<=180)});
+T('Yangi missiyalar: 101 bot, 195 davlat, 200 tadan 2x2 va 4x4',()=>{const K=require('../www/js/catalog.js');A.equal(K.mis('b1').pct,0);A.equal(K.mis('b101').pct,100);A.equal(K.mis('d1').pct,.5);A.equal(K.mis('d200').pct,100);A.equal(K.mis('q1').n,8);for(let i=1;i<=195;i++){const m=K.mis('c'+i);A(m.n>=2&&m.n<=11&&m.bit>0)}A(!K.misOkId('b102')&&!K.misOkId('c0')&&!K.misOkId('z3')&&K.misOkId('q200')&&K.misOkId(300)&&!K.misOkId(301)&&!K.misOkId('300x'))});
 // AI kuchi
 const duel=(a,b,N,games=300)=>{const rnd=rng(5);let w=0,t=0,mv=0,mt=0;for(let k=0;k<games;k++){const g=new Game({deal:6,packs:E.minPacks(N,6)},Array(N).fill({name:'x'}),rnd);while(g.phase==='play'){const i=g.turn,t0=performance.now();const m=B.choose(g,i,i===0?a:b,rnd,30);const d=performance.now()-t0;if(i===0){t+=d;mv++;mt=Math.max(mt,d)}B.apply(g,i,m)}if(g.result.winner===0)w++}return`${(w/games*100).toFixed(0)}% (adolatli ${(100/N).toFixed(0)}%), oʻrtacha ${(t/mv).toFixed(1)} ms, eng koʻp ${mt.toFixed(0)} ms`};
 if(process.argv[2])for(const [a,b] of [[1,.1],[1,.5],[.8,.5],[.5,.1]])console.log(a*100+'% bot, '+b*100+'% botga qarshi, 2 kishi:',duel(a,b,2,200));

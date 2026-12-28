@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 const $ = s => document.querySelector(s), C = CARDS, S = STORE, { rankOf, suitOf } = E108, esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-const T = () => TABLE, V = () => TABLE.V, fmt = n => TABLE.fmt(n), ent = () => NET.me || S.get('meOn', null) || {}, has = () => (ent().hlp || 0) > Date.now(), peek = () => (ent().hpk || 0) > Date.now();
+const T = () => TABLE, V = () => TABLE.V, fmt = n => TABLE.fmt(n), ent = () => NET.me || S.get('meOn', null) || {}, has = () => (ent().hlp || 0) > Date.now(), peek = () => Math.min(ent().hlp || 0, Math.max(ent().vipT || 0, ent().vip === true && !ent().vipT ? 9e15 : 0)) > Date.now();
 const eye = '<svg class="eye" viewBox="0 0 48 30" aria-hidden="true"><path d="M2 15C9 5 16 1.500 24 1.500S39 5 46 15C39 25 32 28.500 24 28.500S9 25 2 15Z" fill="#fff" stroke="#b3202e" stroke-width="2.600"/><g class="ir"><circle cx="24" cy="15" r="8.500" fill="#b3202e"/><circle cx="24" cy="15" r="4" fill="#1a0507"/><circle cx="26.500" cy="12" r="1.700" fill="#fff"/></g></svg>';
 const eyeInfo = () => APP.dlg(`<div class="pf"><span class="eyb">${eye}</span><h2>${t('eyeT')}</h2><p>${t('eyeS')}</p></div><button class="btn go">${t('eyeOk')}</button>`, e => { if (e.target.closest('button')) { S.put('eyeok', 1); APP.dlg(); } });
 
@@ -19,7 +19,7 @@ const dt = ms => { const d = new Date(ms), p = n => String(n).padStart(2, 0); re
 const nameC = c => `${C.RN[rankOf(c)]}${'♠♥♣♦'[suitOf(c)]}`;
 function ask() {
   const v = V(); if (!v?.h || v.h.cash || v.v.turn !== v.me || v.v.phase !== 'play') return; const k = v.v.hand.length + '|' + v.v.pile.at(-1) + '|' + v.v.drew + '|' + v.v.pend?.n; if (asked === k) return; asked = k; tip = null;
-  if (TABLE.D.on) { TABLE.D.quiet({ a: 'tip' }); setTimeout(() => { if (!tip && asked === k && panel) { asked = -1; ask(); } }, 1500); } else { const g = TABLE.D.g; setTimeout(() => { if (asked !== k || !g || g.turn !== 0) return; const m = BOT108.search(g, 0, Math.random, 220, () => performance.now(), 400); msg({ t: 'tip', a: m.a, c: m.c, s: m.s }); }, 60); }
+  if (TABLE.D.on) { TABLE.D.quiet({ a: 'tip' }); setTimeout(() => { if (!tip && asked === k && panel) { asked = -1; ask(); } }, 1500); } else { const g = TABLE.D.g; setTimeout(() => { if (asked !== k || !g || g.turn !== 0) return; const m = BOT108.search(g, 0, Math.random, 420, () => performance.now(), 6000, peek()); msg({ t: 'tip', a: m.a, c: m.c, s: m.s }); }, 60); }
 }
 function draw() {
   const v = V(); if (!v?.v) return; self.VOICE?.gate(); const g = v.v, h = v.h; $('#mTip')?.classList.toggle('ac', panel && !!h); $('#mVc')?.classList.toggle('ac', !!self.VOICE?.on);

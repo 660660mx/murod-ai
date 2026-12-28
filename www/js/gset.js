@@ -10,7 +10,7 @@ async function open(id) {
   const r = await N.run('mems', { id }); if (!r || r.role < 1) return; const p = r.perm || {}, g = r.k === 'group', yes = k => !p[k];
   dlg(`<div class="gs"><div class="pf">${SOC.gav(r, 'gbig')}<h2>${esc(r.name)}</h2><p class="nt">${fmt(r.list.length)} ${t('members')}</p></div>
   <button class="btn go" data-a="edit">✏️ ${t('gsEdit')}</button>
-  <h3>${t('gsType')}</h3>${sw('open', r.open, t('gOpen'))}${sw('appr', p.appr, t('gsAppr'))}<div class="gl0"><code>${esc(r.uname ? '@' + r.uname : r.code || '')}</code><button class="btn sm" data-a="share">${t('share')}</button><button class="btn sm gh" data-a="link">${t('gsNew')}</button></div>
+  <h3>${t('gsType')}</h3>${sw('open', r.open, t('gOpen'))}${sw('appr', p.appr, t('gsAppr'))}${sw('shut', p.shut, t('gsShut'))}<p class="nt">${t('gsShS')}</p><div class="gl0"${p.shut ? ' hidden' : ''}><code>${esc(r.uname ? '@' + r.uname : r.code || '')}</code><button class="btn sm" data-a="share">${t('share')}</button><button class="btn sm gh" data-a="link">${t('gsNew')}</button></div>
   ${g ? `<h3>${t('gsCan')}</h3>${sw('-nosay', yes('nosay'), t('gsSay'))}${sw('-nomed', yes('nomed'), t('gsMed'))}${sw('-nostk', yes('nostk'), t('gsStk'))}${sw('-nolnk', yes('nolnk'), t('gsLnk'))}${sw('-noadd', yes('noadd'), t('gsAdd'))}${sw('-nocall', yes('nocall'), t('gsCall'))}${sw('pinall', p.pinall, t('gsPin'))}
   <h3>${t('gsSlow')}</h3>${pick('slow', [[0, t('gsOff')], [10, '10 s'], [30, '30 s'], [60, '1 min'], [300, '5 min'], [900, '15 min'], [3600, '1 h']], p.slow || 0)}` : `${sw('sign', p.sign, t('gsSign'))}`}
   ${sw('-norx', yes('norx'), t('gsRx'))}

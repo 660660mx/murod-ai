@@ -6,6 +6,7 @@ import '../../www/js/catalog.js';
 import { install, schema } from './v14.js';
 import { tgInstall, tgSchema } from './tg.js';
 import { v15Install, v15Schema } from './v15.js';
+import { v16Install, v16Schema } from './v16.js';
 import { rid, code, sha, same, pw, day, str, int, gToken } from './util.js';
 const { Game, minPacks } = globalThis.E108, B = globalThis.BOT108, C = globalThis.CAT;
 const DAY = 864e5, E = e => { throw { err: e }; };
@@ -43,7 +44,7 @@ export class Hub extends DurableObject {
       CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);`);
       for (const x of ["users ADD COLUMN mis INT DEFAULT 0", "users ADD COLUMN lim TEXT DEFAULT '{}'", 'msgs ADD COLUMN ex INT DEFAULT 0', "msgs ADD COLUMN re TEXT DEFAULT ''", "rep ADD COLUMN med TEXT DEFAULT ''", "rep ADD COLUMN ctx TEXT DEFAULT ''", 'users ADD COLUMN refp INT DEFAULT 0', 'users ADD COLUMN avn INT DEFAULT 0', 'users ADD COLUMN refj INT DEFAULT 0']) try { ctx.storage.sql.exec('ALTER TABLE ' + x); } catch { }
       ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS warns(id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, x TEXT, by TEXT, t INT, seen INT DEFAULT 0); CREATE INDEX IF NOT EXISTS ms2 ON msgs(ex) WHERE ex>0;');
-      schema(ctx.storage.sql); tgSchema(ctx.storage.sql); v15Schema(ctx.storage.sql); const cl = this.kv('calls', []); if (cl.length) this.calls = new Map(cl.map(([c, s]) => [c, new Set(s)]));
+      schema(ctx.storage.sql); tgSchema(ctx.storage.sql); v15Schema(ctx.storage.sql); v16Schema(ctx.storage.sql); const cl = this.kv('calls', []); if (cl.length) this.calls = new Map(cl.map(([c, s]) => [c, new Set(s)]));
       const r = await ctx.storage.get('rooms'); if (r) this.rooms = new Map(r);
       if (!await ctx.storage.getAlarm()) await ctx.storage.setAlarm(Date.now() + 6 * 36e5);
     });
@@ -171,7 +172,7 @@ export class Hub extends DurableObject {
       this.q('INSERT INTO days(uid,day,games,wins,ball,ms,money) VALUES(?,?,1,?,?,?,?) ON CONFLICT(uid,day) DO UPDATE SET games=games+1,wins=wins+excluded.wins,ball=ball+excluded.ball,ms=ms+excluded.ms,money=money+excluded.money', u.id, td, x.w, ball, f.ms, star ? 0 : p - f.stake);
       const d = JSON.parse(u.d); if (d.td !== td) { d.td = td; d.task = {}; d.got = []; } d.task.play = (d.task.play || 0) + 1; if (x.w) d.task.win = (d.task.win || 0) + 1; if (f.n >= 4) d.task.big = (d.task.big || 0) + 1; this.q('UPDATE users SET d=? WHERE id=?', JSON.stringify(d), u.id);
       if (u.games + 1 === 3 && u.ref && !u.refp) { const r = this.user(u.ref); if (r) { const g = C.refSum(r.refn + 1) - C.refSum(r.refn); this.q('UPDATE users SET refn=refn+1 WHERE id=?', r.id); this.money(r.id, g, 0, 'taklif', u.id); this.send(r.id, { e: 'ref', bit: g, nick: u.nick }); } }
-      if (f.mis) { const L = f.mis.L, m = C.mis(L), nw = f.mis.ok && L === (u.mis || 0) + 1; if (nw) { this.q('UPDATE users SET mis=? WHERE id=?', L, u.id); this.money(u.id, m.bit, m.star, 'missiya ' + L); } this.send(u.id, { e: 'mis', L, ok: f.mis.ok, nw, bit: nw ? m.bit : 0, star: nw ? m.star : 0 }); }
+      this.iqAdd(u.id, x.iq); if (f.mis) this.send(u.id, this.misGot(u, f.mis));
       this.send(u.id, { e: 'me', me: this.pub(this.user(u.id), true) });
     }
     this.cYear(f); if (f.tour?.c) this.cEnd(f.tour.c, f.res); else if (f.tour) f.tour.one ? this.tourOne(f.tour.id, f.rank) : this.tourWin(f.tour.id, f.tour.r, f.tour.k, f.unit); return pay;
@@ -458,4 +459,4 @@ const ADM = {
   audit: { p: 'own', f(d) { return { list: this.q('SELECT * FROM audit ORDER BY id DESC LIMIT 100 OFFSET ?', int(d.off, 0, 1e6)) }; } }
 };
 install(Hub, API, ADM);
-v15Install(Hub, API); tgInstall(Hub, API, ADM);
+v15Install(Hub, API); v16Install(Hub, API, ADM); tgInstall(Hub, API, ADM);

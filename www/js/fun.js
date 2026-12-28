@@ -70,22 +70,8 @@ async function report() {
   why(L, async (i, w) => { const b = shots.get(i), m = b && await N.upload(b, 'dalil.jpg'); TABLE.D?.send?.({ a: 'rep', i, why: w, med: m?.id || '' }); });
 }
 
-/* ---- 5. Missiyalar: 300 bosqich, 25 tadan sahifada ---- */
-const lvl = () => N.has && N.me ? N.me.mis || 0 : S.me.mis || 0, goal = m => t('mk_' + m.k, { n: m.n, x: m.x }), prize = m => `+${fmt(m.bit)} ${t('bit')}${m.star ? ` · +${m.star} ⭐` : ''}`;
-let mpg = -1; SOC.G.mp = v => { mpg = +v; };
-SOC.P.mis = async () => {
-  const L = lvl(), nx = Math.min(CAT.MIS, L + 1), pg = mpg < 0 ? Math.floor((nx - 1) / 25) : mpg;
-  setTimeout(() => ($('.ms1.nw')?.scrollIntoView({ block: 'center' }), $('.mps [aria-pressed=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' })), 60);
-  return `<div class="pg"><div class="big"><strong>${L}</strong><div>${t('misOf', { n: L })}<div class="pb" style="margin-top:8px"><i style="width:${L / CAT.MIS * 100}%"></i></div></div></div><div class="seg mps" data-g="mp">${[...Array(CAT.MIS / 25)].map((_, i) => `<button data-v="${i}" aria-pressed="${i === pg}">${i * 25 + 1}–${i * 25 + 25}${L >= i * 25 + 25 ? ' ✓' : ''}</button>`).join('')}</div><div>${[...Array(25)].map((_, i) => { const k = pg * 25 + i + 1, m = CAT.mis(k); return `<div class="ms1 ${k <= L ? 'ok' : k === nx ? 'nw' : 'lk'}"><b class="mn">${k <= L ? '✓' : k}</b><span class="rt"><b>${goal(m)}</b><small>${t('misInf', { n: m.n, p: m.pct, d: m.deal })}</small><small class="mp">${prize(m)}</small></span>${k <= nx ? `<button class="btn sm ${k === nx ? 'go' : ''}" data-mis="${k}">${t(k === nx ? 'misGo' : 'again')}</button>` : ''}</div>`; }).join('')}</div></div>`;
-};
-async function mis(L) { const m = CAT.mis(L); if (N.has && N.me) { if (!N.ok) return APP.toast(t('offl')); const r = await N.run('mis', { L }); if (r) TABLE.enter(r.id); return; } APP.begin({ n: m.n, team: 0, ts: 2, deal: m.deal, packs: Math.max(m.packs || 1, E108.minPacks(m.n, m.deal)), mode: m.mode, stake: 0, level: 'pct', pct: m.pct, mis: L }); }
-/* natija: server yoki telefondagi hisob */
-let last = null; const misGot = d => { last = d; if (d.nw) { S.sfx('win'); if (!N.has || !N.me) { S.me.mis = d.L; S.me.bit += d.bit; S.save(); } } const e = $('#msr'); if (e) e.innerHTML = misHtml(); };
-const misHtml = () => { const d = last; if (!d) return ''; return `<p class="${d.ok ? 'pay' : 'nt'}">${t('misN', { n: d.L })}: ${t(d.ok ? 'misOk' : 'misNo')}${d.nw ? `<br>${prize({ bit: d.bit, star: d.star })}` : ''}</p>${d.ok && d.L < CAT.MIS ? `<button class="btn go" data-a="mis" data-l="${d.L + 1}">${t('misNx')}</button>` : `<button class="btn go" data-a="mis" data-l="${d.L}">${t('again')}</button>`}`; };
-N.on('mis', misGot);
-
 /* ---- 6. Admin ogohlantirishi va cheklovlar ---- */
 function warn(L) { if (!L.length) return; S.sfx('bad'); APP.dlg(`<div class="pf"><span class="gfb wn">⚠️</span><h2>${t('warnT')}</h2>${L.map(x => `<p><b>${esc(x.x)}</b></p>`).join('')}<p class="nt">${t('warnN')}</p></div><button class="btn go" data-y>${t('warnOk')}</button>`, e => { if (e.target.closest('[data-y]')) { APP.dlg(); N.do('warnok'); } }); }
 N.on('warn', d => warn([d])); N.on('warns', d => warn(d.list)); N.on('lim', d => { const n = Date.now(); if (N.me) N.me.lim = d.lim; if (d.lim.cam > n) APP.toast(t('limCam')); if (d.lim.mic > n) APP.toast(t('limMic')); });
-self.FUN = { panel, close, rx, gift, ask, report, snap, why, mis, misGot, misHtml, newMis() { last = null; }, goal, PKS, own };
+self.FUN = { panel, close, rx, gift, ask, report, snap, why, PKS, own };
 })();

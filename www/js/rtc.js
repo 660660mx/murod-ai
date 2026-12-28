@@ -68,7 +68,7 @@ self.RTC = class {
   /* tarmoq uzilib ulandi: mikrofon yoniq qoladi, ulanishlar yangilanadi */
   reset() { for (const i of [...this.p.keys()]) this.drop(i); }
   drop(id) { clearTimeout(this.p.get(id)?.tm); this.p.get(id)?.close(); this.p.delete(id); this.st.delete(id); const a = this.au?.get(id); if (a) { a.srcObject = null; this.au.delete(id); } this.change(); }
-  async grab(k) { try { return (await navigator.mediaDevices.getUserMedia(k === 'audio' ? { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } } : { video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 320 }, frameRate: { ideal: 20 } } })).getTracks()[0]; } catch { self.TGW?.noMic?.() || APP.toast(t('noMic')); return null; } }
+  async grab(k) { const sh = k === 'audio' ? self.VOICE?.share?.() : self.HANDS?.share?.(); if (sh) return sh; try { return (await navigator.mediaDevices.getUserMedia(k === 'audio' ? { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } } : { video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 320 }, frameRate: { ideal: 20 } } })).getTracks()[0]; } catch { self.TGW?.noMic?.() || APP.toast(t('noMic')); return null; } }
   async set(k, on) {
     if (on) { this.tr[k]?.stop(); this.tr[k] = await this.grab(k); if (!this.tr[k]) return false; } else { this.tr[k]?.stop(); this.tr[k] = null; }
     await this.apply(); this.route(); this.change(); return on;

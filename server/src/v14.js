@@ -42,7 +42,7 @@ export function install(Hub, API, ADM) {
   API.swap = function (u, d) { const n = Number.isInteger(d.n) && d.n > 0 && d.n <= 1e7 ? d.n : 0; if (!n) E('yoʻq'); if (u.star < n) E('money'); this.money(u.id, n * this.eco().rate, -n, '⭐ → soʻm(bit)'); return me(this, u.id); };
   /* ---- maslahat ---- */
   API.hlp = function (u, d) { const n = +d.days, s = HLP[n]; if (!s) E('yoʻq'); if (u.star < s) E('money'); const t = Date.now(); this.money(u.id, 0, -s, 'maslahat ' + n + ' kun'); this.q('UPDATE users SET hlp=?, hpk=? WHERE id=?', Math.max(t, u.hlp) + n * DAY, n >= 30 ? Math.max(t, u.hpk) + n * DAY : u.hpk, u.id); this.rule(u.id, { hl: this.user(u.id).hlp, pk: this.peek(this.user(u.id)) }); return me(this, u.id); };
-  P.peek = u => Math.min(u.vip || 0, u.hpk || 0);
+  P.peek = u => Math.min(u.vip || 0, u.hlp || 0);   /* VIP va istalgan muddatli maslahat */
 
   /* ---- ketma-ket kunlar va oylik taklif ---- */
   P.visit = function (id) {
