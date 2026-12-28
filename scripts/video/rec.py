@@ -1,5 +1,8 @@
 import sys,random
-from lib import *; import mock
+sys.path.insert(0,'/home/claude/vid/g')
+from lib2 import *
+import lib
+lib.W=W='/home/claude/vid/'; os.chdir(W); D=json.load(open(W+'dur.json')); import mock
 from playwright.sync_api import sync_playwright
 l=sys.argv[1]; only=sys.argv[2].split(',') if len(sys.argv)>2 else None; d=D[l]; P=.55; want=lambda n:not only or n in only
 NM={'uz':['Jasur','Malika','Sardor'],'ru':['Тимур','Алина','Марк'],'en':['Alex','Emma','Leo']}[l]; AV=[100,int(os.environ.get('G','143')),114]
@@ -8,11 +11,11 @@ SDK=open('/home/claude/go108/test/tgui14.py').read().split('SDK="""')[1].split('
 FX=open('/home/claude/go108/test/voice.py').read().split('FX="""')[1].split('"""')[0]
 er=[]
 with sync_playwright() as p:
-    b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--force-device-scale-factor=2','--autoplay-policy=no-user-gesture-required','--disable-features=WebRtcHideLocalIpsWithMdns','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows'])
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--force-device-scale-factor='+('1.5' if only and 'call' in only else '2'),'--autoplay-policy=no-user-gesture-required','--disable-features=WebRtcHideLocalIpsWithMdns','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows'])
     def page(dsf=2,av=0,sdk=False,url=None):
         cx=b.new_context(viewport={'width':412,'height':869},**({'device_scale_factor':dsf} if dsf==1 else {}),is_mobile=True,has_touch=True,permissions=['camera','microphone'],service_workers='block',locale={'uz':'uz-UZ','ru':'ru-RU','en':'en-US'}[l])
         if sdk: cx.route('https://telegram.org/js/*',lambda r:r.fulfill(body=SDK,content_type='text/javascript'))
-        cx.route('https://accounts.google.com/*',lambda r:r.abort()); cx.add_init_script(f'window.AVK={av};'+INIT); q=cx.new_page(); q.on('pageerror',lambda e:er.append(str(e)[:200])); q.on('console',lambda m:print('  tap?',m.text) if m.text.startswith('tap') else None); q.goto(url or U); return q
+        cx.route('https://accounts.google.com/*',lambda r:r.abort()); cx.add_init_script(f'window.AVK={av};'+INIT+';'+EXT); q=cx.new_page(); q.on('pageerror',lambda e:er.append(str(e)[:200])); q.on('console',lambda m:print('  tap?',m.text) if m.text.startswith('tap') else None); q.goto(url or U); return q
     tap=lambda q,s:q.evaluate('s=>{TAPS(s)}',s)
     if want('chat') or want('inst'):
         for n in ('chat','inst'):
@@ -61,7 +64,9 @@ with sync_playwright() as p:
         for q in PP: q.evaluate("TABLE.D.send({a:'ready'})")
         A.wait_for_selector('#hd'); A.wait_for_timeout(1500); A.evaluate("APP.dlg()")
         for q in PP: q.evaluate("window._k=setInterval(()=>{if(TABLE.mine&&TABLE.mine())TABLE.act('draw',{m:1})},27000)")
+    PEER=open('/home/claude/vid/g/film.py').read().split('PEER="')[1].split('"\n')[0].replace('\\"','"')
     if want('call'):
+        [q.evaluate(PEER,ids[0]) for q in PP[1:]]
         T=d['call']; R.start(); R.at(.7); tap(A,'[data-t=cam]')
         for q in (B,C):
             try: q.wait_for_selector('#askc [data-k=v]',timeout=2500); q.evaluate("document.querySelector('#askc [data-k=v]').click()")

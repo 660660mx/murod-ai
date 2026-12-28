@@ -45,7 +45,7 @@ with sync_playwright() as p:
         for q in P: bot(q)
         A.wait_for_timeout(250); mv+=1
     a1=[q.evaluate(AU) if q.evaluate("R0.p.size") else {} for q in P]; ok(all(len(y)==3 and all(y[k]>x.get(k,0)+2000 for k in y) for x,y in zip(a0,a1)),'oʻyin yurayotganda ovoz uzluksiz keldi',(a0,a1)); ok(all(q.evaluate("!!R0.tr.audio") for q in P),'mikrofon oʻchib qolmadi'); ok(wait(A,"[...document.querySelectorAll('#game video')].filter(v=>v.videoWidth>0).length>=4",9000),'oʻyinda 4 video'); A.wait_for_timeout(300); sh(A,'d_vid')
-    ov=A.evaluate("(()=>{const v=[...document.querySelectorAll('#vbg video')];const h=document.querySelector('[data-c]')?.getBoundingClientRect();return v.some(x=>{const r=x.getBoundingClientRect();return h&&r.bottom>h.top+4})})()"); ok(not ov,'video kartalarni yopmaydi')
+    ov=A.evaluate("(()=>{const v=[...document.querySelectorAll('#vbg video')];const h=document.querySelector('[data-c]')?.getBoundingClientRect();const e=h&&document.elementFromPoint(h.left+12,h.top+30);return !!v.length&&!e?.closest('[data-c]')})()"); ok(not ov,'video kartalarni yopmaydi')
     # navbatsiz
     r=None
     for _ in range(40):
