@@ -8,6 +8,7 @@ import { tgInstall, tgSchema } from './tg.js';
 import { v15Install, v15Schema } from './v15.js';
 import { v16Install, v16Schema } from './v16.js';
 import { tggInstall, tggSchema } from './tgg.js';
+import { v17Install, v17Schema } from './v17.js';
 import { rid, code, sha, same, pw, day, str, int, gToken } from './util.js';
 const { Game, minPacks } = globalThis.E108, B = globalThis.BOT108, C = globalThis.CAT;
 const DAY = 864e5, E = e => { throw { err: e }; };
@@ -45,7 +46,7 @@ export class Hub extends DurableObject {
       CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);`);
       for (const x of ["users ADD COLUMN mis INT DEFAULT 0", "users ADD COLUMN lim TEXT DEFAULT '{}'", 'msgs ADD COLUMN ex INT DEFAULT 0', "msgs ADD COLUMN re TEXT DEFAULT ''", "rep ADD COLUMN med TEXT DEFAULT ''", "rep ADD COLUMN ctx TEXT DEFAULT ''", 'users ADD COLUMN refp INT DEFAULT 0', 'users ADD COLUMN avn INT DEFAULT 0', 'users ADD COLUMN refj INT DEFAULT 0']) try { ctx.storage.sql.exec('ALTER TABLE ' + x); } catch { }
       ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS warns(id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, x TEXT, by TEXT, t INT, seen INT DEFAULT 0); CREATE INDEX IF NOT EXISTS ms2 ON msgs(ex) WHERE ex>0;');
-      schema(ctx.storage.sql); tgSchema(ctx.storage.sql); v15Schema(ctx.storage.sql); v16Schema(ctx.storage.sql); tggSchema(ctx.storage.sql); const cl = this.kv('calls', []); if (cl.length) this.calls = new Map(cl.map(([c, s]) => [c, new Set(s)]));
+      schema(ctx.storage.sql); tgSchema(ctx.storage.sql); v15Schema(ctx.storage.sql); v16Schema(ctx.storage.sql); tggSchema(ctx.storage.sql); v17Schema(ctx.storage.sql); const cl = this.kv('calls', []); if (cl.length) this.calls = new Map(cl.map(([c, s]) => [c, new Set(s)]));
       const r = await ctx.storage.get('rooms'); if (r) this.rooms = new Map(r);
       if (!await ctx.storage.getAlarm()) await ctx.storage.setAlarm(Date.now() + 6 * 36e5);
     });
@@ -460,4 +461,4 @@ const ADM = {
   audit: { p: 'own', f(d) { return { list: this.q('SELECT * FROM audit ORDER BY id DESC LIMIT 100 OFFSET ?', int(d.off, 0, 1e6)) }; } }
 };
 install(Hub, API, ADM);
-v15Install(Hub, API); v16Install(Hub, API, ADM); tgInstall(Hub, API, ADM); tggInstall(Hub, API, ADM);
+v15Install(Hub, API); v16Install(Hub, API, ADM); tgInstall(Hub, API, ADM); tggInstall(Hub, API, ADM); v17Install(Hub, API, ADM);

@@ -249,3 +249,4 @@ article img{width:100%;border-radius:14px}article{border-bottom:1px solid var(--
 .hnl p{display:grid;grid-template-columns:62px 1fr;gap:10px;align-items:center;margin:9px 0;text-align:left}.hnl b{font-size:25px;text-align:center;font-family:system-ui,"Noto Color Emoji",sans-serif}
 .hnb{bottom:66px;font-size:25px;color:#fff}.hnb.ac{background:#2f9169;box-shadow:0 0 0 2px #9be8c3}
 .nrt .gfb{font-size:40px;line-height:1;width:52px;text-align:center}.pf .gfb{font-size:64px;line-height:1.1}.pap .gfb{font-size:56px}.spin.sm{margin:18px auto}
+.qlb{font:800 .72em Onest,sans-serif;font-style:normal;color:#fff;background:#d2202f;border-radius:7px;padding:2px 7px;vertical-align:.1em;white-space:nowrap}

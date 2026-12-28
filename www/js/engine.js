@@ -6,6 +6,7 @@ const R6 = 0, R7 = 1, R8 = 2, R10 = 4, RQ = 6, RK = 7, RA = 8;
 const suitOf = c => Math.floor((c % 36) / 9), rankOf = c => c % 9;
 const isKS = c => rankOf(c) === RK && suitOf(c) === 0;
 const PTS = [6, 7, 8, 0, 10, 2, 3, 4, 11];
+const K36 = '0123456789abcdefghijklmnopqrstuvwxyz';
 const pointsOf = c => (rankOf(c) === RQ && suitOf(c) === 0 ? 4 : PTS[rankOf(c)]);
 const sum = h => h.reduce((a, c) => a + pointsOf(c), 0);
 /* Eng kam pachka: hammaga karta, 1 ta ochiq karta va ozgina zaxira */
@@ -20,11 +21,15 @@ class Game {
     this.p = players.map((x, i) => Object.assign({}, x, { hand: [], unit: this.o.teams ? i % this.o.teams : i }));
     const units = this.o.teams || players.length;
     this.score = Array(units).fill(0); this.out = Array(units).fill(false);
-    this.round = 0; this.starter = Math.floor(rnd() * players.length); this.ev = [];
+    this.round = 0; this.starter = Math.floor(rnd() * players.length); this.ev = []; this.rc = '';
     this.deal();
   }
   static load(json, rnd = Math.random) { const g = Object.create(Game.prototype); Object.assign(g, json); g.rnd = rnd; g.ev = []; return g; }
   toJSON() { const o = Object.assign({}, this); delete o.rnd; delete o.ev; return o; }
+  /* Qisqa yozuv: aralashgan taxta va har bir harakat. Shundan butun oʻyinni qayta tiklasa boʻladi (js/book.js) */
+  note(x) { if (this.rc !== undefined && !this.nr && this.ev && this.rc.length < 60000) this.rc += x; }
+  shuf(a) { return shuffle(a, this.rnd); }
+  ord(a) { let s = ''; for (const c of a) s += K36[c % 36]; return s; }
   emit(t, d) { if (this.ev) this.ev.push(Object.assign({ t }, d)); }
   active(i) { return !this.out[this.p[i].unit]; }
   get nActive() { let n = 0; for (let i = 0; i < this.p.length; i++) if (this.active(i)) n++; return n; }
@@ -36,7 +41,8 @@ class Game {
     this.round++; this.dir = 1; this.wild = null; this.pend = null; this.cover = false; this.drew = false;
     this.mk = null; this.p.forEach(q => { q.no = null; });
     this.unsaid = null; this.said = null; this.stuck = 0; this.coverN = 0; this.mv = (this.mv || 0) + 1; this.phase = 'play'; this.result = null;
-    this.deck = shuffle(Array.from({ length: this.o.packs * 36 }, (_, i) => i), this.rnd);
+    this.deck = this.shuf(Array.from({ length: this.o.packs * 36 }, (_, i) => i));
+    this.note((this.round > 1 ? '/' : '') + K36[this.starter % 36] + (this.starter > 35 ? K36[Math.floor(this.starter / 36)].toUpperCase() : '') + ':' + this.ord(this.deck) + ':');
     this.p.forEach((q, i) => { q.hand = this.active(i) ? this.deck.splice(-this.o.deal) : []; });
     this.pile = [this.deck.pop()];
     this.turn = this.starter; if (!this.active(this.turn)) this.turn = this.next(this.turn);
@@ -55,7 +61,7 @@ class Game {
     while (got.length < n) {
       if (!this.deck.length) {
         if (this.pile.length < 2) break;
-        const top = this.pile.pop(); this.deck = shuffle(this.pile, this.rnd); this.pile = [top]; this.emit('shuffle', {});
+        const top = this.pile.pop(); this.deck = this.shuf(this.pile); this.pile = [top]; { const z = this.nr; this.nr = 0; this.note('(' + this.ord(this.deck) + ')'); this.nr = z; } this.emit('shuffle', {});
       }
       const c = this.deck.pop(); this.p[i].hand.push(c); got.push(c);
     }
@@ -78,17 +84,17 @@ class Game {
   slip(i, c, L = this.legalCards(i)) {
     const x = c === null ? this.next(i) : this.after(i, c), q = this.p[i], one = (this.one(i, x) || c !== null && this.one(i, this.next(i))) && q.hand.length > 1;
     if (!one) return; if (!this.one(i, x)) { q.st = (q.st || 0) + 1; return; }                 // toʻxtatdi: aqlli yurish
-    const safe = L.some(k => k !== c && !this.one(i, this.after(i, k))); if (safe || !this.drew && !this.pend && !this.cover) return { i, x };
+    const safe = L.some(k => k !== c && !this.one(i, this.after(i, k))); if (safe || !this.drew && !this.pend && !this.cover) return { i, x, h: safe ? 1 : 0 };
     q.sd = (q.sd || 0) + 1;                                                                     // yerdan olib koʻrdi: hammasini qildi
   }
   /* Navbatidan tashqari yurish, olish yoki pas: 1 ta jarima karta, karta qoʻlda qoladi */
   early(i) {
-    if (this.phase !== 'play' || !this.active(i) || i === this.turn) return false;
+    if (this.phase !== 'play' || !this.active(i) || i === this.turn) return false; this.note('~' + i.toString(36) + ';');
     this.p[i].fl = (this.p[i].fl || 0) + 1; if (this.unsaid === i) this.unsaid = null; if (this.said === i) this.said = null; this.take(i, 1, 'early'); return true;
   }
   /* «1 ta qoldi»: 2 ta karta bilan oʻz navbatida (yurishdan oldin) yoki yurib boʻlib 1 ta qolganda. Yolgʻon boʻlsa: oʻz navbatida +2, navbatsiz +1 */
   say(i) {
-    if (this.phase !== 'play' || !this.active(i)) return false;
+    if (this.phase !== 'play' || !this.active(i)) return false; if (this.said === i || this.pre === i && i === this.turn && this.p[i].hand.length === 2) return true; this.note('!' + i.toString(36) + ';');
     if (i === this.turn && this.p[i].hand.length === 2 && this.legalCards(i).length) { if (this.pre !== i) { this.pre = i; this.emit('say', { i }); } return true; }
     if (this.p[i].hand.length !== 1) { this.emit('false', { i }); if (i === this.turn) this.foul(i, 'false'); else { this.p[i].fl = (this.p[i].fl || 0) + 1; this.take(i, 1, 'false'); } return false; }
     if (this.unsaid === i) this.unsaid = null; if (this.said === i) return true;
@@ -107,7 +113,9 @@ class Game {
   }
   /* Vaqt tugadi: jarima boʻlsa oladi. 8 yopilmagan boʻlsa, mos karta chiqquncha (15 tagacha) oladi va 8 yopiladi */
   timeout(i) {
-    if (this.phase !== 'play' || i !== this.turn) return { err: 'turn' };
+    if (this.phase !== 'play' || i !== this.turn) return { err: 'turn' }; this.note('*'); this.nr = 1; const r = this.late(i); this.nr = 0; return r;
+  }
+  late(i) {
     this.checkSaid(i); this.emit('time', { i }); this.mk = this.cover ? null : this.slip(i, null) || null;
     if (this.pend) { const n = this.pend.n; this.pend = null; this.take(i, n, 'pend'); } else if (this.cover) return this.closeEight(i);
     this.go(); return { ok: 1 };
@@ -132,7 +140,7 @@ class Game {
   }
   play(i, c, suit) {
     if (this.phase !== 'play' || i !== this.turn) return { err: 'turn' };
-    const ms = this.mk, h = this.p[i].hand, k = h.indexOf(c); if (k < 0) return { err: 'card' };
+    const ms = this.mk, h = this.p[i].hand, k = h.indexOf(c); if (k < 0) return { err: 'card' }; if (rankOf(c) === RQ && suit == null) suit = this.legal(c) && h.length > 1 ? this.bestSuitX(i, c) : 0; this.note(K36[c % 36] + (rankOf(c) === RQ ? 'ABCD'[suit] : ''));
     this.checkSaid(i);
     if (!this.legal(c)) {
       this.emit('wrong', { i, c }); this.foul(i, 'wrong');
@@ -163,7 +171,7 @@ class Game {
     return { ok: 1 };
   }
   draw(i) {
-    if (this.phase !== 'play' || i !== this.turn) return { err: 'turn' };
+    if (this.phase !== 'play' || i !== this.turn) return { err: 'turn' }; this.note('.');
     if (this.pend) {
       this.checkSaid(i); this.mk = this.slip(i, null) || null;
       const n = this.pend.n; this.pend = null; this.take(i, n, 'pend'); this.emit('skip', { i }); this.go(); return { ok: 1 };
@@ -180,6 +188,7 @@ class Game {
   /* Yerdan olib ham yura olmadi: qoʻlida shu tur, shu daraja va dama yoʻqligi hammaga maʼlum */
   lack(i) { const q = this.p[i], o = q.no && !q.no.u ? q.no : { s: 0, r: 0, u: 0 }; o.s |= 1 << this.suit; o.r |= 1 << RQ; if (this.wild === null) o.r |= 1 << rankOf(this.top); q.no = o; }
   pass(i) {
+    if (this.phase === 'play' && i === this.turn) this.note(',');
     if (this.phase !== 'play' || i !== this.turn || !this.drew || this.cover || this.pend) return { err: 'pass' };
     this.checkSaid(i); this.mk = this.slip(i, null) || null; this.emit('pass', { i }); this.go(); return { ok: 1 };
   }
@@ -199,13 +208,14 @@ class Game {
   }
   evFor(i) { return (this.ev || []).map(e => e.t === 'take' && e.i !== i ? { t: 'take', i: e.i, n: e.cards.length, why: e.why } : e); }
   bestSuit(i) { const n = [0, 0, 0, 0]; for (const c of this.p[i].hand) if (rankOf(c) !== RQ) n[suitOf(c)] += 1 + pointsOf(c) / 40; return n.indexOf(Math.max(...n)); }
+  bestSuitX(i, c) { const n = [0, 0, 0, 0]; for (const x of this.p[i].hand) if (x !== c && rankOf(x) !== RQ) n[suitOf(x)] += 1 + pointsOf(x) / 40; return n.indexOf(Math.max(...n)); }
   static settle(s) { return s === 108 ? 0 : s === 107 ? 54 : s; }
   endRound(w, c, ms = null) {
     const wu = this.p[w].unit, U = this.score.length, add = Array(U).fill(0), before = this.score.slice(), note = Array(U).fill(null);
     this.p.forEach((q, i) => { if (this.active(i) && q.unit !== wu) add[q.unit] += sum(q.hand); });
     /* Xato yurib raqibga yutqazib bergan: boshqalarning eng katta bittadan kartasi unga oʻtadi */
     let mist = null; if (ms && ms.x === w && this.active(ms.i)) {
-      const u = this.p[ms.i].unit, x = []; this.p[ms.i].ms = (this.p[ms.i].ms || 0) + 1;
+      const u = this.p[ms.i].unit, x = []; this.p[ms.i].ms = (this.p[ms.i].ms || 0) + 1; { const z = this.p[ms.i].gv ||= {}; z[w] = (z[w] || 0) + (ms.h ? 3 : 1); }
       this.p.forEach((q, i) => { if (!this.active(i) || q.unit === wu || q.unit === u || !q.hand.length) return; const k = q.hand.reduce((a, b) => pointsOf(b) > pointsOf(a) ? b : a), n = pointsOf(k); if (n) { add[q.unit] -= n; add[u] += n; x.push([i, k]); } });
       mist = { i: ms.i, x, n: x.reduce((a, y) => a + pointsOf(y[1]), 0) };
     }
@@ -222,6 +232,6 @@ class Game {
     this.emit('end', this.result);
   }
 }
-const api = { Game, suitOf, rankOf, pointsOf, isKS, sum, minPacks, shuffle, R6, R7, R8, R10, RQ, RK, RA };
+const api = { Game, K36, suitOf, rankOf, pointsOf, isKS, sum, minPacks, shuffle, R6, R7, R8, R10, RQ, RK, RA };
 if (typeof module !== 'undefined') module.exports = api; root.E108 = api;
 })(typeof self !== 'undefined' ? self : globalThis);

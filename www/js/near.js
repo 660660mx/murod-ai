@@ -16,7 +16,7 @@ function Host(cfg) {
   t.gone = p => { const x = s.seats.find(q => q.pid === p); if (!x) return; if (s.st === 'lobby') { s.seats.splice(s.seats.indexOf(x), 1); return t.push(); } x.on = false; next(); };
   const human = x => !x.bot && !x.quit && x.on;
   function next() {
-    clearTimeout(tm); due = 0; if (!g || s.st !== 'play') return t.push(); if (g.phase === 'over') { s.st = 'done'; for (const x of s.seats) x.more = false; return t.push(); } if (g.phase === 'roundEnd') { due = Date.now() + 7000; t.push(); tm = setTimeout(() => { g.deal(); next(); }, 7000); return; }
+    clearTimeout(tm); due = 0; if (!g || s.st !== 'play') return t.push(); if (g.phase === 'over') { s.st = 'done'; HONEST.log(g, s.seats, 'y'); for (const x of s.seats) x.more = false; return t.push(); } if (g.phase === 'roundEnd') { due = Date.now() + 7000; t.push(); tm = setTimeout(() => { g.deal(); next(); }, 7000); return; }
     const i = g.turn, x = s.seats[i]; if (human(x)) { if (mv !== g.mv) { mv = g.mv; t.ts = Date.now(); } due = t.ts + TURN; t.push(); tm = setTimeout(() => { g.timeout(i); next(); }, Math.max(50, due - Date.now())); return; }
     t.push(); let d = x.soft ? B.pace(g, i, x.iq) : 1100; if (g.unsaid !== null && human(s.seats[g.unsaid])) d = Math.max(d, 2600); tm = setTimeout(() => { if (x.soft) B.casual(g, i, x.k); else B.step(g, i, x.bot ? x.pct / 100 : .5, 30, 200); next(); }, d);
   }

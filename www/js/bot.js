@@ -81,7 +81,7 @@ function choose(g, i, skill = 0.55, rnd = Math.random, ms = 30, cap = 400, now =
 /* Odamning yurishi qanchalik toʻgʻri: 0..1. IQ uchun yigʻiladi (yurishdan OLDIN chaqiriladi) */
 function grade(g, i, a, c, s, dt) {
   if (g.phase !== 'play' || g.turn !== i || !['play', 'draw', 'pass'].includes(a)) return; const q = g.p[i], L = g.legalCards(i), add = v => { q.ac = (q.ac || 0) + v; q.an = (q.an || 0) + 1; if (dt > 0) q.tt = (q.tt || 0) + Math.min(3e4, dt); };
-  if (a === 'play' && !L.includes(c)) return add(0); const m = moves(g, i); if (m.length < 2) return; const b = quick(g, i, () => .5, 0); if (b.a !== 'play') return add(a === b.a ? 1 : a === 'play' ? .25 : .5); if (a !== 'play') return add(g.p.some((_, j) => g.one(i, j)) ? .6 : .35);
+  if (a === 'play' && !L.includes(c)) return add(0); const m = moves(g, i); if (m.length < 2) return; const b = quick(g, i, () => .5, 0); if (b.a !== 'play') return add(a === b.a ? 1 : a === 'play' ? .25 : .5); if (a !== 'play') { if (!g.p.some((_, j) => g.one(i, j))) q.wd = (q.wd || 0) + 1; return add(g.p.some((_, j) => g.one(i, j)) ? .6 : .35); }
   const V = L.map(x => value(g, i, x)), mx = Math.max(...V), mn = Math.min(...V), v = value(g, i, c); let k = c % 36 === b.c % 36 ? 1 : mx > mn ? Math.max(0, (v - mn) / (mx - mn)) : 1; if (rankOf(c) === RQ && s !== undefined && g.p[i].hand.length > 1 && !g.p[i].hand.some(x => x !== c && suitOf(x) === s) && g.p[i].hand.some(x => rankOf(x) !== RQ)) k *= .5;
   const x = g.next(i); if (g.p[x].unit !== q.unit && g.p[x].hand.length < 5 && rankOf(c) !== RQ && knows(g, x, c)) q.mm = (q.mm || 0) + 1; add(k);
 }
