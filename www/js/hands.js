@@ -66,7 +66,7 @@ function event(e) {
 }
 function drop(cancel) {
   const d = down; down = null; if (!d) return; d.e?.classList.remove('hnd'); $('#hnc')?.classList.remove('go'); if (d.card) { const e = $(`#hd [data-c="${d.card}"]`); if (e) e.style.transform = ''; } if (cancel || !cur) return; const dy = (cur.y - d.y) * H, dx = (cur.x - d.x) * W;
-  if (d.card !== undefined) { if (dy < -70) { const c = +d.card, wild = E108.rankOf(c) === 6 && !TABLE.V?.v?.pend && TABLE.V?.v?.hand.length > 1; if (!TABLE.mine()) return APP.toast(t('vcTurn')); if (wild) { TABLE.tap(c); if ($('#dlg').hidden) TABLE.tap(c); } else TABLE.play(c); HANDS.did = 'play'; } else if (Math.hypot(dx, dy) < 40) TABLE.tap(+d.card); return; }
+  if (d.card !== undefined) { if (dy < -70) { const c = +d.card, wild = TABLE.V?.v && TABLE.w(c) && !TABLE.V?.v?.pend && TABLE.V?.v?.hand.length > 1; if (!TABLE.mine()) return APP.toast(t('vcTurn')); if (wild) { TABLE.tap(c); if ($('#dlg').hidden) TABLE.tap(c); } else TABLE.play(c); HANDS.did = 'play'; } else if (Math.hypot(dx, dy) < 40) TABLE.tap(+d.card); return; }
   if (d.e && document.contains(d.e) && Math.hypot(dx, dy) < 60) { S.buzz(18); HANDS.did = 'tap'; if (d.e.matches('input')) d.e.focus(); d.e.click(); T0 = 0; }
 }
 /* ---------- koʻrinish ---------- */

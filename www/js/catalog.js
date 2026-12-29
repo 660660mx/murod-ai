@@ -57,6 +57,16 @@ const botStat = x => { const p = x.pct || 0, r = x.rank || 0, g = x.soft ? 30 + 
 /* Darajali botlar: IQ 0 dan 200+ gacha, har biri oʻz ismi bilan. 200 – «Yengilmas» */
 const LVN = ['Loqayd', 'Endi kelgan', 'Shoshqaloq', 'Xayolparast', 'Omadga ishongan', 'Havaskor', 'Choyxona mehmoni', 'Qiziquvchan', 'Sinchkov', 'Choʻrtkesar', 'Hisobdon', 'Ziyrak', 'Mergan', 'Ayyor tulki', 'Strateg', 'Grossmeyster', 'Bashoratchi', 'Sirdon', 'Daho', 'Afsona', 'Yengilmas'], LVA = [118, 143, 121, 150, 104, 156, 133, 161, 127, 172, 110, 165, 138, 178, 114, 182, 169, 186, 130, 188, 41];
 const lvOk = q => Number.isInteger(q) && q >= 0 && q <= 200 && q % 10 === 0, lvBot = (q, rnd = Math.random) => { const k = q / 10; return { name: LVN[k] + ' 🤖', av: String(LVA[k]), bot: true, lv: q, iq: q, pct: Math.round(q / 2), rank: Math.min(17, Math.round(q / 200 * 17)), rich: Math.round(2000 * Math.pow(10, q / 42) * (.7 + rnd() * .7)) }; };
+/* 300 ta yutuq: u – hisob, s – oʻyin statistikasi (tahlil), yn – Yengilmasni necha marta yenggan */
+function achv(u, s, yn) {
+  const c = s.c || {}, o = [], F = (e, k, v, L, x) => { for (const n of L) o.push({ e, k, v: v || 0, n, x }); }, q = u.mq || {};
+  F('🃏', 'games', u.games, [1, 10, 50, 100, 250, 500, 1000, 2000, 5000, 10000]); F('🏅', 'wins', u.wins, [1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000]); F('🔥', 'best', u.best, [2, 3, 5, 7, 10, 12, 15, 20, 25]); F('⏰', 'hours', Math.floor((u.ms || 0) / 36e4) / 10, [1, 5, 10, 25, 50, 100, 250]); F('💰', 'bit', u.bit, [25000, 50000, 100000, 500000, 1e6, 1e7, 1e8]); F('👸', 'qs', u.qs, [1, 5, 10, 25, 50, 100, 200, 500]); F('👥', 'ref', u.refn, [1, 3, 5, 10, 20, 50, 100]); F('🧠', 'iq', Math.round(u.iq || 0), [105, 110, 115, 120, 125, 130, 140, 150]); F('🎖', 'rank', u.rank, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  F('🎯', 'a90', c.a90, [1, 5, 10, 25, 50, 100, 250, 500]); F('💯', 'pf', s.pf, [1, 3, 5, 10, 25, 50, 100, 200]); F('🧼', 'nf', c.nf, [1, 5, 10, 25, 50, 100, 250, 500]); F('🤝', 'wt', c.wt, [1, 5, 10, 25, 50, 100, 250]); F('👨‍👩‍👧‍👦', 'w4', c.w4, [1, 5, 10, 25, 50, 100, 250]); F('🏆', 'wtour', c.w_tour, [1, 3, 5, 10, 25, 50, 100]); F('👑', 'wch', c.w_champ, [1, 3, 10]); F('⚡', 'wq', c.w_quick, [1, 10, 50, 100, 250, 500]); F('⏳', 'wl', c.w_long, [1, 3, 10, 25]);
+  for (let l = 0; l < 200; l += 10) F('🤖', 'lv', c['lv' + l], [1, 10], l); F('🌟', 'yn', yn, [1, 3, 10]);
+  [6, 7, 8, 9, 10, 11, 12, 13, 14].forEach((_, r) => F(['6️⃣', '7️⃣', '8️⃣', '9️⃣', '🔟', '🎩', '👸', '🤴', '🅰️'][r], 'k', c['k' + r], [10, 50, 100, 500, 1000, 5000], r)); F('🛑', 'st', c.st, [1, 10, 50, 100, 250, 500]); F('🫳', 'tk', c.tk, [50, 250, 1000, 5000]);
+  F('🥇', 'tacc', c.t_acc, [1, 5, 25, 50, 100]); F('💨', 'tfast', c.t_fast, [1, 5, 25, 50, 100]); F('🐘', 'tmem', c.t_mem, [1, 5, 25, 50, 100]); F('✨', 'tclean', c.t_clean, [1, 5, 25, 50, 100]); F('🌧', 'ul', s.ul, [1, 5, 10, 25, 50, 100]); F('📜', 'rl', c.rl, [1, 5, 10, 25]); F('🔎', 'd', s.d, [500, 2500, 10000]);
+  F('🧩', 'misn', u.misn, [1, 10, 25, 50, 100, 200, 400, 600, 800, 996]); F('🌍', 'cc', q.c, [5, 25, 50, 100, 150, 195]); F('🎁', 'gn', u.gn, [1, 5, 10, 25, 50, 100]); F('🔮', 'm3', q.b, [10, 50, 101]); return o;
+}
 const mixPct = rnd => 10 + Math.floor(rnd() * 19) * 5;
 /* Unvonlar: ball boʻyicha; mayordan yuqorisi faqat yulduzga */
 const RANKS = [['Oddiy askar', 0], ['Katta askar', 100], ['Kichik serjant', 300], ['Serjant', 700], ['Katta serjant', 1500], ['Starshina', 3000], ['Praporshik', 5000], ['Kichik leytenant', 8000], ['Leytenant', 12000], ['Katta leytenant', 18000], ['Kapitan', 27000], ['Mayor', 0, 150], ['Podpolkovnik', 0, 300], ['Polkovnik', 0, 600], ['General-mayor', 0, 1200], ['General-leytenant', 0, 2400], ['General-polkovnik', 0, 4500], ['Armiya generali', 0, 9000]];
@@ -87,6 +97,6 @@ const refSum = n => n <= 0 ? 0 : n === 1 ? 10000 : n === 2 ? 25000 : n === 3 ? 4
 const BOOST = { n: 200, s: 20, max: 1000 };    // kunlik reytingga ⭐ ball: 200 ball = 20 yulduz, kuniga koʻpi 1000
 const ECO = { start: 10000, free: 500, vip: 10000, org: 30, rate: 1000 };
 const SHARE = 1000;
-const api = { LVN, lvOk, lvBot, CC, MT, misP, misOkId, iqNext, MED, medals, misSum, botStat, SHARE, soft, avOk, avFree, AVF, AVM, PK, RX, RXP, GF, stOk, stF, MIS, MK, mis, misOk, ECO, AVT, EMO, bot, mixPct, RANKS, rankOf, RENT, ITEMS, SKU, feePct, PRIZE, DAILY, TASKS, refSum, BOOST };
+const api = { achv, LVN, lvOk, lvBot, CC, MT, misP, misOkId, iqNext, MED, medals, misSum, botStat, SHARE, soft, avOk, avFree, AVF, AVM, PK, RX, RXP, GF, stOk, stF, MIS, MK, mis, misOk, ECO, AVT, EMO, bot, mixPct, RANKS, rankOf, RENT, ITEMS, SKU, feePct, PRIZE, DAILY, TASKS, refSum, BOOST };
 if (typeof module !== 'undefined') module.exports = api; root.CAT = api;
 })(typeof self !== 'undefined' ? self : globalThis);

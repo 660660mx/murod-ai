@@ -133,8 +133,8 @@ function run(c) {
     case 'cy': return click(dq('[data-a="y"]')); case 'cn': return click(dq('[data-a="n"]'));
     case 'card': {
       if (m === 'suit') return click(dq(`[data-s="${c.s[0]}"]`)); const v = T.V?.v; if (!v || !T.mine()) return t('vcTurn'); const A = [...new Set(v.hand.filter(x => rankOf(x) === c.r).map(x => x % 36))]; let k = c.s.length ? A.find(x => suitOf(x) === c.s[0]) : A.length === 1 ? A[0] : undefined, w2 = c.s[1];
-      const lg = x => { const top = v.pile.at(-1); return v.pend ? v.pend.k === 7 ? rankOf(x) === 1 : x % 36 === 7 : rankOf(x) === 6 || v.wild === null && rankOf(x) === rankOf(top) || suitOf(x) === (v.wild ?? suitOf(top)); }, LG = A.filter(lg); if (k === undefined && !c.s.length && LG.length === 1) k = LG[0]; if (k === undefined && !c.s.length) return A.length ? t('vcWhich') : t('vcNo'); if (k === undefined && c.r === 6 && c.s.length === 1 && A.length === 1) { k = A[0]; w2 = c.s[0]; } if (k === undefined) return t('vcNo'); const id = v.hand.find(x => x % 36 === k);
-      if (rankOf(id) === 6 && w2 === undefined && !v.pend && v.hand.length > 1) { const e = $(`#hd [data-c="${id}"]`); if (!e) return false; T.tap(id); if (mode() !== 'suit') T.tap(id); return true; } T.play(id, w2); return true;
+      const pg = T.pg(), lg = x => pg.legal(x), LG = A.filter(lg); if (k === undefined && !c.s.length && LG.length === 1) k = LG[0]; if (k === undefined && !c.s.length) return A.length ? t('vcWhich') : t('vcNo'); if (k === undefined && c.r === 6 && c.s.length === 1 && A.length === 1) { k = A[0]; w2 = c.s[0]; } if (k === undefined) return t('vcNo'); const id = v.hand.find(x => x % 36 === k);
+      if (T.w(id) && w2 === undefined && !v.pend && v.hand.length > 1) { const e = $(`#hd [data-c="${id}"]`); if (!e) return false; T.tap(id); if (mode() !== 'suit') T.tap(id); return true; } T.play(id, w2); return true;
     }
     /* bir nechta karta: navbat oʻzida qolsa davom etadi (masalan 8 ustiga), xato boʻlsa oʻyin qoidasidagi jarima */
     case 'seq': (async () => {
@@ -144,7 +144,7 @@ function run(c) {
         if (!T.mine()) { bar(t(done ? 'vcSeqT' : 'vcTurn'), 0); break; } if (x.a) { T.act(x.a, { m: 1 }); done++; await new Promise(z => setTimeout(z, 750)); continue; }
         const H = T.V.v.hand, R = H.filter(k => rankOf(k) === x.r), U = [...new Set(R.map(k => k % 36))]; let id, w2 = x.w; if (x.s.length) id = R.find(k => suitOf(k) === x.s[0]); else if (U.length === 1) id = R[0]; else if (U.length) { const z = T.V.v, top = z.pile.at(-1), su = z.wild ?? suitOf(top); id = R.find(k => suitOf(k) === su) ?? R[0]; }
         if (id === undefined && x.r === 6 && x.s.length && U.length === 1) { id = R[0]; w2 ??= x.s[0]; } if (id === undefined) { bar(t('vcNo') + ': ' + say({ a: 'card', r: x.r, s: x.s }), 0); break; }
-        const n = H.length; if (rankOf(id) === 6 && w2 === undefined && !T.V.v.pend && n > 1) { T.tap(id); if (mode() !== 'suit') T.tap(id); done++; break; }
+        const n = H.length; if (T.w(id) && w2 === undefined && !T.V.v.pend && n > 1) { T.tap(id); if (mode() !== 'suit') T.tap(id); done++; break; }
         T.play(id, w2); if (!await wait(() => T.V?.v && !T.V.v.hand.includes(id))) break; done++; S.buzz(15); if (c.q.indexOf(x) < c.q.length - 1) await wait(() => T.mine() || T.V?.v?.phase !== 'play');
       }
       VOICE.seqN = done; regram();

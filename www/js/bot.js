@@ -103,15 +103,18 @@ function move(g, i, m, skill) {
   if (g.unsaid === i && Math.random() < .6 + .4 * skill) g.say(i); return r;
 }
 /* ---- Darajali botlar: IQ 0 dan 200+ gacha. 200 – «Yengilmas»: hamma kartani koʻradi, 1 ga 1 da unga eng qulay tarqatish tanlanadi (oʻyinchiga oldindan aytiladi) ---- */
-const LV = { 120: 60, 130: 120, 140: 200, 150: 300, 160: 420, 170: 560, 180: 720, 190: 900, 200: 900 };
+const LV = { 120: 60, 130: 120, 140: 200, 150: 300, 160: 420, 170: 560, 180: 720, 190: 900, 200: 1200 };
 function level(g, i, iq, rnd = Math.random, big = g.nActive > 4 ? .4 : 1) {
   const L = g.legalCards(i); if (iq >= 120) return search(g, i, rnd, 1e9, () => 0, Math.max(40, Math.round((LV[Math.min(200, iq)] || 60) * big)), iq >= 200);
   const e = iq >= 100 ? 0 : (100 - iq) / 115; if (L.length && !g.pend && !g.cover && !g.drew && rnd() < e * .3) return { a: 'draw' };
   if (L.length && rnd() < e) { const c = L[Math.floor(rnd() * L.length)]; return { a: 'play', c, s: g.w(c) ? Math.floor(rnd() * 4) : undefined }; } return quick(g, i, rnd, iq >= 110 ? 0 : 3 + (100 - iq) / 12);
 }
 function stepL(g, i, iq, m) { m ||= level(g, i, iq); const r = m.a === 'play' ? g.play(i, m.c, m.s) : m.a === 'draw' ? g.draw(i) : g.pass(i); if (g.unsaid === i && Math.random() < .45 + iq / 180) g.say(i); return r; }
-/* bir nechta tarqatishdan i ga eng qulayini tanlaydi */
-function favor(make, i, tries = 60, sims = 40, rnd = Math.random) { let b = null, bv = -1; for (let t = 0; t < tries && bv < .99; t++) { const g = make(); if (g.phase !== 'play') continue; let w = 0; for (let k = 0; k < sims; k++) { const s = copy(g); s.rnd = rnd; for (let n = 0; n < 300 && s.phase === 'play'; n++) apply(s, s.turn, quick(s, s.turn, rnd, 2)); if (s.result && s.result.unit === s.p[i].unit) w++; } if (w / sims > bv) { bv = w / sims; b = g; } } return b || make(); }
+/* bir nechta tarqatishdan i ga eng qulayini tanlaydi: avval tez elash, keyin eng yaxshisini qattiqroq tekshirish */
+function favor(make, i, tries = 80, sims = 40, rnd = Math.random) {
+  const run = (g, n, z) => { let w = 0; for (let k = 0; k < n; k++) { const s = copy(g); s.rnd = rnd; for (let m = 0; m < 300 && s.phase === 'play'; m++) apply(s, s.turn, quick(s, s.turn, rnd, s.turn === i ? 0 : z)); if (s.result && s.result.unit === s.p[i].unit) w++; } return w / n; };
+  let b = null, bv = -1; for (let t = 0; t < tries && bv < 1.99; t++) { const g = make(); if (g.phase !== 'play') continue; let v = run(g, 12, 2); if (v < .9) { if (v > bv) { bv = v; b = g; } continue; } v = run(g, sims, 3); if (v >= .97) v = 1 + run(g, 120, 1.5); if (v > bv) { bv = v; b = g; } } return b || make();
+}
 const api = { level, stepL, favor, copy, imagine, moves, grade, knows, choose, quick, search, apply, step, move, casual, pace, WT };
 if (typeof module !== 'undefined') module.exports = api; root.BOT108 = api;
 })(typeof self !== 'undefined' ? self : globalThis);

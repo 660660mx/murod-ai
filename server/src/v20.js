@@ -9,11 +9,12 @@ const DAY = 864e5, E = e => { throw { err: e }; }, C = globalThis.CAT, AN = glob
 const TX = { turn: ['Navbat sizda: {n}', 'Ваш ход: {n}', 'Your turn: {n}', '내 차례: {n}', 'Du bist am Zug: {n}'] };
 export function v20Schema(sql) {
   sql.exec(`CREATE TABLE IF NOT EXISTS ana(id TEXT PRIMARY KEY, j TEXT, x TEXT, tl TEXT, pub INT, t INT); CREATE INDEX IF NOT EXISTS an1 ON ana(pub, t); CREATE TABLE IF NOT EXISTS anu(uid TEXT, id TEXT, t INT, PRIMARY KEY(uid, id)); CREATE TABLE IF NOT EXISTS lng(id TEXT, uid TEXT, j TEXT, t INT, tn TEXT DEFAULT '', PRIMARY KEY(id, uid)); CREATE TABLE IF NOT EXISTS yeng(id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, t INT, an TEXT);`);
-  for (const x of ["s2 TEXT DEFAULT ''", 'acs REAL DEFAULT 0', 'acn INT DEFAULT 0', 'yt INT DEFAULT 0', 'yn INT DEFAULT 0', 'hx INT DEFAULT 0', "ac2 TEXT DEFAULT '{}'"]) try { sql.exec('ALTER TABLE users ADD COLUMN ' + x); } catch { }
+  for (const x of ["s2 TEXT DEFAULT ''", 'acs REAL DEFAULT 0', 'acn INT DEFAULT 0', 'yt INT DEFAULT 0', 'yn INT DEFAULT 0', 'hx INT DEFAULT 0', "gem TEXT DEFAULT ''", "ac2 TEXT DEFAULT '{}'"]) try { sql.exec('ALTER TABLE users ADD COLUMN ' + x); } catch { }
 }
 export function v20Install(Hub, API, ADM) {
   const P = Hub.prototype, pj = (s, d) => { try { return JSON.parse(s) || d; } catch { return d; } }, me = (h, id) => ({ me: h.pub(h.user(id), true) }), tell = (h, id) => h.send(id, { e: 'me', ...me(h, id) });
-  const pub = P.pub; P.pub = function (u, full) { const r = pub.call(this, u, full); if (u.yt > Date.now()) r.yt = 1; r.acc = u.acn >= 3 ? Math.round(u.acs * 10) / 10 : null; if (full) { r.hx = u.hx || 0; r.yn = u.yn || 0; } return r; };
+  const pub = P.pub; P.pub = function (u, full) { const r = pub.call(this, u, full); if (u.yt > Date.now()) r.yt = 1; r.acc = u.acn >= 3 ? Math.round(u.acs * 10) / 10 : null; if (full) { r.hx = u.hx || 0; r.yn = u.yn || 0; r.gem = u.gem || ''; } return r; };
+  API.gun = function (u) { this.q("UPDATE users SET gid=NULL,gem='' WHERE id=?", u.id); return me(this, u.id); };
   const c20 = P.c20 = function () { return { hx: 100, hxd: 30, hxe: 1, ...(this.conf().v20 || {}) }; };
   const cc = P.cconf; P.cconf = function (uid) { const c = cc.call(this, uid); c.v20 = this.c20(); return c; };
 

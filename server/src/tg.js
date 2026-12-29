@@ -5,7 +5,7 @@ import { tgFiles, FX } from './tgf.js';
 import { LL, LNM, N5, KD } from './tgx.js';
 import { G5, GCMD } from './tgg.js';
 import { enc, hex, rid, code, sha, str, int, day } from './util.js';
-const DAY = 864e5, MIN = 6e4, VER = 9, KB = 7, E = e => { throw { err: e }; }, C = globalThis.CAT, SUB = 2592000;
+const DAY = 864e5, MIN = 6e4, VER = 10, KB = 8, E = e => { throw { err: e }; }, C = globalThis.CAT, SUB = 2592000;
 /* Boshlangʻich narx, Telegram yulduzida. Admin paneldan oʻzgaradi */
 export const TGP = { stars_55: 50, stars_165: 150, stars_560: 500, stars_1900: 1500, stars_6800: 5000, stars_20000: 15000, stars_34000: 25000, vip_month: 250 };
 const LN = LL, li = l => { const k = LN.indexOf(String(l || 'uz').slice(0, 2)); return k < 0 ? 2 : k; }, OWN = 3, NAME = '108 (101) Card club';
@@ -31,8 +31,10 @@ const X = {
 };
 for (const [k, v] of Object.entries(KD)) { const a = k === 'link0' ? FX.link : X[k] || FX[k]; if (a.length === 3) a.push(...v); } Object.assign(N5, G5); Object.assign(X, N5);
 const CMD = [...GCMD, ['play', 'Oʻynash', 'Играть', 'Play', '플레이', 'Spielen'], ['app', 'Android ilova', 'Приложение для Android', 'Android app', 'Android 앱', 'Android-App'], ['devices', 'iPhone, Windows va Mac uchun', 'Для iPhone, Windows и Mac', 'For iPhone, Windows and Mac', 'iPhone·Windows·Mac용', 'Für iPhone, Windows und Mac'], ['video', 'Toʻliq qoʻllanma', 'Полная инструкция', 'Full guide', '전체 안내', 'Anleitung'], ['admin', 'Adminga yozish', 'Написать админу', 'Write to admin', '관리자에게 쓰기', 'Admin schreiben'], ['share', 'Doʻstlarga ulashish', 'Поделиться', 'Share', '공유', 'Teilen'], ['add', 'Guruh yoki kanalga qoʻshish', 'Добавить в группу или канал', 'Add to a group or channel', '그룹·채널에 추가', 'Zu Gruppe oder Kanal'], ['mybot', 'Oʻz botimni yaratish', 'Создать своего бота', 'Create my own bot', '내 봇 만들기', 'Eigener Bot'], ['top', 'Reyting', 'Рейтинг', 'Ranking', '순위', 'Rangliste'], ['gift', 'Kunlik sovgʻa', 'Подарок дня', 'Daily gift', '오늘의 선물', 'Tagesgeschenk'], ['rules', 'Qoidalar', 'Правила', 'Rules', '규칙', 'Regeln'], ['notify', 'Bildirishnoma', 'Уведомления', 'Notifications', '알림', 'Mitteilungen'], ['lang', 'Til', 'Язык', 'Language', '언어', 'Sprache'], ['paysupport', 'Toʻlov boʻyicha yordam', 'Помощь с оплатой', 'Payment help', '결제 도움말', 'Hilfe zur Zahlung'], ['terms', 'Shartlar', 'Условия', 'Terms', '약관', 'Bedingungen'], ['help', 'Yordam', 'Помощь', 'Help', '도움말', 'Hilfe']];
-const KEYS = { k_play: 'play', k_apk: 'app', k_dev: 'devices', k_vid: 'video', k_adm: 'admin', k_shr: 'share', k_add: 'add', k_own: 'mybot', k_lng: 'lang', k_ntf: 'notify', k_grp: 'guruh', k_me: 'profil', k_quiz: 'masala' }, KMAP = new Map(Object.entries(KEYS).flatMap(([k, c]) => N5[k].map(t => [t, c])));
-const fmt = n => String(n).replace(/\B(?=(\d{3})+$)/g, ' '), T = (k, l, o = {}) => (X[k][li(l)] ?? X[k][2]).replace(/\{(\w)\}/g, (_, a) => o[a] ?? '');
+const KEYS = { k_play: 'play', k_apk: 'app', k_dev: 'devices', k_vid: 'video', k_adm: 'admin', k_shr: 'share', k_add: 'add', k_own: 'mybot', k_lng: 'lang', k_ntf: 'notify', k_grp: 'guruh', k_me: 'profil', k_quiz: 'masala' }; export const KMAP = new Map(Object.entries(KEYS).flatMap(([k, c]) => N5[k].map(t => [t, c])));
+/* admin panelda yozilgan matnlar shu yerga tushadi */
+export const XT = Object.defineProperties({}, { has: { value: k => k in X }, list: { value: () => Object.entries(X).map(([k, v]) => ({ k, v })) } });
+const fmt = n => String(n).replace(/\B(?=(\d{3})+$)/g, ' '), T = (k, l, o = {}) => (XT[k]?.[LN[li(l)]] || (X[k][li(l)] ?? X[k][2])).replace(/\{(\w)\}/g, (_, a) => o[a] ?? '');
 const mac = async (k, s) => new Uint8Array(await crypto.subtle.sign('HMAC', await crypto.subtle.importKey('raw', typeof k === 'string' ? enc.encode(k) : k, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), enc.encode(s)));
 export const hookKey = async token => (await sha('hook:' + token)).slice(0, 48);
 
