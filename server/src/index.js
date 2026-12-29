@@ -20,7 +20,7 @@ export default {
       if (p.startsWith('/tg/hook/')) { if (req.method !== 'POST') return J({ err: 'yoʻq' }, 404); const r = await hub.tgHookB(p.slice(9).slice(0, 20), req.headers.get('x-telegram-bot-api-secret-token') || '', await req.json()); return r ? J(r) : J({ err: 'yoʻq' }, 404); }
       if (p === '/api/media' || p === '/api/store') return hub.fetch(req);
       if (p === '/api/ota') return J(await hub.otaMan((u.searchParams.get('v') || '').slice(0, 20), parseInt(u.searchParams.get('b'), 10) || 0, u.searchParams.get('p') === '1' ? 1 : 0));
-      if (p.startsWith('/o/')) return otaServe(hub, decodeURIComponent(p.slice(3)), u.origin);
+      if (p.startsWith('/o/')) { const q = decodeURIComponent(p.slice(3)); try { return await otaServe(hub, q, u.origin); } catch { await new Promise(r => setTimeout(r, 300)); return await otaServe(env.HUB.get(env.HUB.idFromName('hub')), q, u.origin); } }
       if (p === '/api/health') return J({ ok: 1 });
       if (p.startsWith('/api/') && req.method === 'POST') {
         const len = +req.headers.get('content-length') || 0; if (len > (p === '/api/admin' ? 5e6 : 200000)) return J({ err: 'big' }, 413);
