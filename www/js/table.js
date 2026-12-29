@@ -4,7 +4,7 @@
 'use strict';
 const $ = s => document.querySelector(s), { Game, rankOf, suitOf, sum } = E108, C = CARDS, S = STORE;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), fmt = n => { n = Math.round(n); return String(Math.abs(n)).replace(/\B(?=(\d{3})+$)/g, ' ').replace(/^/, n < 0 ? '−' : ''); };
-const short = n => n >= 1e6 ? (n / 1e6).toFixed(n < 1e7 ? 1 : 0) + ' mln' : n >= 1e4 ? Math.round(n / 1e3) + ' ming' : fmt(n);
+const AB = [['\u00a0ming', '\u00a0mln'], ['\u00a0тыс.', '\u00a0млн'], ['K', 'M'], ['K', 'M'], ['\u00a0Tsd.', '\u00a0Mio.']], ab = i => I18N.pick(AB)[i], short = n => n >= 1e6 ? (n / 1e6).toFixed(n < 1e7 ? 1 : 0) + ab(1) : n >= 1e4 ? Math.round(n / 1e3) + ab(0) : fmt(n);
 let V = null, D = null, up = null, busy = false, framed = '', endT, say = [], rtc = null, unread = 0;
 const v = () => V.v, me = () => V.me, seat = i => V.seats[i], name = i => i === me() && !V.wt ? (S.me.nick || t('you')) : seat(i)?.name || '';
 /* koʻrinayotgan holatdan qoida hisobi: karta vazifasi oʻyin sozlamasiga bogʻliq */
