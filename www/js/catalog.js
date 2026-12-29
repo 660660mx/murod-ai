@@ -54,6 +54,9 @@ const medals = s => MED.map(([e, k, L]) => ({ e, k, lv: L.filter(x => (s[k] || 0
 const misSum = (m, q) => (m || 0) + Object.keys(MT).reduce((a, k) => a + (q?.[k] || 0), 0);
 /* Bot «hisobi»: kuchiga mos oʻyinlar, ball, medallar */
 const botStat = x => { const p = x.pct || 0, r = x.rank || 0, g = x.soft ? 30 + p * 9 : Math.round(20 + p * p * .9); return { games: g, wins: Math.round(g * (x.soft ? p / 100 : .2 + p * .005)), best: Math.round(1 + p / 7), qs: Math.round(g / 30), mis: Math.round(p * p / 25), iq: x.iq || 80, ball: r < 11 ? RANKS[r][1] + 40 + p * 3 : 27000 + p * 900 }; };
+/* Darajali botlar: IQ 0 dan 200+ gacha, har biri oʻz ismi bilan. 200 – «Yengilmas» */
+const LVN = ['Loqayd', 'Endi kelgan', 'Shoshqaloq', 'Xayolparast', 'Omadga ishongan', 'Havaskor', 'Choyxona mehmoni', 'Qiziquvchan', 'Sinchkov', 'Choʻrtkesar', 'Hisobdon', 'Ziyrak', 'Mergan', 'Ayyor tulki', 'Strateg', 'Grossmeyster', 'Bashoratchi', 'Sirdon', 'Daho', 'Afsona', 'Yengilmas'], LVA = [118, 143, 121, 150, 104, 156, 133, 161, 127, 172, 110, 165, 138, 178, 114, 182, 169, 186, 130, 188, 41];
+const lvOk = q => Number.isInteger(q) && q >= 0 && q <= 200 && q % 10 === 0, lvBot = (q, rnd = Math.random) => { const k = q / 10; return { name: LVN[k] + ' 🤖', av: String(LVA[k]), bot: true, lv: q, iq: q, pct: Math.round(q / 2), rank: Math.min(17, Math.round(q / 200 * 17)), rich: Math.round(2000 * Math.pow(10, q / 42) * (.7 + rnd() * .7)) }; };
 const mixPct = rnd => 10 + Math.floor(rnd() * 19) * 5;
 /* Unvonlar: ball boʻyicha; mayordan yuqorisi faqat yulduzga */
 const RANKS = [['Oddiy askar', 0], ['Katta askar', 100], ['Kichik serjant', 300], ['Serjant', 700], ['Katta serjant', 1500], ['Starshina', 3000], ['Praporshik', 5000], ['Kichik leytenant', 8000], ['Leytenant', 12000], ['Katta leytenant', 18000], ['Kapitan', 27000], ['Mayor', 0, 150], ['Podpolkovnik', 0, 300], ['Polkovnik', 0, 600], ['General-mayor', 0, 1200], ['General-leytenant', 0, 2400], ['General-polkovnik', 0, 4500], ['Armiya generali', 0, 9000]];
@@ -84,6 +87,6 @@ const refSum = n => n <= 0 ? 0 : n === 1 ? 10000 : n === 2 ? 25000 : n === 3 ? 4
 const BOOST = { n: 200, s: 20, max: 1000 };    // kunlik reytingga ⭐ ball: 200 ball = 20 yulduz, kuniga koʻpi 1000
 const ECO = { start: 10000, free: 500, vip: 10000, org: 30, rate: 1000 };
 const SHARE = 1000;
-const api = { CC, MT, misP, misOkId, iqNext, MED, medals, misSum, botStat, SHARE, soft, avOk, avFree, AVF, AVM, PK, RX, RXP, GF, stOk, stF, MIS, MK, mis, misOk, ECO, AVT, EMO, bot, mixPct, RANKS, rankOf, RENT, ITEMS, SKU, feePct, PRIZE, DAILY, TASKS, refSum, BOOST };
+const api = { LVN, lvOk, lvBot, CC, MT, misP, misOkId, iqNext, MED, medals, misSum, botStat, SHARE, soft, avOk, avFree, AVF, AVM, PK, RX, RXP, GF, stOk, stF, MIS, MK, mis, misOk, ECO, AVT, EMO, bot, mixPct, RANKS, rankOf, RENT, ITEMS, SKU, feePct, PRIZE, DAILY, TASKS, refSum, BOOST };
 if (typeof module !== 'undefined') module.exports = api; root.CAT = api;
 })(typeof self !== 'undefined' ? self : globalThis);

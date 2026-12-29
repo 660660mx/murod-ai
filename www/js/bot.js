@@ -8,18 +8,19 @@ const { Game, suitOf, rankOf, pointsOf, isKS, shuffle, R6, R7, R8, RQ, RA } = E;
 /* Vaznlar botni oʻzi bilan minglab oʻyin oʻynatib topilgan (test/tune.js) */
 const WT = { pt: .5, same: 4, qLow: -5.1, qHi: -.6, eOk: 5.9, eNo: -20.7, sev: .1, sevD: 3, ks: -2, ksD: 6.6, six: 4.8, sixD: 1.7, ace: -5.6, aceD: 3.6, rep: 6.2, repNo: 4.2, rank: .3, ten: .3 };
 function value(g, i, c, W = WT) {                       // tez baho: qaysi karta foydaliroq
-  const h = g.p[i].hand, r = rankOf(c), s = suitOf(c), nx = g.p[g.next(i)], foe = nx.unit !== g.p[i].unit, sg = foe ? 1 : -1;
-  let same = 0, rk = 0; for (const x of h) if (x !== c && rankOf(x) !== RQ) { if (suitOf(x) === s) same++; if (rankOf(x) === r) rk++; }
+  const h = g.p[i].hand, [k, m] = g.fx(c), r = rankOf(c), s = suitOf(c), nx = g.p[g.next(i)], foe = nx.unit !== g.p[i].unit, sg = foe ? 1 : -1;
+  let same = 0, rk = 0; for (const x of h) if (x !== c && !g.w(x)) { if (suitOf(x) === s) same++; if (rankOf(x) === r) rk++; }
   const danger = foe ? Math.max(0, 4 - nx.hand.length) : 0;
-  let v = pointsOf(c) * W.pt + same * W.same + rk * W.rank;
-  if (r === RQ) v = h.length <= 2 ? W.qLow : W.qHi;
-  else if (r === R8) v += h.some(x => x !== c && (suitOf(x) === s || rankOf(x) === R8 || rankOf(x) === RQ)) ? W.eOk : W.eNo;
-  else if (r === R7) v += sg * W.sev + danger * W.sevD;
-  else if (isKS(c)) v += sg * W.ks + danger * W.ksD;
-  else if (r === R6) v += sg * W.six + danger * W.sixD;
-  else if (r === RA) v += sg * W.ace + danger * W.aceD;
-  else if (r === 4) v += W.ten;
-  if (g.nActive === 2 && (r === R6 || r === RA)) v += same ? W.rep : W.repNo;
+  let v = g.pt(c) * W.pt + same * W.same + rk * W.rank;
+  if (k === 4) v = h.length <= 2 ? W.qLow : W.qHi;
+  else if (k === 3) v += h.some(x => x !== c && (suitOf(x) === s || rankOf(x) === r || g.w(x))) ? W.eOk : W.eNo;
+  else if (k === 2 && m < 4) v += (sg * W.sev + danger * W.sevD) * (m < 3 ? 1 : 1.3);
+  else if (k === 2) v += sg * W.ks + danger * W.ksD;
+  else if (k === 1) v += sg * W.six + danger * W.sixD;
+  else if (k === 6) v += sg * W.ace + danger * W.aceD;
+  else if (k === 7) v += W.rep;
+  else if (k === 5) v += W.ten;
+  if (g.nActive === 2 && (k === 1 || k === 6)) v += same ? W.rep : W.repNo;
   return v;
 }
 /* raqibda shu karta ustiga tushadigan karta yoʻqligi maʼlummi (yerdan olib ham yura olmagan edi) */
@@ -30,14 +31,14 @@ function quick(g, i, rnd, noise, W) {
   for (const c of L) { let v = value(g, i, c, W) + (rnd() - 0.5) * noise, d = false; if (care) { const x = g.after(i, c); if (g.one(i, x)) { d = !knows(g, x, c); v -= d ? 60 : 8; } } if (v > bv) { bv = v; b = c; bad = d; } }
   /* raqibda 1 ta qoldi, toʻxtatadigan karta yoʻq: avval yerdan olib koʻradi, keyin kerak boʻlsa pas */
   if (bad && !g.pend && !g.cover) { if (!g.drew) return { a: 'draw' }; const x = g.next(i); if (g.one(i, x) && knows(g, x, null)) return { a: 'pass' }; }
-  return { a: 'play', c: b, s: rankOf(b) === RQ ? g.bestSuit(i) : undefined };
+  return { a: 'play', c: b, s: g.w(b) ? g.bestSuit(i) : undefined };
 }
 function apply(g, i, m) {
   const r = m.a === 'play' ? g.play(i, m.c, m.s) : m.a === 'draw' ? g.draw(i) : g.pass(i);
   if (g.unsaid !== null) g.say(g.unsaid); return r;
 }
 function imagine(g, i, rnd) {                   // koʻrinmagan kartalarni taqsimlash
-  const s = Object.create(Game.prototype); Object.assign(s, g); s.rnd = rnd; s.ev = null; s.unsaid = null;
+  const s = Object.create(Game.prototype); Object.assign(s, g); s.rnd = rnd; delete s.shuf; s.ev = null; s.unsaid = null;
   s.score = g.score.slice(); s.out = g.out.slice(); s.pend = g.pend && Object.assign({}, g.pend); s.pile = g.pile.slice();
   const hid = shuffle(g.deck.concat(...g.p.map((q, k) => k === i ? [] : q.hand)), rnd);
   s.p = g.p.map((q, k) => ({ unit: q.unit, hand: k === i ? q.hand.slice() : hid.splice(-q.hand.length || hid.length, q.hand.length), no: q.no && { ...q.no } }));
@@ -46,11 +47,11 @@ function imagine(g, i, rnd) {                   // koʻrinmagan kartalarni taqsi
 /* Qaysi yurishlar bor (bir xil kartalar bitta hisoblanadi) */
 function moves(g, i) {
   const M = [], h = g.p[i].hand, seen = new Set();
-  for (const c of h) if (g.legal(c) && !seen.has(c % 36)) { seen.add(c % 36); if (rankOf(c) === RQ && h.length > 1) { const n = [0, 0, 0, 0]; for (const x of h) if (rankOf(x) !== RQ) n[suitOf(x)]++; const any = n.some(x => x), d = g.bestSuit(i); for (let s = 0; s < 4; s++) if (n[s] || !any && s === d) M.push({ a: 'play', c, s, k: 'q' + c % 36 + s }); } else M.push({ a: 'play', c, k: 'p' + c % 36 }); }
+  for (const c of h) if (g.legal(c) && !seen.has(c % 36)) { seen.add(c % 36); if (g.w(c) && h.length > 1) { const n = [0, 0, 0, 0]; for (const x of h) if (!g.w(x)) n[suitOf(x)]++; const any = n.some(x => x), d = g.bestSuit(i); for (let s = 0; s < 4; s++) if (n[s] || !any && s === d) M.push({ a: 'play', c, s, k: 'q' + c % 36 + s }); } else M.push({ a: 'play', c, k: 'p' + c % 36 }); }
   if (g.pend) M.push({ a: 'draw', k: 'd' }); else if (g.cover) { if (!M.length) M.push({ a: 'draw', k: 'd' }); } else if (g.drew) M.push({ a: 'pass', k: 's' }); else M.push({ a: 'draw', k: 'd' });
   return M;
 }
-function copy(g) { const s = Object.assign(Object.create(Game.prototype), g); s.ev = null; s.score = g.score.slice(); s.out = g.out.slice(); s.pend = g.pend && Object.assign({}, g.pend); s.pile = g.pile.slice(); s.deck = g.deck.slice(); s.p = g.p.map(q => ({ unit: q.unit, hand: q.hand.slice(), no: q.no && { ...q.no } })); return s; }
+function copy(g) { const s = Object.assign(Object.create(Game.prototype), g); s.ev = null; delete s.shuf; s.score = g.score.slice(); s.out = g.out.slice(); s.pend = g.pend && Object.assign({}, g.pend); s.pile = g.pile.slice(); s.deck = g.deck.slice(); s.p = g.p.map(q => ({ unit: q.unit, hand: q.hand.slice(), no: q.no && { ...q.no } })); return s; }
 /* Daraxt boʻylab izlash (ISMCTS). open: hamma karta va yerdagi tartib maʼlum (faqat huquqi borlarga).
    cap: nechta oʻyin oʻynab koʻriladi (server soati oʻyin ichida yurmaydi, shuning uchun son bilan cheklanadi) */
 function search(g, i, rnd, ms, now, cap = 1500, open = false) {
@@ -73,7 +74,7 @@ function search(g, i, rnd, ms, now, cap = 1500, open = false) {
 }
 /* skill 0..1 */
 function choose(g, i, skill = 0.55, rnd = Math.random, ms = 30, cap = 400, now = () => performance.now()) {
-  if (rnd() > skill + 0.25) { const L = g.legalCards(i); if (L.length) { const c = L[Math.floor(rnd() * L.length)]; return { a: 'play', c, s: rankOf(c) === RQ ? Math.floor(rnd() * 4) : undefined }; } }
+  if (rnd() > skill + 0.25) { const L = g.legalCards(i); if (L.length) { const c = L[Math.floor(rnd() * L.length)]; return { a: 'play', c, s: g.w(c) ? Math.floor(rnd() * 4) : undefined }; } }
   if (skill >= 0.7 && g.nActive <= 10) return search(g, i, rnd, ms * (skill - 0.6) * 5, now, Math.ceil(cap * (skill - 0.6) * 2.5));
   return quick(g, i, rnd, (1 - skill) * 6);
 }
@@ -82,8 +83,8 @@ function choose(g, i, skill = 0.55, rnd = Math.random, ms = 30, cap = 400, now =
 function grade(g, i, a, c, s, dt) {
   if (g.phase !== 'play' || g.turn !== i || !['play', 'draw', 'pass'].includes(a)) return; const q = g.p[i], L = g.legalCards(i), add = v => { q.ac = (q.ac || 0) + v; q.an = (q.an || 0) + 1; if (dt > 0) q.tt = (q.tt || 0) + Math.min(3e4, dt); };
   if (a === 'play' && !L.includes(c)) return add(0); const m = moves(g, i); if (m.length < 2) return; const b = quick(g, i, () => .5, 0); if (b.a !== 'play') return add(a === b.a ? 1 : a === 'play' ? .25 : .5); if (a !== 'play') { if (!g.p.some((_, j) => g.one(i, j))) q.wd = (q.wd || 0) + 1; return add(g.p.some((_, j) => g.one(i, j)) ? .6 : .35); }
-  const V = L.map(x => value(g, i, x)), mx = Math.max(...V), mn = Math.min(...V), v = value(g, i, c); let k = c % 36 === b.c % 36 ? 1 : mx > mn ? Math.max(0, (v - mn) / (mx - mn)) : 1; if (rankOf(c) === RQ && s !== undefined && g.p[i].hand.length > 1 && !g.p[i].hand.some(x => x !== c && suitOf(x) === s) && g.p[i].hand.some(x => rankOf(x) !== RQ)) k *= .5;
-  const x = g.next(i); if (g.p[x].unit !== q.unit && g.p[x].hand.length < 5 && rankOf(c) !== RQ && knows(g, x, c)) q.mm = (q.mm || 0) + 1; add(k);
+  const V = L.map(x => value(g, i, x)), mx = Math.max(...V), mn = Math.min(...V), v = value(g, i, c); let k = c % 36 === b.c % 36 ? 1 : mx > mn ? Math.max(0, (v - mn) / (mx - mn)) : 1; if (g.w(c) && s !== undefined && g.p[i].hand.length > 1 && !g.p[i].hand.some(x => x !== c && suitOf(x) === s) && g.p[i].hand.some(x => !g.w(x))) k *= .5;
+  const x = g.next(i); if (g.p[x].unit !== q.unit && g.p[x].hand.length < 5 && !g.w(c) && knows(g, x, c)) q.mm = (q.mm || 0) + 1; add(k);
 }
 function step(g, i, skill, ms, cap) {
   const m = choose(g, i, skill, Math.random, ms, cap); return move(g, i, m, skill);
@@ -92,7 +93,7 @@ function step(g, i, skill, ms, cap) {
 function casual(g, i, k = .35) {
   const L = g.legalCards(i); let m;
   if (!g.pend && !g.cover && !g.drew && L.length && Math.random() < .16 * (1 - k)) m = { a: 'draw' };
-  else if (L.length && Math.random() > k) { const c = L[Math.floor(Math.random() * L.length)]; m = { a: 'play', c, s: rankOf(c) === RQ ? Math.floor(Math.random() * 4) : undefined }; } else m = quick(g, i, Math.random, 9);
+  else if (L.length && Math.random() > k) { const c = L[Math.floor(Math.random() * L.length)]; m = { a: 'play', c, s: g.w(c) ? Math.floor(Math.random() * 4) : undefined }; } else m = quick(g, i, Math.random, 9);
   const r = m.a === 'play' ? g.play(i, m.c, m.s) : m.a === 'draw' ? g.draw(i) : g.pass(i); if (g.unsaid === i && Math.random() < .72 + .2 * k) g.say(i); return r;
 }
 /* Oʻylash vaqti, ms: karta koʻp yoki tanlov qiyin boʻlsa uzoqroq */
@@ -101,6 +102,16 @@ function move(g, i, m, skill) {
   const r = m.a === 'play' ? g.play(i, m.c, m.s) : m.a === 'draw' ? g.draw(i) : g.pass(i);
   if (g.unsaid === i && Math.random() < .6 + .4 * skill) g.say(i); return r;
 }
-const api = { moves, grade, knows, choose, quick, search, apply, step, move, casual, pace, WT };
+/* ---- Darajali botlar: IQ 0 dan 200+ gacha. 200 – «Yengilmas»: hamma kartani koʻradi, 1 ga 1 da unga eng qulay tarqatish tanlanadi (oʻyinchiga oldindan aytiladi) ---- */
+const LV = { 120: 60, 130: 120, 140: 200, 150: 300, 160: 420, 170: 560, 180: 720, 190: 900, 200: 900 };
+function level(g, i, iq, rnd = Math.random, big = g.nActive > 4 ? .4 : 1) {
+  const L = g.legalCards(i); if (iq >= 120) return search(g, i, rnd, 1e9, () => 0, Math.max(40, Math.round((LV[Math.min(200, iq)] || 60) * big)), iq >= 200);
+  const e = iq >= 100 ? 0 : (100 - iq) / 115; if (L.length && !g.pend && !g.cover && !g.drew && rnd() < e * .3) return { a: 'draw' };
+  if (L.length && rnd() < e) { const c = L[Math.floor(rnd() * L.length)]; return { a: 'play', c, s: g.w(c) ? Math.floor(rnd() * 4) : undefined }; } return quick(g, i, rnd, iq >= 110 ? 0 : 3 + (100 - iq) / 12);
+}
+function stepL(g, i, iq, m) { m ||= level(g, i, iq); const r = m.a === 'play' ? g.play(i, m.c, m.s) : m.a === 'draw' ? g.draw(i) : g.pass(i); if (g.unsaid === i && Math.random() < .45 + iq / 180) g.say(i); return r; }
+/* bir nechta tarqatishdan i ga eng qulayini tanlaydi */
+function favor(make, i, tries = 60, sims = 40, rnd = Math.random) { let b = null, bv = -1; for (let t = 0; t < tries && bv < .99; t++) { const g = make(); if (g.phase !== 'play') continue; let w = 0; for (let k = 0; k < sims; k++) { const s = copy(g); s.rnd = rnd; for (let n = 0; n < 300 && s.phase === 'play'; n++) apply(s, s.turn, quick(s, s.turn, rnd, 2)); if (s.result && s.result.unit === s.p[i].unit) w++; } if (w / sims > bv) { bv = w / sims; b = g; } } return b || make(); }
+const api = { level, stepL, favor, copy, imagine, moves, grade, knows, choose, quick, search, apply, step, move, casual, pace, WT };
 if (typeof module !== 'undefined') module.exports = api; root.BOT108 = api;
 })(typeof self !== 'undefined' ? self : globalThis);
