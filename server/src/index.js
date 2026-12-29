@@ -9,6 +9,15 @@ export { Hub } from './hub.js';
 export { Table } from './table.js';
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization,content-type,x-name', 'access-control-allow-methods': 'GET,POST,OPTIONS' };
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', ...cors } });
+let man = null;
+async function guide(req, env, l, x) {
+  man ||= await (await env.ASSETS.fetch('http://x/fayl/m.json')).json(); const f = man.gid?.[l]; if (!f) return new Response('yoʻq', { status: 404 }); const C = { 'access-control-allow-origin': '*', 'cache-control': 'public,max-age=86400' };
+  if (x === 'jpg') { const r = await env.ASSETS.fetch('http://x/fayl/' + f.th[0]); return new Response(r.body, { headers: { ...C, 'content-type': 'image/jpeg' } }); }
+  const H = { ...C, 'content-type': 'video/mp4', 'accept-ranges': 'bytes', etag: `"${f.h}"` }, q = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get('range') || ''); let a = 0, b = f.s - 1; if (q) { if (q[1] === '') { a = Math.max(0, f.s - +q[2]); } else { a = +q[1]; if (q[2]) b = Math.min(b, +q[2]); } if (a > b || a >= f.s) return new Response(null, { status: 416, headers: { 'content-range': 'bytes */' + f.s } }); b = Math.min(b, a + 5e6 - 1); }
+  if (req.method === 'HEAD') return new Response(null, { headers: { ...H, 'content-length': String(f.s) } }); const L = []; let o = 0; for (const [n, s] of f.p) { if (o <= b && o + s > a) L.push([n, Math.max(0, a - o), Math.min(s, b - o + 1)]); o += s; }
+  const { readable, writable } = new FixedLengthStream(b - a + 1); (async () => { const w = writable.getWriter(); for (const [n, i, j] of L) { const d = new Uint8Array(await (await env.ASSETS.fetch('http://x/fayl/' + n)).arrayBuffer()); await w.write(i || j < d.length ? d.subarray(i, j) : d); } await w.close(); })().catch(() => writable.abort().catch(() => { }));
+  return new Response(readable, { status: q ? 206 : 200, headers: { ...H, 'content-length': String(b - a + 1), ...(q ? { 'content-range': `bytes ${a}-${b}/${f.s}` } : {}) } });
+}
 export default {
   async fetch(req, env, ctx) {
     const u = new URL(req.url), p = u.pathname, hub = env.HUB.get(env.HUB.idFromName('hub'));
@@ -39,6 +48,8 @@ export default {
       if (p === '/.well-known/assetlinks.json') return new Response(JSON.stringify((env.CERT_SHA256 || '').split(',').map(x => x.trim()).filter(Boolean).length ? [{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: env.ANDROID_PACKAGE, sha256_cert_fingerprints: env.CERT_SHA256.split(',').map(x => x.trim()) } }] : []), { headers: { 'content-type': 'application/json' } });
       if (p === '/ilova.apk' || p === '/ilova.exe') { const a = await apkFile(env, p.slice(7)); if (!a) return J({ err: 'yoʻq' }, 404); ctx.waitUntil(a.go); return a.res; }
       if (p === '/safety' || p === '/privacy' || p === '/delete-account') return new Response(page(p), { headers: { 'content-type': 'text/html;charset=utf-8' } });
+      /* toʻliq qoʻllanma videosi: boʻlaklardan yigʻiladi, istagan joyidan koʻrsa boʻladi */
+      { const m = /^\/qollanma\/(uz|ru|en)\.(mp4|jpg)$/.exec(p); if (m) return guide(req, env, m[1], m[2]); }
       return env.ASSETS.fetch(req);
     } catch (e) { console.error(e.stack || e); return J({ err: 'server' }, 500); }
   }

@@ -16,7 +16,7 @@ export function v20Install(Hub, API, ADM) {
   const pub = P.pub; P.pub = function (u, full) { const r = pub.call(this, u, full); if (u.yt > Date.now()) r.yt = 1; r.acc = u.acn >= 3 ? Math.round(u.acs * 10) / 10 : null; if (full) { r.hx = u.hx || 0; r.yn = u.yn || 0; r.gem = u.gem || ''; } return r; };
   API.gun = function (u) { this.q("UPDATE users SET gid=NULL,gem='' WHERE id=?", u.id); return me(this, u.id); };
   const c20 = P.c20 = function () { return { hx: 100, hxd: 30, hxe: 1, ...(this.conf().v20 || {}) }; };
-  const cc = P.cconf; P.cconf = function (uid) { const c = cc.call(this, uid); c.v20 = this.c20(); return c; };
+  const cc = P.cconf; P.cconf = function (uid) { const c = cc.call(this, uid); c.v20 = this.c20(); c.gdv = 1; return c; };
 
   /* ---- stol ochishdagi yangi imkoniyatlar ---- */
   P.mk20 = function (u, d, c) {

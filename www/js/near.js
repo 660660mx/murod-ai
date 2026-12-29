@@ -40,7 +40,7 @@ function sock() {
   const o = { readyState: 0, onopen: null, onmessage: null, onclose: null, got(x) { o.onmessage?.({ data: x }); }, send(x) { if (role === 'host') { const d = JSON.parse(x); queueMicrotask(() => T?.msg('me', d)); } else if (hub) PL()?.send({ ids: [hub], x }).catch(() => { }); }, close() { if (o.readyState === 3) return; o.readyState = 3; if (ws === o) { ws = null; stop(); } } };
   ws = o; setTimeout(() => { o.readyState = 1; o.onopen?.(); if (role === 'host') T.sit('me', my()); else o.send(JSON.stringify({ hi: my() })); }, 30); return o;
 }
-const table = N.table; N.table = id => id === 'bt' ? sock() : table(id);
+const table = N.table; N.table = (id, q) => id === 'bt' ? sock() : table(id, q);
 /* ---------- 3. Telefonlar topishishi ---------- */
 function on(e) {
   if (role === 'host') { if (e.t === 'in') peers.set(e.id, 1); if (e.t === 'out') { peers.delete(e.id); T?.gone(e.id); } if (e.t === 'msg') { let d; try { d = JSON.parse(e.x); } catch { return; } if (d.hi) { if (T && d.hi.id) T.sit(e.id, d.hi); } else T?.msg(e.id, d); } return; }

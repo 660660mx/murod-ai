@@ -62,6 +62,28 @@ Object.assign(I18N.D, {
   A_gn: ["{n} ta sovgʻa olish", "Получить подарков: {n}", "Receive {n} gifts", "선물 {n}개 받기", "{n} Geschenke erhalten"],
   A_m3: ["Botlar missiyasi: {n}-bosqich", "Миссия ботов: этап {n}", "Bot mission: stage {n}", "봇 미션 {n}단계", "Bot-Mission: Stufe {n}"]
 });
+Object.assign(I18N.D, {
+  eaT: ["Bit yigʻish", "Заработать bit", "Earn bit", "bit 모으기", "bit verdienen"],
+  eaS: ["Doʻst chaqiring, guruhga qoʻshing, video qiling", "Зовите друзей, добавляйте в группы, снимайте видео", "Invite friends, add groups, make videos", "친구 초대, 그룹 추가, 영상 제작", "Freunde einladen, Gruppen, Videos"],
+  ea1: ["Doʻst chaqirish", "Пригласить друзей", "Invite friends", "친구 초대", "Freunde einladen"],
+  ea1s: ["Havolangiz orqali kirgan har bir odam uchun {n} soʻm(bit)", "{n} сум(bit) за каждого по вашей ссылке", "{n} soʻm(bit) for everyone who joins through your link", "내 링크로 가입한 사람마다 {n} 솜(bit)", "{n} Soʻm(bit) für jeden über deinen Link"],
+  ea2: ["Botni guruh yoki kanalga qoʻshish", "Добавить бота в группу или канал", "Add the bot to a group or channel", "그룹·채널에 봇 추가", "Bot zu Gruppe oder Kanal hinzufügen"],
+  ea2s: ["Har 24 soatda {n} soʻm(bit). Kamida {m} kishi boʻlsin, {x} tagacha joy.", "{n} сум(bit) каждые 24 часа. От {m} человек, до {x} мест.", "{n} soʻm(bit) every 24 hours. At least {m} people, up to {x} places.", "24시간마다 {n} 솜(bit). 최소 {m}명, 최대 {x}곳.", "{n} Soʻm(bit) alle 24 Stunden. Ab {m} Leuten, bis zu {x} Orte."],
+  ea3: ["Video yoki post uchun mukofot", "Награда за видео или пост", "Reward for a video or post", "영상·게시물 보상", "Prämie für Video oder Beitrag"],
+  ea3s: ["Instagram, YouTube yoki TikTokda oʻyin haqida video qiling va havolasini yuboring. Admin koʻrib, koʻrishlar soniga qarab mukofot beradi.", "Снимите видео об игре для Instagram, YouTube или TikTok и пришлите ссылку. Админ проверит и наградит по просмотрам.", "Make a video about the game for Instagram, YouTube or TikTok and send the link. An admin checks it and rewards you by views.", "인스타그램, 유튜브, 틱톡에 게임 영상을 올리고 링크를 보내세요. 관리자가 확인 후 조회수에 따라 보상합니다.", "Mach ein Video über das Spiel für Instagram, YouTube oder TikTok und schick den Link. Ein Admin prüft es und belohnt nach Aufrufen."],
+  eaV: ["koʻrish", "просмотров", "views", "조회", "Aufrufe"],
+  eaL: ["Video havolasi", "Ссылка на видео", "Video link", "영상 링크", "Video-Link"],
+  eaN: ["Bu oʻyin puli: turnir, doʻkon va sovgʻalar uchun. Haqiqiy pulga almashmaydi.", "Это игровые деньги: для турниров, магазина и подарков. На реальные не меняются.", "This is play money for tournaments, the shop and gifts. It cannot be exchanged for real money.", "토너먼트, 상점, 선물용 게임 머니입니다. 현금으로 바꿀 수 없습니다.", "Das ist Spielgeld für Turniere, Shop und Geschenke. Kein Umtausch in echtes Geld."],
+  eaX: ["Jami yigʻilgan", "Всего заработано", "Total earned", "총 획득", "Insgesamt verdient"],
+  eaP: ["Kelgan odamlar", "Пришло людей", "People joined", "가입한 사람", "Gekommene Leute"],
+  md_yangi: ["tekshirilmoqda", "на проверке", "being checked", "확인 중", "wird geprüft"],
+  md_olindi: ["mukofotlandi", "награждено", "rewarded", "보상됨", "belohnt"],
+  md_rad: ["qabul qilinmadi", "не принято", "not accepted", "거절됨", "abgelehnt"],
+  eMedh: ["Faqat Instagram, YouTube yoki TikTok havolasi", "Только ссылка Instagram, YouTube или TikTok", "Only Instagram, YouTube or TikTok links", "인스타그램, 유튜브, 틱톡 링크만", "Nur Links von Instagram, YouTube oder TikTok"],
+  eBorm: ["Bu havola oldin yuborilgan", "Эта ссылка уже отправлена", "This link was already sent", "이미 보낸 링크입니다", "Dieser Link wurde schon gesendet"],
+  eaB: ["Oʻz botingiz", "Свой бот", "Your own bot", "내 봇", "Dein eigener Bot"],
+  eaBs: ["Botingiz orqali sotilgan yulduzlarning {n}% i sizniki. Botda «Oʻz botim» tugmasini bosing.", "{n}% звёзд, купленных через вашего бота, ваши. В боте нажмите «Свой бот».", "{n}% of stars sold through your bot are yours. Tap “My bot” in the bot.", "내 봇에서 판매된 별의 {n}%는 당신 몫입니다. 봇에서 “내 봇”을 누르세요.", "{n} % der über deinen Bot verkauften Sterne gehören dir. Tippe im Bot auf „Mein Bot“."]
+});
 /* Botlar gapi: kalit → variantlar → [uz, ru, en, ko, de] */
 self.GAPS = {
   hi: [['Salom! Boshladikmi?', 'Привет! Начнём?', 'Hi! Shall we start?', '안녕하세요! 시작할까요?', 'Hallo! Fangen wir an?'], ['Assalomu alaykum, omad!', 'Здравствуйте, удачи!', 'Hello, good luck!', '안녕하세요, 행운을 빌어요!', 'Hallo, viel Glück!'], ['Bugun kayfiyatim zoʻr, ehtiyot boʻling', 'У меня отличное настроение, берегитесь', 'I am in great mood, watch out', '오늘 컨디션 최고예요, 조심하세요', 'Ich bin gut drauf, Vorsicht'], ['Qani, kim kuchli ekan', 'Посмотрим, кто сильнее', "Let's see who is stronger", '누가 센지 봅시다', 'Mal sehen, wer stärker ist'], ['Choy damlab qoʻydim, oʻynaymiz', 'Чай готов, играем', 'Tea is ready, let us play', '차도 준비됐고, 시작해요', 'Der Tee ist fertig, los geht’s'], ['Yaxshi karta kelsin hammaga', 'Всем хороших карт', 'Good cards to everyone', '모두 좋은 패 받으세요', 'Gute Karten für alle']],
