@@ -40,3 +40,8 @@ Sinov 1.3: 29 qoida, 45 server, 7 Google (soxta server), 4 telefonli ekran sinov
 1 ovoz: xatoni tushunadi, 1500+ ibora | 2 kamida 20 gap bilan oʻrgatish, egasini tanish | 3 qoʻngʻiroq paytida ovoz | 4 hisob ustiga bosilsa sovgʻa, unvon | 5 VIP + maslahat: raqib kartasi ochiq (tikishsiz) | 6 «1 ta qoldi» xatosi qoidasi | 7–9 Game IQ, botlar daftarchasi, reyting | 10–13 missiyalar: 101 bot, 195 davlat, 2x2 va 4x4 (200 bosqich) | 14–18, 22 Telegram guruh, kanal, turnir, mukofot, buyruqlar | 19 qoʻl bilan boshqarish | 20 yonma-yon (Nearby) | 21 admin panel | 23 tezlik | 24 oʻyinlar daftari (`www/js/book.js`, `server/src/v17.js`) | 25 yon bosish, «qallob», joylashuv (`www/js/honest.js`)
 - Sinovlar: `rules, book, honest, tgg, tg` (.js), `ui17, admin17, voice16, hands, near, perf` (.py)
 - Yon bosish chegarasi taqlid qilingan 16 000 oʻyinda oʻlchangan: kuchli halol oʻyinchi 0%, boshlovchi 1–10%, ataylab yurmaydigan 85–91%. Kuniga 5 ta VA oʻyinlarining 30% i shubhali boʻlsagina belgi
+
+## 1.7 (29-dekabr)
+T1 bosh sahifa tugmalari paneldan | T2 APK siz yangilanish (`server/src/ota.js`, `www/js/ota.js`, capgo updater) | T3 koʻrinish, matn, rang, eʼlon, mukofot (`ui.js`) | T4 kimga va qachon, ommaviy amal | T5 sinov, orqaga qaytarish | T6–T8 Ombor (`ombor.js`) | T9 reyting, «Boylar» | T10 onlayn/oflayn tartibi | T11 ochiq oʻyin havolasi guruhga (`v18.js`) | T12 yashirin guruh | T13 QR, bitta Wi-Fi (`Lan.java`)
+- Sinovlar: `v18.js` (tgup), `v19.js`, `server.js` (10 daqiqa), `panel18.py`, `otam.py`, `qr.py`, `near.py`
+- Kod oʻzgarsa: push yetarli, telefonlar oʻzi oladi. APK faqat ichki (Java, ruxsat, plagin) oʻzgarsa kerak
