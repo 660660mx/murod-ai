@@ -26,6 +26,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 /** Bitta Wi-Fi (yoki telefon tarqatgan hotspot) ichida oʻyin: internet kerak emas. Android'ga bogʻliq emas, oddiy Java'da ham sinaladi. */
 class Lan {
     interface Cb { void ev(String t, String id, String k, String v); }
+    /** Android: internetsiz Wi-Fi (doʻst hotspoti) boʻlsa ham aynan Wi-Fi orqali chiqish uchun. Aks holda telefon mobil internetga yoʻllab yuboradi */
+    interface Net { boolean bind(Socket s); boolean bind(DatagramSocket s); }
+    volatile Net net;
     static final int PORT = 41108, UDP = 41109, MAX = 12, LINE = 64000;
     private final Cb cb; private final int udp;
     private final Map<String, Peer> peers = new ConcurrentHashMap<>();
@@ -59,7 +62,7 @@ class Lan {
 
     /* ---------- mehmon ---------- */
     void find() {
-        quiet(); final DatagramSocket d; try { d = new DatagramSocket(); d.setBroadcast(true); } catch (IOException e) { return; } ask = d;
+        quiet(); final DatagramSocket d; try { d = new DatagramSocket(); if (net != null) net.bind(d); d.setBroadcast(true); } catch (IOException e) { return; } ask = d;
         run("seek", () -> { byte[] q = "108?".getBytes(StandardCharsets.UTF_8); while (!d.isClosed()) { for (InetAddress a : casts()) try { d.send(new DatagramPacket(q, q.length, a, udp)); } catch (IOException e) { /* bu tarmoqda boʻlmadi */ } try { Thread.sleep(1500); } catch (InterruptedException e) { return; } } });
         run("hear", () -> { byte[] b = new byte[300]; while (!d.isClosed()) try { DatagramPacket p = new DatagramPacket(b, b.length); d.receive(p); String x = new String(p.getData(), 0, p.getLength(), StandardCharsets.UTF_8); if (!x.startsWith("108!")) continue; String[] f = x.substring(4).split("\\|", 3); if (f.length == 3) cb.ev("see", "lan:" + p.getAddress().getHostAddress() + ":" + Integer.parseInt(f[0]) + ":" + f[1], "n", f[2]); } catch (IOException | NumberFormatException e) { if (d.isClosed()) return; } });
     }
@@ -68,7 +71,7 @@ class Lan {
     }
     /** id: lan:IP:PORT:KALIT */
     void join(String id, String me) {
-        run("join", () -> { String[] f = id.split(":", 4); Socket c = new Socket(); try { InetAddress a = InetAddress.getByName(f[1].matches("[0-9.]+") ? f[1] : "0.0.0.0"); if (!a.isSiteLocalAddress() && !a.isLoopbackAddress()) throw new IOException("mahalliy emas"); c.connect(new InetSocketAddress(a, Integer.parseInt(f[2])), 4500); c.setSoTimeout(6000); Peer p = new Peer(c, id); p.write("J|" + f[3] + "|" + clean(me)); if (!"Y".equals(p.line())) throw new IOException("kalit"); live(p, ""); } catch (Exception e) { shut(c); cb.ev("fail", id, null, null); } });
+        run("join", () -> { String[] f = id.split(":", 4); Socket c = new Socket(); final Net w = net; boolean tied = w != null && w.bind(c); try { InetAddress a = InetAddress.getByName(f[1].matches("[0-9.]+") ? f[1] : "0.0.0.0"); if (!a.isSiteLocalAddress() && !a.isLoopbackAddress()) throw new IOException("mahalliy emas"); InetSocketAddress to = new InetSocketAddress(a, Integer.parseInt(f[2])); try { c.connect(to, 4500); } catch (IOException e) { if (!tied) throw e; shut(c); c = new Socket(); c.connect(to, 4500); } c.setSoTimeout(6000); Peer p = new Peer(c, id); p.write("J|" + f[3] + "|" + clean(me)); if (!"Y".equals(p.line())) throw new IOException("kalit"); live(p, ""); } catch (Exception e) { shut(c); cb.ev("fail", id, null, null); } });
     }
 
     /* ---------- ulanish ---------- */

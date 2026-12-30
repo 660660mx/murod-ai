@@ -2,8 +2,13 @@ package PACKAGE;
 
 import android.Manifest;
 import android.content.Context;
+import android.content.Intent;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.wifi.WifiManager;
 import android.os.Build;
+import android.provider.Settings;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
@@ -27,6 +32,8 @@ import com.google.android.gms.nearby.connection.PayloadCallback;
 import com.google.android.gms.nearby.connection.PayloadTransferUpdate;
 import com.google.android.gms.nearby.connection.Strategy;
 import java.io.IOException;
+import java.net.DatagramSocket;
+import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -44,7 +51,16 @@ public class Near extends Plugin {
     private final Lan lan = new Lan((t, id, k, v) -> ev(t, id, k, v));
     private WifiManager.MulticastLock lock;
 
-    @Override public void load() { c = Nearby.getConnectionsClient(getContext()); }
+    @Override public void load() {
+        c = Nearby.getConnectionsClient(getContext());
+        lan.net = new Lan.Net() {
+            @Override public boolean bind(Socket s) { try { Network n = wifi(); if (n == null) return false; n.bindSocket(s); return true; } catch (IOException | RuntimeException e) { return false; } }
+            @Override public boolean bind(DatagramSocket s) { try { Network n = wifi(); if (n == null) return false; n.bindSocket(s); return true; } catch (IOException | RuntimeException e) { return false; } }
+        };
+    }
+    @SuppressWarnings("deprecation") private Network wifi() { ConnectivityManager m = (ConnectivityManager) getContext().getSystemService(Context.CONNECTIVITY_SERVICE); if (m == null) return null; for (Network n : m.getAllNetworks()) { NetworkCapabilities k = m.getNetworkCapabilities(n); if (k != null && k.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return n; } return null; }
+    /** h – «modem» (hotspot) sozlamasi, w – Wi-Fi roʻyxati */
+    @PluginMethod public void open(PluginCall call) { boolean h = "h".equals(call.getString("k", "h")); Intent[] a = h ? new Intent[] { new Intent("android.settings.TETHER_SETTINGS"), new Intent(Settings.ACTION_WIRELESS_SETTINGS) } : new Intent[] { new Intent(Settings.ACTION_WIFI_SETTINGS) }; for (Intent i : a) try { i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); getContext().startActivity(i); call.resolve(); return; } catch (RuntimeException e) { /* keyingisi */ } call.reject("yoʻq"); }
 
     /** usul: a – ikkalasi, b – Bluetooth va toʻgʻridan-toʻgʻri Wi-Fi, w – bitta Wi-Fi tarmogʻi */
     private static boolean bt(PluginCall call) { return !"w".equals(call.getString("how", "b")); }

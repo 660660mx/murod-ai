@@ -6,7 +6,7 @@
 - Stiker, reaksiya va sovgʻalar: Microsoft Fluent Emoji, MIT (github.com/microsoft/fluentui-emoji, harakatli variant @lobehub/fluent-emoji-anim-* paketlaridan), oʻlchami kichraytirilgan
 - 100–189 avatarlar va s5, s6 stikerlari: Murodjon ChatGPT da yasagan rasmdan qirqilgan; tiniqlashtirish Real-ESRGAN (BSD 3-Clause), fonini olish ISNet anime (rembg, MIT) yordamida. Modellarning oʻzi ilovada yoʻq
 - Dvigatel, bot AI, server, admin panel, dizayn, belgilar, tovushlar shu loyiha uchun yozilgan
-- Ovozni tushunish: Vosk (Alpha Cephei, Apache 2.0), vosk-browser 0.0.8 (Ciaran O'Reilly, Apache 2.0; `www/voice/vosk.js` – model ombori oʻzgartirilgan). Modellar: vosk-model-small-uz-0.22, -ru-0.22, -en-us-0.15 (Apache 2.0, alphacephei.com); til modeli qismi olib tashlanib ixchamlashtirilgan, chunki faqat buyruqlar lugʻati ishlatiladi
+- Ovozni tushunish: Vosk (Alpha Cephei, Apache 2.0), vosk-browser 0.0.8 (Ciaran O'Reilly, Apache 2.0; `www/voice/vosk.js` – model ombori oʻzgartirilgan). Modellar: vosk-model-small-uz-0.22, -ru-0.22, -en-us-0.15 (Apache 2.0, alphacephei.com); 2.1 dan toʻliq holda: buyruqlar va erkin gap uchun
 - Ovoz egasini tanish: WeSpeaker ResNet34-LM (Apache 2.0, VoxCeleb, k2-fsa/sherpa-onnx reliz fayli), int8 ga siqilgan; ONNX Runtime Web 1.31.1 (MIT)
 - Belgi: Murodjon bergan rasm asosida noldan SVG qilib chizilgan; yozuvlar Alfa Slab One va Anton (SIL OFL 1.1)
 - Bot videosi (`server/fayl/v-*.mp4`): oʻyinning oʻz ekranlaridan yozilgan. Oʻzbekcha ovoz: Microsoft Edge TTS (Madina, Sardor); ruscha: Piper ru_RU-dmitri, ru_RU-denis (maʼlumoti CC0, github.com/NabuCasa/voice-datasets); inglizcha: Piper en_US-ljspeech (ommaviy mulk), en_US-joe (CC0). Fon musiqasi shu loyiha uchun hisoblab yasalgan
