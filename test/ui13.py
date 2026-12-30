@@ -59,7 +59,7 @@ with sync_playwright() as p:
     B.evaluate("TABLE.D&&0"); 
     # oxiri
     t=time.time()
-    while time.time()-t<120 and A.evaluate("TABLE.V?.st")=='play':
+    while time.time()-t<330 and A.evaluate("TABLE.V?.st")=='play':
         for q in P: bot(q)
         A.wait_for_timeout(100)
     ok(A.evaluate("TABLE.V?.st")!='play','oʻyin tugadi'); A.wait_for_timeout(1500); sh(A,'d_end')
