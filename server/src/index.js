@@ -49,7 +49,7 @@ export default {
       if (p === '/ilova.apk' || p === '/ilova.exe') { const a = await apkFile(env, p.slice(7)); if (!a) return J({ err: 'yoʻq' }, 404); ctx.waitUntil(a.go); return a.res; }
       if (p === '/safety' || p === '/privacy' || p === '/delete-account') return new Response(page(p), { headers: { 'content-type': 'text/html;charset=utf-8' } });
       /* toʻliq qoʻllanma videosi: boʻlaklardan yigʻiladi, istagan joyidan koʻrsa boʻladi */
-      { const m = /^\/qollanma\/(uz|ru|en)\.(mp4|jpg)$/.exec(p); if (m) return guide(req, env, m[1], m[2]); }
+      { const m = /^\/qollanma\/(pul-)?(uz|ru|en)\.(mp4|jpg)$/.exec(p); if (m) return guide(req, env, (m[1] ? 'p' : '') + m[2], m[3]); }
       return env.ASSETS.fetch(req);
     } catch (e) { console.error(e.stack || e); return J({ err: 'server' }, 500); }
   }

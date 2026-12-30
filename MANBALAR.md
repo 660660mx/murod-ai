@@ -17,3 +17,8 @@
 - Yonma-yon oʻyin: Google Play services Nearby Connections 19.3.0 (Android SDK shartlari); plagin (`scripts/Near.java`) shu loyiha uchun yozilgan
 - QR kod: jsQR 1.4 (Apache 2.0, `www/js/lib/jsqr.js`) – oʻqish; qrcode-generator (MIT, `www/js/lib/qrgen.js`) – chizish
 - Bitta Wi-Fi orqali oʻyin: `scripts/Lan.java`, shu loyiha uchun yozilgan
+- 2.1 suhbat odamlari: Microsoft Rocketbox (MIT) modellari va harakatlari, three.js 0.188 (MIT), `server/jonli/`
+- Yuz ishoralarini koʻrish: MediaPipe Face Landmarker (Google, Apache 2.0), `server/ovoz/face.task`, faqat telefonda ishlaydi
+- Botlar ovozi: ru – Piper dmitri/irina, en – Piper joe/ljspeech; uz – Microsoft Edge oʻqish ovozi (Sardor, Madina). Play Marketga chiqarishdan oldin oʻzbekcha ovozning litsenziyasi aniqlashtirilishi kerak
+- Pul ishlash darsi videosi: shu loyiha uchun yozilgan, ovozlar yuqoridagidek
+- Shaxsiy lugʻat (`www/js/vlearn.js`) va qarsak sezgichi shu loyiha uchun yozilgan

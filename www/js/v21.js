@@ -5,7 +5,12 @@ const $ = s => document.querySelector(s), C = CARDS, S = STORE, N = NET, { esc, 
 const dlg = (h, f) => APP.dlg(h, e => { const b = e.target.closest('button'); if (!b) return; if ('x' in b.dataset) return APP.dlg(); f?.(b, e); });
 
 /* ---------- 1. Bosh sahifa ---------- */
-const row5 = () => `<div class="r5">${[['data-go="mis"', C.icon('mis'), 'h5m', `${(N.me && N.has ? N.me.mis : S.me.mis) || 0}`], N.conf?.gdv ? ['data-h20="guide"', '🎬', 'h5g'] : null, ['data-go="earn"', '💰', 'h5e'], ['data-go="an"', '🔍', 'h5a'], ['data-go="near"', '📶', 'h5n']].filter(Boolean).map(([d, i, k, n]) => `<button ${d}><span>${i}</span><b>${t(k)}</b>${+n ? `<i class="cnt">${n}</i>` : ''}</button>`).join('')}</div>`;
+const row5 = () => `<div class="r5">${[['data-go="mis"', C.icon('mis'), 'h5m', `${(N.me && N.has ? N.me.mis : S.me.mis) || 0}`], N.conf?.gdv ? ['data-h20="guide"', '🎬', 'h5g'] : null, ['data-go="earn"', '💰', 'h5e'], ['data-go="an"', '🔍', 'h5a'], ['data-go="near"', '📶', 'h5n']].filter(Boolean).map(([d, i, k, n]) => `<button ${d}><span>${i}</span><b>${t(k)}</b>${+n ? `<i class="cnt">${n}</i>` : ''}</button>`).join('')}</div>${P.pulB()}`;
+/* ---------- haqiqiy daromad: oʻz botidan ulush, dars videosi va reklama maslahatlari ---------- */
+const pc = () => N.conf?.pul, inApk = () => !!self.Capacitor?.isNativePlatform?.(); P.pulOk = () => !!(pc() && N.conf?.tg?.u && (pc().a || !inApk())); P.pulB = () => P.pulOk() ? `<button class="pulb" data-go="pul"><span>💵</span><b>${t('pulT')}</b><small>${t('pulS', { n: pc().s })}</small><i>▶</i></button>` : '';
+P.pul = () => { const c = pc(); if (!P.pulOk()) return P.earn(); const st = (i, k) => `<div class="puls"><b>${i}</b><p>${t(k, { n: c.s, h: c.h, m: c.m })}</p></div>`; return `<div class="pg"><button class="pulv" data-h20="gpul" style="background-image:url('${N.base}/qollanma/pul-${['uz', 'ru', 'en'].includes(S.set.lang) ? S.set.lang : 'en'}.jpg')" aria-label="${t('pulV')}"><span>▶</span><b>${t('pulV')}</b></button>
+  <section class="pap"><h2>💵 ${t('pulT')}</h2><p>${t('pul0', { n: c.s })}</p>${st(1, 'pul1')}${st(2, 'pul2')}${st(3, 'pul3')}<button class="btn go" data-h20="bown">🤖 ${t('pulO')}</button></section>
+  <section class="pap"><h2>📣 ${t('pulR')}</h2>${['pulr1', 'pulr2', 'pulr3', 'pulr4'].map(k => `<p>• ${t(k)}</p>`).join('')}<button class="btn" data-do="inv">${t('share')}</button></section><p class="mut">⚠️ ${t('pulN')}</p><button class="btn gh" data-go="earn">💰 ${t('eaT')}</button></div>`; };
 let cn = S.get('cn21', {}); const VER = 21, NEWS = { settings: 3, items: 2 }, seen = k => S.get('sn_' + k, 0);
 /* har plitkaning burchagidagi son: halaqit bermaydi, kirib koʻrilgach yangilik belgisi yoʻqoladi */
 function val(k) {
