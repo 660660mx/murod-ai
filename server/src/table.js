@@ -18,11 +18,11 @@ export class Table extends DurableObject {
   async open(id, cfg, host, seats) {
     const G0 = await this.hub().gconf(); this.s = { id, cfg, host, turn: G0.turn * 1000, seats: [], st: 'lobby', t: Date.now(), chat: [] }; this.g = null; this.lg = [];
     for (const x of seats || []) this.s.seats.push(this.seat(x));
-    if (cfg.lv != null) while (this.s.seats.length < this.size() - 1) this.s.seats.push(C.lvBot(cfg.lv)); if (cfg.quick) this.s.fill = Date.now() + (cfg.team ? 10000 : 0) + G0.wait * 1000; if (cfg.tour) this.s.rd = Date.now() + READY;
+    if (cfg.lv != null) while (this.s.seats.length < this.size() - 1) this.s.seats.push(C.lvBot(cfg.lv)); if (cfg.quick) this.s.fill = Date.now() + G0.wait * 1000; if (cfg.tour) this.s.rd = Date.now() + READY;
     await this.plan(); await this.save();
     return true;
   }
-  seat(u) { return u.bot ? { ...u } : { uid: u.id, name: u.nick, av: u.av, frame: u.frame, rank: u.rank, wp: u.wp, bit: u.bit, star: u.star, prem: u.prem, emo: u.emo, vip: u.vip, iq: u.iq, ql: u.ql, lim: u.lim, hl: u.hl || 0, pk: u.pk || 0, hx: u.hx || 0, away: 0, quit: false }; }
+  seat(u) { return u.bot ? { ...u } : { uid: u.id, name: u.nick, av: u.av, frame: u.frame, rank: u.rank, wp: u.wp, bit: u.bit, star: u.star, prem: u.prem, emo: u.emo, vip: u.vip, iq: u.iq, ql: u.ql, lim: u.lim, hl: u.hl || 0, pk: u.pk || 0, hx: u.hx || 0, qa: u.qa || 0, away: 0, quit: false }; }
   async sit(u) {                                  // tekshirilgan oʻyinchi oʻtiradi
     const s = this.s; if (!s) return { err: 'gone' }; const k = s.seats.findIndex(x => x.uid === u.id);
     if (k >= 0) { if (s.seats[k].quit) return { err: 'left' }; return { ok: 1 }; }
@@ -66,9 +66,17 @@ export class Table extends DurableObject {
     const seats = s.seats.map(x => ({ uid: x.uid, name: x.name, av: x.av, frame: x.frame, prem: x.prem, emo: x.emo, ql: x.ql, sfu: x.cl ? x.sfu : null, rank: x.rank, wp: x.wp, bot: x.bot, soft: x.soft, lv: x.lv, iq: x.iq, cl: x.cl && (x.bot || on.has(x.uid)), pct: x.pct, rich: x.bot ? x.rich : x.bit, vip: x.vip, on: x.bot || on.has(x.uid), quit: x.quit, ok: x.bot || !!x.ok, more: x.bot ? undefined : !!x.more, mic: x.mic, cam: x.cam, pk: !x.bot && x.pk > Date.now() && (!this.cash() || !!c.eye && x.hx > Date.now()), hx: !x.bot && this.cash() && x.hx > Date.now() && x.hl > Date.now() })); this.rec();
     for (const w of this.ctx.getWebSockets()) {
       const a = w.deserializeAttachment(); if (!a || w.readyState !== 1) continue; const i = s.seats.findIndex(x => x.uid === a.uid); if (i < 0 && !a.w) continue;
-      try { w.send(JSON.stringify({ t: 'v', id: s.id, wt: a.w, wn: this.wn || undefined, end: s.end ? Math.max(0, s.end - Date.now()) : undefined, st: s.st, cfg: c, host: s.host, rd: s.rd ? Math.max(1, s.rd - Date.now()) : 0, mt: s.mt ? Math.max(1, s.mt - Date.now()) : 0, mod: s.mod > Date.now(), me: Math.max(0, i), seats, left: s.due ? Math.max(0, s.due - Date.now()) : 0, fill: s.fill ? Math.max(0, s.fill - Date.now()) : 0, v: this.g ? this.g.view(i) : null, ev: this.g && ev ? this.g.evFor(i) : [], pay: s.pay?.[a.uid], iqd: s.iqd?.[a.uid], h: this.help(i) })); } catch { }
+      try { w.send(JSON.stringify({ t: 'v', id: s.id, wt: a.w, wn: this.wn || undefined, end: s.end ? Math.max(0, s.end - Date.now()) : undefined, st: s.st, rw: s.rw || undefined, cfg: c, host: s.host, rd: s.rd ? Math.max(1, s.rd - Date.now()) : 0, mt: s.mt ? Math.max(1, s.mt - Date.now()) : 0, mod: s.mod > Date.now(), me: Math.max(0, i), seats, left: s.due ? Math.max(0, s.due - Date.now()) : 0, fill: s.fill ? Math.max(0, s.fill - Date.now()) : 0, v: this.g ? this.g.view(i) : null, ev: this.g && ev ? this.g.evFor(i) : [], pay: s.pay?.[a.uid], iqd: s.iqd?.[a.uid], h: this.help(i) })); } catch { }
     }
     if (this.g) this.g.ev = [];
+  }
+  canUnd() { const c = this.s.cfg; return !(c.tour || c.long || c.mis || c.stake && c.cur === 's'); }
+  canRw() { const c = this.s.cfg; return !c.stake && !c.tour && !c.mis && !c.long && this.s.seats.filter(x => !x.bot).length === 1; }
+  async undo(i) {
+    const s = this.s, g = this.g, x = s.seats[i], K = globalThis.BOOK; if (s.st !== 'play' || !g || g.phase !== 'play' || !g.rc || !this.canUnd()) return { err: 'undno' }; const c = await this.hub().undCfg(); if ((x.un || 0) >= c.un) return { err: 'undlim' }; if (this.ub) return { err: 'slow' }; this.ub = 1;
+    try { const n = s.seats.length, L = K.steps(g.o, n, g.rc), k = L.findLastIndex(z => z.i === i && z.r === g.round); if (k < 0) return { err: 'undno' }; const r = await this.hub().undPay(x.uid, s.seats.some((y, q) => q !== i && !y.bot && !y.quit)); if (r.err) return r;
+      const z = K.back(g.o, n, g.rc, g.tl, L[k].n); if (!z) return { err: 'undno' }; z.p.forEach((q, j) => { for (const f of ['ac', 'an', 'cs', 'bs', 'mm', 'tt', 'wd', 'gv']) if (g.p[j][f] !== undefined) q[f] = g.p[j][f]; }); z.mv = g.mv + 1; this.g = z; x.un = (x.un || 0) + 1; x.star -= r.n; x.lt = x.ld = 0; s.tk = -1; this.cast({ t: 'und', i, n: r.n }); await this.plan(); this.push(); await this.save(); return { ok: 1 };
+    } catch (e) { console.error('qaytarish', e.stack || e); return { err: 'server' }; } finally { this.ub = 0; }
   }
   /* pul yoki ⭐ tikilgan oʻyinda pulli ustunlik berilmaydi */
   cash() { const c = this.s.cfg; return !!(c.stake || c.cash || c.mis); }
@@ -86,7 +94,7 @@ export class Table extends DurableObject {
     s.rd = 0; const n = s.seats.length; if (c.packs < minPacks(n, c.deal)) c.packs = minPacks(n, c.deal);
     const mk = () => new Game({ deal: c.deal, packs: c.packs, mode: c.mode, teams: c.team ? 2 : 0, rl: c.rl }, s.seats.map(() => ({})));
     this.g = c.lv === 200 && n === 2 ? B.favor(mk, 1) : mk(); this.gm = {}; if (c.long) s.end = Date.now() + c.long * 864e5;
-    s.st = 'play'; s.t0 = Date.now(); s.fill = 0; s.bank = c.stake * n; this.list(); await this.next();
+    s.st = 'play'; s.rw = s.uN = 0; s.t0 = Date.now(); s.fill = 0; s.bank = c.stake * n; this.list(); await this.next();
     return { ok: 1 };
   }
   /* Holat oʻzgargach: rejalash, saqlash, yuborish */
@@ -110,7 +118,7 @@ export class Table extends DurableObject {
     if (s.st === 'play') {
       if (this.empty()) { s.em ||= Date.now(); d = Math.max(200, s.em + (+this.env.TB_GONE || GONE) - Date.now()); }   // hech kim yoʻq: navbat toʻxtaydi, bitta tekshiruv qoladi
       else if (g.phase === 'roundEnd') d = s.cfg.long ? 20000 : 7000;
-      else { const x = s.seats[g.turn], big = g.nActive > 8; if (this.autoSeat(x)) { d = x.lv != null ? Math.max(900, 2600 - x.lv * 6 + Math.random() * 1400) : x.soft ? B.pace(g, g.turn, x.iq) / (g.nActive > 5 ? 3 : 1) : big ? 450 : 1650 - (x.iq || 100) * 6 + Math.random() * 500; const u = g.unsaid; if (u !== null && !this.autoSeat(s.seats[u])) d = Math.max(d, 2600); } else { if (s.tk !== g.mv) { s.tk = g.mv; s.tS = Date.now(); s.rp = null; } d = s.cfg.long ? Math.max(1000, s.end - Date.now()) : Math.max(50, (s.rp ? 6e4 : 0) + s.tS + (x.away ? 10000 : s.turn || TURN) - Date.now()); } }
+      else { const x = s.seats[g.turn], big = g.nActive > 8; if (this.autoSeat(x)) { d = x.lv != null ? Math.max(900, 2600 - x.lv * 6 + Math.random() * 1400) : x.soft ? B.pace(g, g.turn, x.iq) / (g.nActive > 5 ? 3 : 1) : big ? 450 : 1650 - (x.iq || 100) * 6 + Math.random() * 500; const u = g.unsaid; if (s.lb === g.turn) d = Math.min(d, 650 + Math.random() * 350); s.lb = g.turn; if (u !== null && !this.autoSeat(s.seats[u])) d = Math.max(d, 2600); } else { s.lb = -1; if (s.tk !== g.mv) { s.tk = g.mv; s.tS = Date.now(); s.rp = null; } d = s.cfg.long ? Math.max(1000, s.end - Date.now()) : Math.max(50, (s.rp ? 6e4 : 0) + s.tS + (x.away ? 10000 : s.turn || TURN) - Date.now()); } }
     } else if (s.st === 'lobby') d = s.rd ? Math.max(100, s.rd - Date.now()) : s.fill ? Math.max(200, s.fill - Date.now()) : s.cfg.long ? 864e5 : 20 * 6e4; else d = s.mt ? Math.max(100, s.mt - Date.now()) : 10 * 6e4;
     s.due = Date.now() + d; await this.ctx.storage.setAlarm(s.due);
   }
@@ -140,19 +148,20 @@ export class Table extends DurableObject {
   async longEnd() { const g = this.g, s = this.s, U = g.score.length, V = Array(U).fill(0).map(() => []); try { g.result = { champion: 0 }; const x = globalThis.BOOK.line(g, s.seats, { src: 's' }), r = x && AN.analyze(x, g.tl); for (const p of r?.P || []) if (p.A != null) V[p.u].push(p.A); } catch (e) { console.error('muddat', e); } g.result = null; const L = [...Array(U).keys()].filter(u => !g.out[u]).map(u => ({ u, a: V[u].length ? V[u].reduce((a, b) => a + b, 0) / V[u].length : 0, s: g.score[u] + g.p.filter(q => q.unit === u).reduce((a, q) => a + g.sum(q.hand), 0) })).sort((a, b) => b.a - a.a || a.s - b.s); s.lw = { u: L[0].u, a: L.map(z => [z.u, Math.round(z.a * 10) / 10]) }; return this.finish(L[0].u); }
   async finish(unit) {
     const s = this.s, g = this.g, c = s.cfg; s.st = 'done'; s.pay = {}; s.iqd = {}; s.dn = Date.now(); s.mt = 0; for (const x of s.seats) x.more = false;
+    for (const x of s.seats) x.un = 0; if (this.canRw() && g.rc) this.rcx = { o: g.o, n: s.seats.length, rc: g.rc, tl: g.tl };
     const U = g.score.length, share = c.team ? s.seats.length / 2 : 1, qs = g.result && g.result.card !== null && g.result.card % 36 === 6 ? g.result.winner : -1, ms = Date.now() - s.t0;
     const bots = s.seats.filter(x => x.bot).length, res = s.seats.map((x, i) => x.bot ? null : { uid: x.uid, w: g.p[i].unit === unit && !x.quit ? 1 : 0, qs: qs === i ? 1 : 0 }).filter(Boolean);
     if (!g.result) g.result = { winner: g.p.findIndex(q => q.unit === unit), unit, card: null, add: Array(U).fill(0), before: g.score.slice(), note: Array(U).fill(null), wasOut: g.out.slice(), over: true, champion: unit };
     g.phase = 'over'; g.result.over = true; g.result.champion = unit;
     /* IQ: hamma yurishlar sifati boʻyicha. Pullik maslahat ishlagan oʻyin hisoblanmaydi */
-    for (const r of res) { const i = s.seats.findIndex(x => x.uid === r.uid), x = s.seats[i], q = g.p[i]; if (x.hl > s.t0 && (!this.cash() || x.hx > s.t0)) continue; const foes = s.seats.filter((y, k) => g.p[k].unit !== q.unit).map(y => y.iq || 100), a = x.iq || 100, b = C.iqNext(a, q, { win: r.w, foes, n: U, big: r.w ? g.result.add.reduce((z, y) => z + Math.max(0, y), 0) : 0, mis: c.mis && r.w }); r.iq = Math.round((b - a) * 10) / 10; if (r.iq) { s.iqd[x.uid] = r.iq; x.iq = b; } }
-    s.pay = await this.hub().finish({ tid: s.id, res, n: s.seats.length, units: U, ms, stake: c.stake, cur: c.cur, each: Math.floor(s.bank / share), bots, team: c.team, tour: c.tour, unit, rank: this.places(), mis: c.mis ? { L: c.mis, ok: C.misOk(c.mis, g, s.seats.findIndex(x => !x.bot)) } : null });
+    for (const r of res) { const i = s.seats.findIndex(x => x.uid === r.uid), x = s.seats[i], q = g.p[i]; if (x.hl > s.t0 && (!this.cash() || x.hx > s.t0)) continue; const foes = s.seats.filter((y, k) => g.p[k].unit !== q.unit).map(y => y.iq || 100), a = x.iq || 100, b = s.rw ? a : C.iqNext(a, q, { win: r.w, foes, n: U, prev: x.qa, mis: c.mis && r.w }); r.iqs = C.iqScore(q, { win: r.w, foes, iq: a }) || 0; if (r.iqs) x.qa = x.qa > 0 ? x.qa * .75 + r.iqs * .25 : r.iqs; r.iq = Math.round((b - a) * 10) / 10; if (r.iq) { s.iqd[x.uid] = r.iq; x.iq = b; } }
+    s.pay = await this.hub().finish({ rw: s.rw ? 1 : 0, tid: s.id, res, n: s.seats.length, units: U, ms, stake: c.stake, cur: c.cur, each: Math.floor(s.bank / share), bots, team: c.team, tour: c.tour, unit, rank: this.places(), mis: c.mis ? { L: c.mis, ok: C.misOk(c.mis, g, s.seats.findIndex(x => !x.bot)) } : null });
     await this.after(unit).catch(e => console.error('daftar', e)); this.list(); await this.plan(); this.push(); await this.report(unit).catch(e => console.error('tahlil', e)); await this.archive().catch(e => console.error('arxiv', e)); await this.save();
   }
   /* oʻyin tugagach toʻliq hisobot: hamma koʻradi, oxirgi oʻyinlar roʻyxatiga tushadi */
   async report(unit) {
     const s = this.s, g = this.g, c = s.cfg, x = globalThis.BOOK.line(g, s.seats, { src: 's' }) || s.xl; if (!x) return; const r = AN.analyze(x, g.tl); if (!r) return; const { M, ...R } = r; R.key = M[r.key] || null; R.long = s.lw; R.q = s.seats.map((_, i) => M.filter(m => m.i === i && m.q).map(m => m.q));
-    const st = s.seats.map(y => ({ id: y.bot ? undefined : y.uid, name: y.name, av: y.av, bot: y.bot ? 1 : 0, lv: y.lv, iq: Math.round(y.iq || 100), quit: y.quit ? 1 : 0 })); s.an = { id: s.id + s.t0.toString(36), r: R, x, tl: g.tl, s: st }; this.cast({ t: 'an', an: s.an }); await this.hub().ana({ ...s.an, k: c.mis ? 'mis' : c.tour ? c.tour.c ? 'champ' : 'tour' : c.long ? 'long' : c.lv != null ? 'bot' : c.quick ? 'quick' : 'room', n: s.seats.length, tm: c.team ? c.ts : 0, pub: this.pubT() ? 1 : 0, w: unit, nm: c.tour ? c.name : '', rl: c.rl ? 1 : 0, lv: c.lv, hx: s.seats.map(y => !y.bot && y.hl > s.t0 && (!this.cash() || y.hx > s.t0) ? 1 : 0), ct: g.p.map(q => q.ct || []) });
+    const st = s.seats.map(y => ({ id: y.bot ? undefined : y.uid, name: y.name, av: y.av, bot: y.bot ? 1 : 0, lv: y.lv, iq: Math.round(y.iq || 100), quit: y.quit ? 1 : 0 })); s.an = { id: s.id + s.t0.toString(36), r: R, x, tl: g.tl, s: st }; this.cast({ t: 'an', an: s.an, rw: s.rw ? 1 : 0 }); if (!s.rw) await this.hub().ana({ ...s.an, k: c.mis ? 'mis' : c.tour ? c.tour.c ? 'champ' : 'tour' : c.long ? 'long' : c.lv != null ? 'bot' : c.quick ? 'quick' : 'room', n: s.seats.length, tm: c.team ? c.ts : 0, pub: this.pubT() ? 1 : 0, w: unit, nm: c.tour ? c.name : '', rl: c.rl ? 1 : 0, lv: c.lv, hx: s.seats.map(y => !y.bot && y.hl > s.t0 && (!this.cash() || y.hx > s.t0) ? 1 : 0), ct: g.p.map(q => q.ct || []) });
   }
   /* daftarga yozish va yon bosganni sezish */
   async after(unit) {
@@ -181,7 +190,7 @@ export class Table extends DurableObject {
     /* hammaga yoki bitta odamga gapirish: chiziq chizish uchun */
     if (d.a === 'spk') { const to = int(d.to, -1, 200, -1); if (me.cl) this.cast({ t: 'spk', i, to, on: !!d.on, v: !!d.v }, a.uid); return; }
     /* maslahat: raqib kartasiga qaramaydi, minglab taxminiy oʻyin oʻynab koʻradi */
-    if (d.a === 'tip') { if (!g || g.phase !== 'play' || g.turn !== i || !(me.hl > Date.now()) || this.cash() && !(me.hx > Date.now()) || Date.now() - (me.tt || 0) < 900) return; me.tt = Date.now(); const m0 = B.search(g, i, Math.random, 1e9, () => 0, g.nActive > 5 ? 260 : 600, me.pk > Date.now() && (!this.cash() || !!s.cfg.eye)); return w.send(JSON.stringify({ t: 'tip', a: m0.a, c: m0.c, s: m0.s, mv: g.mv })); }
+    if (d.a === 'tip') { if (!g || g.phase !== 'play' || g.turn !== i || !(me.hl > Date.now()) || this.cash() && !(me.hx > Date.now()) || Date.now() - (me.tt || 0) < 900) return; me.tt = Date.now(); const m0 = B.search(g, i, Math.random, 1e9, () => 0, g.nActive > 5 ? 500 : 1600, me.pk > Date.now() && (!this.cash() || !!s.cfg.eye)); return w.send(JSON.stringify({ t: 'tip', a: m0.a, c: m0.c, s: m0.s, v: m0.v, mv: g.mv })); }
     if (d.a === 'rtc') { if (me.cl && s.seats.some(x => x.uid === d.to && x.cl)) for (const o of this.ctx.getWebSockets(d.to)) o.send(JSON.stringify({ t: 'rtc', from: a.uid, d: d.d })); return; }
     /* ovoz va video: faqat rozi boʻlganlar orasida */
     if (d.a === 'ask') { if (Date.now() - (me.at || 0) < 6000) return; me.at = Date.now(); me.cl = me.clk = true; this.cast({ t: 'ask', i, v: !!d.v }, a.uid); return this.push(false); }
@@ -193,6 +202,10 @@ export class Table extends DurableObject {
     if (d.a === 'chat') { const x = str(d.x, 200); if (!x || Date.now() - (me.ct || 0) < 600 || !(await this.hub().chatOk(a.uid, d.k === 's' ? x : ''))) return; me.ct = Date.now(); const o = { i, n: me.name, x, k: d.k === 's' ? 's' : 't' }; s.chat = [...s.chat, o].slice(-40); this.cast({ t: 'chat', one: o }); if (!s.cfg.nochat) this.botSay(o.k === 's' ? GP.sticker(s.seats, this.gm ||= {}, Date.now()) : GP.reply(x, s.seats, this.gm ||= {}, Date.now())); return; }
     /* qoidani oʻqish: har oʻyinchiga bitta oʻyinda bir marta, 1 daqiqagacha vaqt toʻxtaydi */
     if (d.a === 'rul') { if (s.st !== 'play' || g.phase !== 'play' || g.turn !== i || s.cfg.long) return; if (d.on) { if ((s.rpu ||= {})[a.uid]) return; s.rpu[a.uid] = 1; s.rp = Date.now(); } else if (s.rp) { s.tS += Math.min(6e4, Date.now() - s.rp); s.rp = null; } else return; await this.plan(); this.push(false); return this.save(); }
+    /* yurishni qaytarish: oʻzining oxirgi qarori oldiga (raqib yurgan boʻlsa ham) */
+    if (d.a === 'und') { const r = await this.undo(i); if (r.err) w.send(JSON.stringify({ t: 'err', e: r.err, n: r.n })); return; }
+    /* botga yutqazgan oʻyinni istalgan joyidan davom ettirish */
+    if (d.a === 'rw') { if (s.st !== 'done' || !this.canRw() || !this.rcx) return; const x = this.rcx, z = globalThis.BOOK.back(x.o, x.n, x.rc, x.tl, int(d.n, 0, 1e5, 0)); if (!z) return; this.g = z; s.st = 'play'; s.rw = 1; s.mt = 0; s.pay = s.an = s.iqd = null; s.t0 = Date.now(); s.tk = -1; me.away = 0; this.gm = {}; this.list(); await this.plan(); this.push(); return this.save(); }
     if (s.st === 'lobby') {
       if (d.a === 'ready' && s.rd) { me.ok = true; if (s.seats.every(x => x.bot || x.ok)) { const r = await this.begin(); if (r.ok) return; } this.push(); return this.save(); }
       if (d.a === 'leave' && s.rd && s.cfg.tour) { me.quit = me.ok = true; w.close(4000, 'leave'); this.push(); return this.save(); }

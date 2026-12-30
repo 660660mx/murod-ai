@@ -5,7 +5,7 @@ LEG="(()=>{const v=TABLE.V.v;if(v.turn!==v.i||v.phase!=='play')return null;const
 def mk(b,nick,av,sex):
     cx=b.new_context(viewport={'width':412,'height':869},device_scale_factor=1.5,has_touch=True,is_mobile=True,permissions=['camera','microphone']); pg=cx.new_page()
     pg.on('pageerror',lambda e:er.append(nick+': '+str(e))); pg.on('console',lambda m:er.append(nick+': '+m.text[:200]) if m.type=='error' and 'accounts.google' not in m.text else None)
-    pg.goto(U); pg.wait_for_selector('#nick0'); pg.evaluate("STORE.put('gd20',1);STORE.set.lang='uz';STORE.set.speed=2;STORE.save();APP.go('hello')"); pg.fill('#nick0',nick); (av<42 and pg.click('[data-g=avt] [data-v="3"]')); pg.click(f'[data-av="{av}"]'); pg.click(f'[data-g=gender] [data-v="{sex}"]'); pg.click('#adult'); 
+    pg.goto(U); pg.wait_for_selector('#nick0'); pg.evaluate("STORE.put('gd20',1);STORE.put('shr1',1);STORE.set.lang='uz';STORE.set.speed=2;STORE.save();APP.go('hello')"); pg.fill('#nick0',nick); (av<42 and pg.click('[data-g=avt] [data-v="3"]')); pg.click(f'[data-av="{av}"]'); pg.click(f'[data-g=gender] [data-v="{sex}"]'); pg.click('#adult'); 
     if nick=='Murodjon': pg.wait_for_timeout(500); pg.screenshot(path=O+'0hello.png')
     pg.click('#enter'); pg.wait_for_function('NET.ok',timeout=15000); pg.evaluate("STORE.put('eyeok',1);STORE.put('gd20',1);new MutationObserver(()=>{const b=document.querySelector('.rqd');if(b)APP.dlg()}).observe(document.querySelector('#dlg'),{childList:true})") if not __file__.endswith("14.py") else None; return pg
 def bot(pg):
@@ -21,7 +21,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--disable-features=WebRtcHideLocalIpsWithMdns'])
     A=mk(b,'Murodjon',14,'m'); B=mk(b,'Lola',3,'f'); sh=lambda pg,n:pg.screenshot(path=O+n+'.png'); A.wait_for_timeout(600); sh(A,'1home')
     A.click('[data-go=friends]'); A.wait_for_selector('.pg .seg'); A.click('[data-v=find]'); A.wait_for_selector('#fq'); A.click('[data-g=fg] [data-v=f]'); A.wait_for_timeout(500); sh(A,'2find'); A.click('[data-act=add]'); B.wait_for_timeout(500); B.evaluate("APP.go('friends')"); B.click('[data-act=add]'); A.wait_for_timeout(400)
-    A.click('[data-v=list]'); A.wait_for_timeout(500); A.click('[data-act=dm]'); A.wait_for_selector('#cx'); A.fill('#cx','Salom! Oʻynaymizmi?'); A.click('[data-act=csend]'); A.click('[data-act=stk]'); A.click('[data-stk="s1-1"]'); A.set_input_files('#cf',O+'1home.png'); A.wait_for_timeout(1500)
+    A.click('[data-v=list]'); A.wait_for_timeout(500); A.click('[data-act=dm]'); A.wait_for_selector('#cx'); A.fill('#cx','Salom! Oʻynaymizmi?'); A.click('[data-act=csend]'); A.click('[data-act=stk]'); A.click('[data-stk="s7-1"]'); A.set_input_files('#cf',O+'1home.png'); A.wait_for_timeout(1500)
     lid=B.evaluate("NET.do('chats').then(r=>r.list[0].id)"); B.evaluate(f"SOC.openChat('{lid}','Murodjon')"); B.wait_for_selector('#cx'); B.fill('#cx','Ha, boshla'); B.press('#cx','Enter'); A.wait_for_timeout(700); sh(A,'3chat')
     # video qoʻngʻiroq
     A.click('[data-hd=cam]'); B.wait_for_selector('.rng'); B.click('[data-a=y]'); t=time.time()

@@ -13,3 +13,4 @@ capacitor.config.json
 test/qol/
 server/src/kod.js
 server/public/
+server/wrangler.dev.jsonc

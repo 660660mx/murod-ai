@@ -38,7 +38,7 @@ export function uiInstall(Hub, API, ADM) {
   ADM.uicnt = { p: 'own', f(d) { return { n: cnt(this, who(d.who)) }; } };
 
   /* ---- oʻyin qoidalari: yangi ochilgan stollarga ---- */
-  const G0 = { turn: 30, wait: 9, max: 0, deal: 5 }; P.gconf = function () { return { ...G0, ...(this.conf().game || {}) }; };
+  const G0 = { turn: 30, wait: 15, max: 0, deal: 5 }; P.gconf = function () { return { ...G0, ...(this.conf().game || {}) }; };
   ADM.setgame = { p: 'own', f(d, s) { const c = this.conf(); c.game = { turn: int(d.turn, 10, 180, 30), wait: int(d.wait, 3, 60, 9), max: int(d.max, 0, 1e9, 0), deal: int(d.deal, 5, 10, 5) }; this.setkv('conf', c); this.log(s.login, 'oʻyin qoidalari', c.game); this.otaTell(); return c.game; } };
   const mk = API.mk; API.mk = function (u, d) { const m = this.gconf().max; if (m && d.cur !== 's' && +d.stake > m) E('tikmax'); return mk.call(this, u, d); };
 

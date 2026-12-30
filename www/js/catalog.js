@@ -10,7 +10,9 @@ const SW = 'Aziza Barno Charos Dilnoza Durdona Farangiz Feruza Gavhar Gulbahor G
 function soft(k, rnd) { k %= 100; const f = k < 50, j = k % 50, n = (f ? SW : SM)[j], A = f ? AVF : AVM, x = j % 7; return { name: x === 1 ? n + ' ' + (80 + j) : x === 3 ? n.toLowerCase() + '_' + (f ? 'uz' : j) : x === 5 ? n + ' ' + 'ABDEKMNRSX'[j % 10] + '.' : n, av: String(A[(j * 7 + (f ? 0 : 3)) % A.length]), bot: true, soft: true, g: f ? 'f' : 'm', k: .04 + (j % 5) * .035, pct: 24 + (j * 5) % 15, iq: 84 + (j % 5) * 6 + j % 4, rank: (j * 3) % 8, rich: Math.round(3000 * Math.pow(10, rnd() * 1.6)) }; }
 const avOk = a => /^\d{1,3}$/.test(String(a)) && (+a < 42 || +a > 99 && +a < 190), avFree = a => avOk(a) && (+a < 20 || +a > 99);
 /* Stikerlar (img/st), reaksiyalar, sovgʻalar */
-const PK = { s1: ['1f44b', '1f44d', '1f602', '1f60e', '1f44f', '1f60d', '1f64f', '1f525', '1f91d', '1f609', '1f618', '1f914', '1f631', '1f622', '1f62d', '1f621', '1f973', '1f4aa', '1f923', '1f61c', '1f608', '1f92f', '1f634', '1f917'], s5: [...Array(16)].map((_, i) => 'y' + i), s6: [...Array(16)].map((_, i) => 'q' + i), s2: ['1f970', '1f607', '1f92d', '1f92b', '1f60f', '1f644', '1f97a', '1f624', '1f92c', '1f921', '1f47b', '1f4a9', '1f929', '1f605', '1f62c', '1f911'], s4: ['1f3c6', '1f451', '1f48e', '1f680', '1f389', '1f4af', '26a1', '1f31f', '2764', '1f494', '1f382', '1f37e', '1f9f8', '2615', '1f440', '1f308'], s3: ['1f981', '1f42f', '1f43a', '1f98a', '1f43c', '1f43b', '1f431', '1f436', '1f435', '1f430', '1f438', '1f989', '1f427', '1f984', '1f99a', '1f422'] };
+const N30 = p => n => [...Array(n)].map((_, i) => p + i), PK = { s7: N30('m')(30), s8: N30('w')(28), s9: N30('n')(30), s0: N30('v')(28), s1: ['1f44b', '1f44d', '1f602', '1f60e', '1f44f', '1f60d', '1f64f', '1f525', '1f91d', '1f609', '1f618', '1f914', '1f631', '1f622', '1f62d', '1f621', '1f973', '1f4aa', '1f923', '1f61c', '1f608', '1f92f', '1f634', '1f917'], s5: [...Array(16)].map((_, i) => 'y' + i), s6: [...Array(16)].map((_, i) => 'q' + i), s2: ['1f970', '1f607', '1f92d', '1f92b', '1f60f', '1f644', '1f97a', '1f624', '1f92c', '1f921', '1f47b', '1f4a9', '1f929', '1f605', '1f62c', '1f911'], s4: ['1f3c6', '1f451', '1f48e', '1f680', '1f389', '1f4af', '26a1', '1f31f', '2764', '1f494', '1f382', '1f37e', '1f9f8', '2615', '1f440', '1f308'], s3: ['1f981', '1f42f', '1f43a', '1f98a', '1f43c', '1f43b', '1f431', '1f436', '1f435', '1f430', '1f438', '1f989', '1f427', '1f984', '1f99a', '1f422'] };
+/* s7, s8 bepul; s9, s0 – oʻshalarning harakatlanadigani, har biri alohida sotib olinadi */
+const FREEP = ['s7', 's8'], ANIP = ['s9', 's0'], stOwn = (x, inv) => { const p = String(x).split('-')[0]; return FREEP.includes(p) || (ANIP.includes(p) ? inv.includes('S:' + x) : inv.includes(p)); };
 const RX = [['r1', '1f44f', 'x1'], ['r2', '1f525', 'x2'], ['r3', '1f451', 'x3'], ['r4', '1f91d', 'x4'], ['r5', '2615', 'x5'], ['r6', '1f345', 'x6'], ['r7', '1f45e', 'x7'], ['r8', '1f422', 'x8'], ['r9', '1f327', 'x9'], ['ra', '1f9ca', 'xa'], ['rb', '1f490', 'xb'], ['rc', '2764', 'xc'], ['rd', '1f48b', 'xd'], ['re', '1f498', 'xe'], ['rf', '1f388', 'xf']], RXP = 500;
 const GF = { g1: '1f339', g2: '1f9f8', g3: '1f382', g4: '1f3c6', g5: '1f981', g6: '1f3ce', g7: '1f40e', g8: '1f985', g9: '1f9a2', ga: '1f409', gb: '1f3f0', gc: '1f680' };
 const stOk = x => { const m = /^(s\d)-(\d{1,2})$/.exec(x); return !!m && !!PK[m[1]]?.[m[2]]; }, stF = x => { const [a, b] = String(x).split('-'); return PK[a]?.[b]; };
@@ -42,11 +44,16 @@ function misOk(L, g, i) {
   switch (m.k) { case 'fast': return (q.tn || 0) <= m.x; case 'clean': return !q.fl; case 'pts': return r.add.reduce((a, x, k) => a + (k === u ? 0 : x), 0) >= m.x; case 'sev': return n(1) >= m.x; case 'ace': return n(8) >= m.x; case 'que': return n(6) >= m.x; case 'six': return n(0) >= m.x; case 'ten': return n(4) >= m.x; case 'eig': return n(2) >= m.x; case 'ks': return n(7) >= m.x; case 'black': return n(10) >= m.x; case 'red': return n(11) >= m.x; case 'lean': return (q.tk || 0) <= m.x; case 'nodraw': return (q.dr || 0) === 0; case 'hand': return (q.mx || 0) <= m.x; case 'comeb': return (q.mx || 0) >= m.x; case 'deep': return g.p.some((o, k) => k !== i && o.hand.length >= m.x); case 'qfin': return r.card !== null && r.card % 9 === 6; case 'say': return !q.uns; case 'rush': return g.p.every((o, k) => k === i || o.hand.length >= m.x); } return true;
 }
 /* ---------- Oʻyin IQ si: faqat oʻyindagi mahorat reytingi (55–180), 100 dan boshlanadi ----------
-   q – dvigatel yozgan hisob: st toʻxtatdi, sd oldin yerdan olib koʻrdi, ms xato qilib yutqazib berdi, fl jarima; ac/an – yurishlar sifati, mm – eslab qolib yurdi */
-function iqNext(iq, q, { win, foes, n, ms, big = 0, mis = 0 }) {
-  if ((q.an || 0) < 2) return iq; const acc = q.ac / q.an, foe = foes.reduce((a, x) => a + x, 0) / Math.max(1, foes.length), p = 1 / (1 + Math.pow(10, (foe - iq) / 60)) * Math.min(1, 2 / n * 1.15), t = q.an && q.tt ? q.tt / q.an : 9e3;
-  let d = ((win ? 1 : 0) - p) * 5 + (acc - .62) * 7 + Math.min(3, q.st || 0) * .8 + Math.min(2, q.sd || 0) * .8 + Math.min(3, q.mm || 0) * .5 + Math.min(1.5, big / 60) + (mis ? .8 : 0) + (t < 5e3 ? .4 : t > 2e4 ? -.4 : 0) - (q.ms || 0) * 3.5 - Math.min(4, q.fl || 0) * .8;
-  if (iq > 120) d -= (iq - 120) * .03; if (iq < 80) d += (80 - iq) * .03; return Math.round(Math.max(55, Math.min(180, iq + Math.max(-6, Math.min(6, d)))) * 10) / 10;
+   Har oʻyindan keyin oʻsha oʻyindagi ish bahosi chiqadi (qaror, izchillik, xotira, taxmin, muammoga javob) va oʻyinchining OLDINGI bahosi bilan solishtiriladi:
+   yaxshilansa 1–5% qoʻshiladi, yomonlashsa 1–5% ayriladi.
+   q – dvigatel yozgan hisob: ac/an yurishlar sifati, bs eng uzun xatosiz zanjir, mm eslab qolib yurdi, st raqibni toʻxtatdi, sd yechim qidirib yerdan oldi, ms xato bilan yutqazib berdi, fl jarima */
+function iqScore(q, { win = 0, foes = [100], iq = 100 } = {}) {
+  const n = q.an || 0; if (n < 2) return null; const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), dec = cl(q.ac / n), seq = cl((q.bs ?? n * dec * .7) / n), mem = cl(.45 + (q.mm || 0) * .22), hard = (q.st || 0) + (q.sd || 0), bad = (q.ms || 0) * 1.5 + (q.fl || 0) * .5, sol = hard + bad ? cl((hard + .5) / (hard + bad + .5)) : .6;
+  const foe = foes.reduce((a, x) => a + x, 0) / Math.max(1, foes.length), out = win ? cl(.62 + (foe - iq) / 200, .45, 1) : cl(.4 + (foe - iq) / 260, .15, .6); return Math.round((dec * .42 + seq * .16 + mem * .12 + sol * .16 + out * .14) * 1000) / 1000;
+}
+function iqNext(iq, q, o) {
+  const S = iqScore(q, { ...o, iq }); if (S === null) return iq; const base = o.prev > 0 ? o.prev : .42 + (iq - 55) / 125 * .5; let d = (S - base) * 18 + (o.mis ? .3 : 0); if (iq > 140) d -= (iq - 140) * .02; if (iq < 75) d += (75 - iq) * .03;
+  if (Math.abs(d) < .35) return iq; d = Math.sign(d) * Math.max(1, Math.min(5, Math.abs(d))); return Math.round(Math.max(55, Math.min(180, iq * (1 + d / 100))) * 10) / 10;
 }
 /* Orden va medallar: [belgi, kaliti, chegaralari] */
 const MED = [['🎖', 'games', [10, 100, 500, 2000, 10000]], ['🏅', 'wins', [5, 50, 250, 1000, 5000]], ['🔥', 'best', [3, 5, 8, 12, 20]], ['👑', 'qs', [1, 10, 50, 200, 1000]], ['🎯', 'mis', [10, 60, 150, 400, 800]], ['🧠', 'iq', [105, 115, 125, 135, 150]]];
@@ -57,6 +64,12 @@ const botStat = x => { const p = x.pct || 0, r = x.rank || 0, g = x.soft ? 30 + 
 /* Darajali botlar: IQ 0 dan 200+ gacha, har biri oʻz ismi bilan. 200 – «Yengilmas» */
 const LVN = ['Loqayd', 'Endi kelgan', 'Shoshqaloq', 'Xayolparast', 'Omadga ishongan', 'Havaskor', 'Choyxona mehmoni', 'Qiziquvchan', 'Sinchkov', 'Choʻrtkesar', 'Hisobdon', 'Ziyrak', 'Mergan', 'Ayyor tulki', 'Strateg', 'Grossmeyster', 'Bashoratchi', 'Sirdon', 'Daho', 'Afsona', 'Yengilmas'], LVA = [118, 143, 121, 150, 104, 156, 133, 161, 127, 172, 110, 165, 138, 178, 114, 182, 169, 186, 130, 188, 41];
 const lvOk = q => Number.isInteger(q) && q >= 0 && q <= 200 && q % 10 === 0, lvBot = (q, rnd = Math.random) => { const k = q / 10; return { name: LVN[k] + ' 🤖', av: String(LVA[k]), bot: true, lv: q, iq: q, pct: Math.round(q / 2), rank: Math.min(17, Math.round(q / 200 * 17)), rich: Math.round(2000 * Math.pow(10, q / 42) * (.7 + rnd() * .7)) }; };
+/* 300 tasi qoʻlda tanlangan, qolgani oraliq pogʻonalar: jami roppa-rosa 1000 */
+const ACHN = 1000, STP = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 18, 20, 25, 30, 35, 40, 45, 50, 60, 70, 75, 80, 90], NICE = [...STP, ...[1, 1.25, 1.5, 1.75, 2, 2.5, 3, 3.5, 4, 5, 6, 7.5, 9].flatMap(x => [100, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8].map(m => x * m))].filter(Number.isInteger).sort((a, b) => a - b), CAPS = { rank: 0, m3: 101, cc: 195, misn: 996, iq: 180, wch: 30, yn: 50 };
+function more(o) {
+  const G = new Map(); for (const a of o) { const k = a.k + '|' + (a.x ?? ''); if (!G.has(k)) G.set(k, []); G.get(k).push(a); } const Q = [...G.values()].map(L => { const h = new Set(L.map(a => a.n)), mx = Math.max(...h), top = CAPS[L[0].k] ?? mx * 5; return { L, c: NICE.concat(L[0].k === 'iq' ? [101, 102, 103, 107, 112, 117, 122, 127, 135, 145, 155, 160, 165, 170, 175, 180] : []).filter(n => !h.has(n) && n >= (L[0].k === 'iq' ? 101 : 1) && n <= top && (L[0].k !== 'bit' || n >= 15000)) }; });
+  let n = o.length; for (let r = 0; n < ACHN && r < 200; r++) for (const q of Q) { if (n >= ACHN || !q.c.length) continue; const i = Math.floor((r * .618 % 1) * q.c.length), v = q.c.splice(i, 1)[0]; q.L.push({ ...q.L[0], n: v }); n++; } return Q.flatMap(q => q.L.sort((a, b) => a.n - b.n));
+}
 /* 300 ta yutuq: u – hisob, s – oʻyin statistikasi (tahlil), yn – Yengilmasni necha marta yenggan */
 function achv(u, s, yn) {
   const c = s.c || {}, o = [], F = (e, k, v, L, x) => { for (const n of L) o.push({ e, k, v: v || 0, n, x }); }, q = u.mq || {};
@@ -65,7 +78,7 @@ function achv(u, s, yn) {
   for (let l = 0; l < 200; l += 10) F('🤖', 'lv', c['lv' + l], [1, 10], l); F('🌟', 'yn', yn, [1, 3, 10]);
   [6, 7, 8, 9, 10, 11, 12, 13, 14].forEach((_, r) => F(['6️⃣', '7️⃣', '8️⃣', '9️⃣', '🔟', '🎩', '👸', '🤴', '🅰️'][r], 'k', c['k' + r], [10, 50, 100, 500, 1000, 5000], r)); F('🛑', 'st', c.st, [1, 10, 50, 100, 250, 500]); F('🫳', 'tk', c.tk, [50, 250, 1000, 5000]);
   F('🥇', 'tacc', c.t_acc, [1, 5, 25, 50, 100]); F('💨', 'tfast', c.t_fast, [1, 5, 25, 50, 100]); F('🐘', 'tmem', c.t_mem, [1, 5, 25, 50, 100]); F('✨', 'tclean', c.t_clean, [1, 5, 25, 50, 100]); F('🌧', 'ul', s.ul, [1, 5, 10, 25, 50, 100]); F('📜', 'rl', c.rl, [1, 5, 10, 25]); F('🔎', 'd', s.d, [500, 2500, 10000]);
-  F('🧩', 'misn', u.misn, [1, 10, 25, 50, 100, 200, 400, 600, 800, 996]); F('🌍', 'cc', q.c, [5, 25, 50, 100, 150, 195]); F('🎁', 'gn', u.gn, [1, 5, 10, 25, 50, 100]); F('🔮', 'm3', q.b, [10, 50, 101]); return o;
+  F('🧩', 'misn', u.misn, [1, 10, 25, 50, 100, 200, 400, 600, 800, 996]); F('🌍', 'cc', q.c, [5, 25, 50, 100, 150, 195]); F('🎁', 'gn', u.gn, [1, 5, 10, 25, 50, 100]); F('🔮', 'm3', q.b, [10, 50, 101]); return more(o);
 }
 const mixPct = rnd => 10 + Math.floor(rnd() * 19) * 5;
 /* Unvonlar: ball boʻyicha; mayordan yuqorisi faqat yulduzga */
@@ -76,10 +89,11 @@ const RENT = [[1, .1], [7, .4], [30, 1]];      // kun, narx ulushi
 const ITEMS = [
   ...[['f1', 3000], ['f2', 8000], ['f3', 20000], ['f4', 50000], ['f5', 0, 60], ['f6', 0, 150], ['f7', 0, 300], ['f8', 0, 600]].map(([id, b, s]) => ({ id, k: 'frame', b, s: s || 0 })),
   ...[['b1', 0], ['b2', 2000], ['b3', 5000], ['b4', 10000], ['b5', 25000], ['b6', 0, 80], ['b7', 0, 160], ['b8', 0, 300]].map(([id, b, s]) => ({ id, k: 'back', b, s: s || 0 })),
-  ...[['s1', 0], ['s5', 0, 25], ['s6', 0, 25], ['s2', 5000], ['s4', 15000], ['s3', 0, 40]].map(([id, b, s]) => ({ id, k: 'stick', b, s: s || 0 })),
+  ...[['s1', 0, 20], ['s5', 0, 25], ['s6', 0, 25], ['s2', 0, 20], ['s4', 0, 30], ['s3', 0, 40]].map(([id, b, s]) => ({ id, k: 'stick', b, s: s || 0 })),
   ...[['g1', 500], ['g2', 1500], ['g3', 5000], ['g4', 15000], ['g5', 0, 20], ['g6', 0, 60], ['g7', 0, 100], ['g8', 0, 150], ['g9', 0, 200], ['ga', 0, 400], ['gb', 0, 600], ['gc', 0, 1000]].map(([id, b, s]) => ({ id, k: 'gift', b, s: s || 0 }))
 ];
 /* Pullik avatarlar: 20–30 ayollar, 31–41 erkaklar. AVT: nomining kaliti */
+for (const p of ['s9', 's0']) PK[p].forEach((_, i) => ITEMS.push({ id: `S:${p}-${i}`, k: 'anim', b: 0, s: 10 }));
 const AVT = { 20: 'soldier', 21: 'chef', 22: 'ambul', 23: 'captain', 24: 'press', 25: 'opa', 26: 'opaxon', 27: 'ladyboss', 28: 'hokima', 29: 'queen', 30: 'empress', 31: 'soldier', 32: 'surgeon', 33: 'sport', 34: 'navy', 35: 'officer', 36: 'aka', 37: 'akaxon', 38: 'boss', 39: 'hokim', 40: 'king', 41: 'emperor' };
 const AB = [500000, 1000000, 2500000, 5000000, 10000000], AS = [400, 600, 3300, 6000, 10000, 20000];   // yulduz: taxminan 7, 10, 50, 90, 150, 299 dollar
 for (const o of [20, 31]) for (let i = 0; i < 11; i++) ITEMS.push({ id: 'a' + (o + i), k: 'ava', b: i < 5 ? AB[i] : 0, s: i < 5 ? 0 : AS[i - 5] });
@@ -97,6 +111,6 @@ const refSum = n => n <= 0 ? 0 : n === 1 ? 10000 : n === 2 ? 25000 : n === 3 ? 4
 const BOOST = { n: 200, s: 20, max: 1000 };    // kunlik reytingga ⭐ ball: 200 ball = 20 yulduz, kuniga koʻpi 1000
 const ECO = { start: 10000, free: 500, vip: 10000, org: 30, rate: 1000 };
 const SHARE = 1000;
-const api = { achv, LVN, lvOk, lvBot, CC, MT, misP, misOkId, iqNext, MED, medals, misSum, botStat, SHARE, soft, avOk, avFree, AVF, AVM, PK, RX, RXP, GF, stOk, stF, MIS, MK, mis, misOk, ECO, AVT, EMO, bot, mixPct, RANKS, rankOf, RENT, ITEMS, SKU, feePct, PRIZE, DAILY, TASKS, refSum, BOOST };
+const api = { ACHN, FREEP, ANIP, stOwn, iqScore, achv, LVN, lvOk, lvBot, CC, MT, misP, misOkId, iqNext, MED, medals, misSum, botStat, SHARE, soft, avOk, avFree, AVF, AVM, PK, RX, RXP, GF, stOk, stF, MIS, MK, mis, misOk, ECO, AVT, EMO, bot, mixPct, RANKS, rankOf, RENT, ITEMS, SKU, feePct, PRIZE, DAILY, TASKS, refSum, BOOST };
 if (typeof module !== 'undefined') module.exports = api; root.CAT = api;
 })(typeof self !== 'undefined' ? self : globalThis);

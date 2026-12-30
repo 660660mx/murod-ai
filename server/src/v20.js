@@ -44,7 +44,7 @@ export function v20Install(Hub, API, ADM) {
     }
     this.q('DELETE FROM ana WHERE id NOT IN (SELECT id FROM ana WHERE pub=1 ORDER BY t DESC LIMIT ?) AND id NOT IN (SELECT id FROM anu) AND id NOT IN (SELECT an FROM yeng ORDER BY id DESC LIMIT 100)', LIVE);
   };
-  const sm = r => { const j = JSON.parse(r.j); return { id: r.id, t: r.t, k: j.k, n: j.n, tm: j.tm, w: j.w, nm: j.nm, rl: j.rl, lv: j.lv, s: j.s.slice(0, 8), P: j.r.P.slice(0, 8).map(p => ({ A: p.A, u: p.u })), sc: j.r.score.slice(0, 8) }; };
+  const sm = r => { const j = JSON.parse(r.j); return { id: r.id, t: r.t, k: j.k, n: j.n, tm: j.tm, w: j.w, nm: j.nm, rl: j.rl, lv: j.lv, s: j.s.slice(0, 8), P: j.r.P.slice(0, 8).map(p => ({ A: p.A, u: p.u, e: p.e, mm: p.mm, lk: p.lk, sp: p.sp })), q: j.r.q?.slice(0, 8), sc: j.r.score.slice(0, 8) }; };
   API.an10 = function (u) { return { list: this.q('SELECT a.id,a.j,a.t FROM anu m JOIN ana a ON a.id=m.id WHERE m.uid=? ORDER BY m.t DESC LIMIT ?', u.id, MINE).map(sm) }; };
   API.ang = function (u, d) { const r = this.one('SELECT * FROM ana WHERE id=?', str(d.id, 40)); if (!r || !r.pub && !this.one('SELECT 1 x FROM anu WHERE uid=? AND id=?', u.id, r.id) && !this.one('SELECT 1 x FROM yeng WHERE an=?', r.id)) E('yoʻq'); return { an: { ...JSON.parse(r.j), x: r.x, tl: r.tl } }; };
   API.live = function () {

@@ -12,6 +12,8 @@ import { v17Install, v17Schema } from './v17.js';
 import { v18Install } from './v18.js';
 import { v20Install, v20Schema } from './v20.js';
 import { tg20Install, tg20Schema } from './tg20.js';
+import { v21Install, v21Schema } from './v21.js';
+import { v22Install, v22Schema } from './v22.js';
 import { otaInstall, otaSchema } from './ota.js';
 import { uiInstall, uiSchema } from './ui.js';
 import { omInstall, omSchema } from './ombor.js';
@@ -52,7 +54,7 @@ export class Hub extends DurableObject {
       CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);`);
       for (const x of ["users ADD COLUMN mis INT DEFAULT 0", "users ADD COLUMN lim TEXT DEFAULT '{}'", 'msgs ADD COLUMN ex INT DEFAULT 0', "msgs ADD COLUMN re TEXT DEFAULT ''", "rep ADD COLUMN med TEXT DEFAULT ''", "rep ADD COLUMN ctx TEXT DEFAULT ''", 'users ADD COLUMN refp INT DEFAULT 0', 'users ADD COLUMN avn INT DEFAULT 0', 'users ADD COLUMN refj INT DEFAULT 0']) try { ctx.storage.sql.exec('ALTER TABLE ' + x); } catch { }
       ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS warns(id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, x TEXT, by TEXT, t INT, seen INT DEFAULT 0); CREATE INDEX IF NOT EXISTS ms2 ON msgs(ex) WHERE ex>0;');
-      schema(ctx.storage.sql); tgSchema(ctx.storage.sql); v15Schema(ctx.storage.sql); v16Schema(ctx.storage.sql); tggSchema(ctx.storage.sql); v17Schema(ctx.storage.sql); v20Schema(ctx.storage.sql); otaSchema(ctx.storage.sql); uiSchema(ctx.storage.sql); tg20Schema(ctx.storage.sql); omSchema(ctx.storage.sql); const cl = this.kv('calls', []); if (cl.length) this.calls = new Map(cl.map(([c, s]) => [c, new Set(s)]));
+      schema(ctx.storage.sql); tgSchema(ctx.storage.sql); v15Schema(ctx.storage.sql); v16Schema(ctx.storage.sql); tggSchema(ctx.storage.sql); v17Schema(ctx.storage.sql); v20Schema(ctx.storage.sql); v21Schema(ctx.storage.sql); v22Schema(ctx.storage.sql); otaSchema(ctx.storage.sql); uiSchema(ctx.storage.sql); tg20Schema(ctx.storage.sql); omSchema(ctx.storage.sql); const cl = this.kv('calls', []); if (cl.length) this.calls = new Map(cl.map(([c, s]) => [c, new Set(s)]));
       const r = await ctx.storage.get('rooms'); if (r) this.rooms = new Map(r);
       if (!await ctx.storage.getAlarm()) await ctx.storage.setAlarm(Date.now() + 6 * 36e5);
     });
@@ -168,7 +170,7 @@ export class Hub extends DurableObject {
   async room(id, o) { if (o) this.rooms.set(id, { ...o, t: Date.now() }); else this.rooms.delete(id); for (const [k, r] of this.rooms) if (Date.now() - r.t > (r.long ? 40 * DAY : 3 * 36e5)) this.rooms.delete(k); await this.ctx.storage.put('rooms', [...this.rooms]); }
   charge(tid, stake, cur, uids) { const f = cur === 's' ? 'star' : 'bit', bad = uids.filter(x => (this.user(x)?.[f] ?? 0) < stake); if (bad.length) return bad; for (const x of uids) this.money(x, cur === 's' ? 0 : -stake, cur === 's' ? -stake : 0, 'tikish', tid); return []; }
   giveback(tid, stake, cur, uids) { for (const x of uids) this.money(x, cur === 's' ? 0 : stake, cur === 's' ? stake : 0, 'stol yopildi', tid); }
-  chatOk(uid, st) { const u = this.user(uid); if (!u || u.mute > Date.now()) return false; return !st || C.stOk(st) && (st.startsWith('s1-') || JSON.parse(u.inv).includes(st.split('-')[0])); }
+  chatOk(uid, st) { const u = this.user(uid); if (!u || u.mute > Date.now()) return false; return !st || C.stOk(st) && C.stOwn(st, JSON.parse(u.inv)); }
   react(uid, to, a, id) { try { const u = this.user(uid); if (!u || u.mute > Date.now()) E('mute'); if (a === 'gift') { if (!to) E('kimga'); API.buy.call(this, u, { id, to }); this.send(uid, { e: 'me', me: this.pub(this.user(uid), true) }); return { ok: 1 }; } if (!C.RX.some(x => x[0] === id)) E('yoʻq'); if (u.bit < C.RXP) E('money'); this.money(uid, -C.RXP, 0, 'reaksiya'); this.send(uid, { e: 'me', me: this.pub(this.user(uid), true) }); return { ok: 1 }; } catch (e) { if (e.err) return e; throw e; } }
   treport(by, uid, why, med, ctx) { try { this.limit('rep' + by, 20, 36e5); } catch { return; } this.evid(by, uid, 0, why, med, ctx); }
   evid(by, uid, msg, why, med, ctx) { if (med) { const m = this.one('SELECT id FROM media WHERE id=? AND uid=? AND part=0', med, by); if (m) this.q("UPDATE media SET keep=1,uid='dalil' WHERE id=?", med); else med = ''; } this.q('INSERT INTO rep(by,uid,msg,why,t,med,ctx) VALUES(?,?,?,?,?,?,?)', by, uid, msg, why, Date.now(), med || '', ctx ? JSON.stringify(ctx).slice(0, 12000) : ''); }
@@ -319,7 +321,7 @@ const API = {
   say(u, d) {
     if (u.mute > Date.now()) E('mute'); this.limit('say' + u.id, 30, 3e4); const c = this.one('SELECT c.*,m.role FROM chats c JOIN mem m ON m.chat=c.id AND m.uid=? WHERE c.id=?', u.id, String(d.id)); if (!c || c.role < 0) E('yoʻq'); if (c.k === 'channel' && c.role < 1) E('ruxsat');
     if (c.k === 'dm') { const o = c.id.split(':').find(x => x !== u.id); this.canWrite(u, this.user(o) || E('yoʻq')); } else if (c.role < 1 && JSON.parse(c.perm || '{}').nosay) E('ruxsat');
-    let k = 't', x = str(d.x, 2000), m = null; if (d.inv) { k = 'inv'; x = JSON.stringify(d.inv.t ? { t: str(d.inv.t, 8), n: str(d.inv.n, 30) } : d.inv.r ? { r: str(d.inv.r, 12) } : { c: str(d.inv.c, 12), n: str(d.inv.n, 40), k: d.inv.k === 'channel' ? 'channel' : 'group' }); } else if (d.k === 'st') { k = 'st'; x = str(d.x, 8); if (!C.stOk(x) || !(JSON.parse(u.inv).includes(x.slice(0, 2)) || x.startsWith('s1-'))) E('buyum'); } else if (d.med && !this._f) { const f = this.one('SELECT id,type,name,size FROM media WHERE id=? AND uid=? AND part=0', String(d.med), u.id); if (!f) E('fayl'); k = f.type.startsWith('image/') ? 'img' : f.type.startsWith('video/') && d.note ? 'vn' : f.type.startsWith('video/') ? 'vid' : f.type.startsWith('audio/') ? 'aud' : 'file'; m = JSON.stringify(f); } else if (!x) E('boʻsh');
+    let k = 't', x = str(d.x, 2000), m = null; if (d.inv) { k = 'inv'; x = JSON.stringify(d.inv.t ? { t: str(d.inv.t, 8), n: str(d.inv.n, 30) } : d.inv.r ? { r: str(d.inv.r, 12) } : { c: str(d.inv.c, 12), n: str(d.inv.n, 40), k: d.inv.k === 'channel' ? 'channel' : 'group' }); } else if (d.k === 'st') { k = 'st'; x = str(d.x, 8); if (!C.stOk(x) || !C.stOwn(x, JSON.parse(u.inv))) E('buyum'); } else if (d.med && !this._f) { const f = this.one('SELECT id,type,name,size FROM media WHERE id=? AND uid=? AND part=0', String(d.med), u.id); if (!f) E('fayl'); k = f.type.startsWith('image/') ? 'img' : f.type.startsWith('video/') && d.note ? 'vn' : f.type.startsWith('video/') ? 'vid' : f.type.startsWith('audio/') ? 'aud' : 'file'; m = JSON.stringify(f); } else if (!x) E('boʻsh');
     this.sayOk(u, c, k, x, d); const _f = this._f; if (_f) { k = _f.k; x = _f.x; m = _f.m; if (m) this.q('UPDATE media SET keep=1 WHERE id=?', JSON.parse(m).id); } const tt = [30, 3600, 86400, 604800].includes(d.ttl) ? d.ttl : this.chTtl(c), sec = m && !_f && (k === 'img' || k === 'vid') && [1, 3, 10, 30, 60].includes(d.sec) ? d.sec : 0;
     const t = Date.now(), ex = tt ? t + tt * 1000 : 0, q0 = d.re && this.one('SELECT x.id,x.k,x.x,u.nick FROM msgs x LEFT JOIN users u ON u.id=x.uid WHERE x.id=? AND x.chat=? AND x.del=0', int(d.re, 0, 9e15), c.id), re = q0 ? { id: q0.id, n: q0.nick, x: q0.k === 't' ? q0.x.slice(0, 80) : '', k: q0.k } : null;
     if (k === 'inv' && c.k !== 'dm') this.limit('gi' + u.id + c.id, 2, 12e4);
@@ -473,4 +475,4 @@ const ADM = {
   audit: { p: 'own', f(d) { return { list: this.q('SELECT * FROM audit ORDER BY id DESC LIMIT 100 OFFSET ?', int(d.off, 0, 1e6)) }; } }
 };
 install(Hub, API, ADM);
-v15Install(Hub, API); v16Install(Hub, API, ADM); tgInstall(Hub, API, ADM); tggInstall(Hub, API, ADM); v17Install(Hub, API, ADM); v18Install(Hub, API, ADM); v20Install(Hub, API, ADM); otaInstall(Hub, API, ADM); uiInstall(Hub, API, ADM); tg20Install(Hub, API, ADM); omInstall(Hub, API, ADM);
+v15Install(Hub, API); v16Install(Hub, API, ADM); tgInstall(Hub, API, ADM); tggInstall(Hub, API, ADM); v17Install(Hub, API, ADM); v18Install(Hub, API, ADM); v20Install(Hub, API, ADM); otaInstall(Hub, API, ADM); uiInstall(Hub, API, ADM); tg20Install(Hub, API, ADM); omInstall(Hub, API, ADM); v21Install(Hub, API, ADM); v22Install(Hub, API, ADM);

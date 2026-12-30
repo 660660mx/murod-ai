@@ -36,6 +36,8 @@ function vosk(l) {
   });
 }
 function spkGo() { if (spk) return spk; try { spk = new Worker('voice/spk.js'); spk.onmessage = e => { const d = e.data; if (d.err) console.warn('spk', d.err); q.get(d.id)?.(d.v || null); q.delete(d.id); }; spk.onerror = () => { for (const f of q.values()) f(null); q.clear(); spk = null; }; spk.postMessage({ id: 0 }); } catch { spk = null; } return spk; }
+/* bir gapni cheklovsiz lugʻat bilan qayta oʻqish */
+const free = async (pcm, E = eng) => { if (!E) return null; gkey = ''; E.grammar(''); for (let i = 0; i < pcm.length; i += 4000) E.feed(pcm.slice(i, i + 4000)); const r = await E.end(); return r?.text || ''; };
 const print = x => new Promise(r => { const w = spkGo(); if (!w) return r(null); const id = ++qi; q.set(id, r); setTimeout(() => { if (q.delete(id)) r(null); }, 5000); w.postMessage({ id, x }); });
 const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }, mean = A => { const o = new Float32Array(A[0].length); for (const a of A) for (let i = 0; i < o.length; i++) o[i] += a[i]; const n = Math.sqrt(dot(o, o)) || 1; return o.map(x => x / n); };
 
@@ -198,7 +200,7 @@ const help = () => { const w = W[cfg.l], g = [['vhPage', ['friends', 'mis', 'mis
 const like = v => { const a = dot(v, me.v); if (!me.a?.length) return a; const d = me.a.map(x => dot(v, x)).sort((x, y) => y - x); return Math.max(a, (d[0] + d[1] + (d[2] ?? d[1])) / 3 + .04); };
 async function heard(pcm) {
   seg.lock = 1; const E = eng, m = mode(), t0 = performance.now(); try {
-    const p = cfg.own && me ? print(pcm) : null, r = await E.end(); if (!r?.text || eng !== E) return bar(); let c = understand(r, E.l, m); if (pq) { const z = pq; pq = null; if (Date.now() < z.t && c && (c.a === 'yes' || c.a === 'no' || c.a === 'cy')) c = c.a === 'no' ? { a: 'hush' } : z.c; } VOICE.last = { r, c }; if (!c) return bar(r.text.includes('[unk]') ? '' : t('vcWhat'), 0);
+    const p = cfg.own && me ? print(pcm) : null, r = await E.end(); if (!r?.text || eng !== E) return bar(); let c = understand(r, E.l, m); if (pq) { const z = pq; pq = null; if (Date.now() < z.t && c && (c.a === 'yes' || c.a === 'no' || c.a === 'cy')) c = c.a === 'no' ? { a: 'hush' } : z.c; } VOICE.last = { r, c }; if ((!c || c.a === 'low' || c.a === 'ask') && self.H22?.heard && pcm.length > RATE * .9 && await H22.heard(pcm, r, E)) return bar(); if (!c) return bar(r.text.includes('[unk]') ? '' : t('vcWhat'), 0);
     if (c.a === 'low') return bar(t('vcWhat'), 0); if (p) { const v = await p, k = v ? like(v) : 1, th = me.thr - (pcm.length < RATE * .9 ? .05 : 0); VOICE.last.k = k; if (v && k < th) return bar(t('vcNotMe'), 0); if (v && k > me.thr + .16 && me.n < 60) { me.v = mean([me.v.map(x => x * 12), v]); me.n++; if (me.n % 10 === 0) set('me', me).catch(() => { }); } }
     if (c.a === 'hush') return bar(); if (c.a === 'ask') { pq = { c: c.c, t: Date.now() + 7000 }; return askBar(c.txt); }
     if (mode() !== m && m !== 'menu') return bar(); const o = run(c); VOICE.last.ms = Math.round(performance.now() - t0); if (o === 'said') return; bar(o === true ? '✓ ' + say(c) : typeof o === 'string' ? o : t('vcNow'), o === true ? 1 : 0); setTimeout(() => { if (!seg.on) regram(); }, 260);
@@ -234,7 +236,7 @@ async function teach() {
 }
 /* navbat sizda boʻlganda aytgan buyrugʻingiz suhbatdoshga ketmaydi; navbat oʻtgach suhbat davom etadi */
 function gate() { const R = TABLE.rtc; if (!R?.setHush) return; const h = st === 'on' && TABLE.open && !!TABLE.V?.v && TABLE.V.v.phase === 'play' && TABLE.V.v.turn === TABLE.V.me; if (R.hush !== h) R.setHush(h); }
-self.VOICE = { cards, share, print, like, help, talk, get mic() { return mic; }, mind, get on() { return st !== 'off'; }, toggle, gate, settings, start, stop, understand, card, num, run, mode, teach, fetchLang, last: null, fake: null, get st() { return st; }, get me() { return me; }, set me(x) { me = x; }, get eng() { return eng; }, cfg };
+self.VOICE = { free, cards, share, print, like, help, talk, get mic() { return mic; }, mind, get on() { return st !== 'off'; }, toggle, gate, settings, start, stop, understand, card, num, run, mode, teach, fetchLang, last: null, fake: null, get st() { return st; }, get me() { return me; }, set me(x) { me = x; }, get eng() { return eng; }, cfg };
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-vc]'); if (!b) return; e.stopPropagation(); const [k, l] = b.dataset.vc.split(':');
   if (k === 'off' || k === 'tg') toggle(); if (k === 'l' && l !== cfg.l) { const w = st === 'on'; cfg.l = l; cfg.sel = 1; keep(); if (w) { stop(false); start(); } paint(); } if (k === 'g') { if (await fetchLang(l) && !have[cfg.l]) { cfg.l = l; cfg.sel = 1; keep(); paint(); } } if (k === 'd') { await del('m:' + l); have[l] = 0; if (eng?.l === l) { stop(); eng.kill(); eng = null; } paint(); }

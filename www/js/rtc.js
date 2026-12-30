@@ -16,6 +16,13 @@ class Ear {                                      // kelgan boʻlaklarni ketma-ke
   video(s, st) { const im = new Image(); im.onload = () => { this.c.getContext('2d').drawImage(im, 0, 0, 240, 240); if (!this.vt) { this.vt = this.c.captureStream(8).getVideoTracks()[0]; st.addTrack(this.vt); this.change(); } clearTimeout(this.vx); this.vx = setTimeout(() => this.noVideo(st), 4000); }; im.src = 'data:image/webp;base64,' + s; }
   noVideo(st) { if (this.vt) { st.removeTrack(this.vt); this.vt.stop(); this.vt = null; this.change(); } }
 }
+/* Baland ovoz: tovush 3 barobar kuchaytiriladi (buzilmasligi uchun cheklagich bilan), ilovada telefon karnayi ham yoqiladi */
+const LOUD = self.LOUD = {
+  on: !!self.STORE?.get('loud', 1), all: new Set(),
+  fit(a) { this.all.add(a); const s = a.srcObject; a.lg?.disconnect(); a.lg = null; a.muted = false; if (!this.on || !s?.getAudioTracks().length) return; try { const c = ctx(), src = c.createMediaStreamSource(new MediaStream([s.getAudioTracks()[0]])), g = c.createGain(), l = c.createDynamicsCompressor(); g.gain.value = 3; l.threshold.value = -10; l.ratio.value = 12; l.attack.value = .003; l.release.value = .2; src.connect(g).connect(l).connect(c.destination); a.muted = true; a.lg = { disconnect() { src.disconnect(); l.disconnect(); } }; } catch { a.muted = false; } },
+  native(v) { self.Capacitor?.Plugins?.Go108?.loud?.({ on: v }).catch(() => { }); },
+  set(v) { this.on = !!v; STORE.put('loud', v ? 1 : 0); for (const a of this.all) a.srcObject ? this.fit(a) : this.all.delete(a); this.native(this.on); }
+};
 function peer({ caller, ice, signal, onTrack, onState }) {
   const pc = new RTCPeerConnection({ iceServers: ice }), wanted = { audio: null, video: null }, slots = {}, waiting = [];
   const setTrack = async (k, tr) => { wanted[k] = tr; await slots[k]?.sender.replaceTrack(tr); };
@@ -48,7 +55,7 @@ self.RTC = class {
     x.sid = sid; x.t0 = Date.now(); x.tm = setTimeout(() => this.route(id), 6500); if (this.me !== 'adm' && (this.me > id || id === 'adm')) this.send(id, { hi: 1, s: sid });
     this.p.set(id, x); x.setTrack('audio', this.tgt('audio', id)); x.setTrack('video', this.tgt('video', id)); return x;
   }
-  play(id) { let a = this.au?.get(id); if (!a) { (this.au ||= new Map()).set(id, a = new Audio()); a.autoplay = true; } a.srcObject = this.st.get(id); a.play().catch(() => { }); }
+  play(id) { let a = this.au?.get(id); if (!a) { (this.au ||= new Map()).set(id, a = new Audio()); a.autoplay = true; } a.srcObject = this.st.get(id); a.play().catch(() => { }); LOUD.fit(a); }
   async sync(ids) { for (const i of ids) if (i !== this.me && i !== 'adm' && !this.p.has(i)) await this.ensure(i); for (const i of [...this.p.keys()]) if (i !== 'adm' && !ids.includes(i)) this.drop(i); }
   /* boshqa telefon qayta ulangan boʻlsa (yangi s), ulanish yangidan quriladi */
   async got(id, d) {
@@ -67,10 +74,10 @@ self.RTC = class {
   hear(id, x, d) { if (x.pc.connectionState === 'connected' && !self.RELAY_ONLY) return; const st = this.st.get(id); if (!st) return; if (!x.ear) { x.ear = new Ear(() => this.change()); if (d.au || !st.getAudioTracks().length) { st.getAudioTracks().forEach(o => st.removeTrack(o)); st.addTrack(x.ear.d.stream.getAudioTracks()[0]); this.play(id); } } if (d.au) { x.ear.audio(d.au); this.lv ||= new Map(); this.lv.set(id, Date.now()); } if (d.vi) x.ear.video(d.vi, st); }
   /* tarmoq uzilib ulandi: mikrofon yoniq qoladi, ulanishlar yangilanadi */
   reset() { for (const i of [...this.p.keys()]) this.drop(i); }
-  drop(id) { clearTimeout(this.p.get(id)?.tm); this.p.get(id)?.close(); this.p.delete(id); this.st.delete(id); const a = this.au?.get(id); if (a) { a.srcObject = null; this.au.delete(id); } this.change(); }
+  drop(id) { clearTimeout(this.p.get(id)?.tm); this.p.get(id)?.close(); this.p.delete(id); this.st.delete(id); const a = this.au?.get(id); if (a) { a.lg?.disconnect(); a.srcObject = null; this.au.delete(id); } this.change(); }
   async grab(k) { const sh = k === 'audio' ? self.VOICE?.share?.() : self.HANDS?.share?.(); if (sh) return sh; try { return (await navigator.mediaDevices.getUserMedia(k === 'audio' ? { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } } : { video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 320 }, frameRate: { ideal: 20 } } })).getTracks()[0]; } catch { self.TGW?.noMic?.() || APP.toast(t('noMic')); return null; } }
   async set(k, on) {
-    if (on) { this.tr[k]?.stop(); this.tr[k] = await this.grab(k); if (!this.tr[k]) return false; } else { this.tr[k]?.stop(); this.tr[k] = null; }
+    if (on && k === 'audio') LOUD.native(LOUD.on); if (on) { this.tr[k]?.stop(); this.tr[k] = await this.grab(k); if (!this.tr[k]) return false; } else { this.tr[k]?.stop(); this.tr[k] = null; }
     await this.apply(); this.route(); this.change(); return on;
   }
   local() { return this.tr.video ? new MediaStream([this.tr.video]) : null; }
@@ -104,6 +111,6 @@ self.SFU = class extends self.RTC {
     if (r.requiresImmediateRenegotiation) { await this.pc.setRemoteDescription(r.sessionDescription); await this.pc.setLocalDescription(await this.pc.createAnswer()); await this.api('reneg', { sd: this.pc.localDescription }); }
   }); }
   async sync() { } async apply() { } route() { } async levels() { return {}; } drop(id) { this.info.delete(id); this.p.delete(id); this.st.delete(id); const a = this.au?.get(id); if (a) { a.srcObject = null; this.au.delete(id); } this.pull(); this.change(); }
-  close() { this.dead = true; for (const k of ['audio', 'video']) { this.tr[k]?.stop(); this.tr[k] = null; } this.pc?.close(); this.pc = null; for (const a of this.au?.values() || []) a.srcObject = null; }
+  close() { this.dead = true; for (const k of ['audio', 'video']) { this.tr[k]?.stop(); this.tr[k] = null; } this.pc?.close(); this.pc = null; for (const a of this.au?.values() || []) { a.lg?.disconnect(); a.srcObject = null; } }
 };
 })();

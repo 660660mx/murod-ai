@@ -32,7 +32,7 @@ with sync_playwright() as p:
     ok(all(wait(q,"TABLE.V?.st==='play'",6000) for q in P),'hamma tayyor – oʻyin boshlandi'); A.wait_for_timeout(800); sh(A,'d_play4')
     # reaksiya, stiker, sovgʻa: hammaga koʻrinadi
     for q in P: q.evaluate("self.SEEN=[];for(const k of ['rx','gift']){const f=FUN[k];FUN[k]=d=>{SEEN.push(k);return f(d)}};new MutationObserver(l=>l.forEach(m=>m.addedNodes.forEach(n=>{const h=n.outerHTML||'';if(/class=\"sfl\"/.test(h))SEEN.push('st')}))).observe(document.querySelector('#game'),{childList:true,subtree:true})")
-    A.click('#rfs'); A.wait_for_timeout(400); A.click('[data-st="s1-0"]'); A.wait_for_timeout(500); [sh(q,'d_st'+str(i)) for i,q in enumerate(P)]; A.wait_for_timeout(500)
+    A.click('#rfs'); A.wait_for_timeout(400); A.click('[data-st="s7-0"]'); A.wait_for_timeout(500); [sh(q,'d_st'+str(i)) for i,q in enumerate(P)]; A.wait_for_timeout(500)
     A.click('#rfs'); A.click('[data-tb=rx]'); A.wait_for_timeout(300); A.click('[data-rx=r6]'); A.wait_for_timeout(700); [sh(q,'d_rx'+str(i)) for i,q in enumerate(P)]
     for i,q in enumerate(P): s=q.evaluate('SEEN'); ok('st' in s and 'rx' in s,'stiker va reaksiya koʻrindi: '+'ABCD'[i],s)
     # ovoz-video oʻyin ichida

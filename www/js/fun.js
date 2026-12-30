@@ -3,8 +3,8 @@
 'use strict';
 const $ = s => document.querySelector(s), C = CARDS, S = STORE, N = NET, { esc, fmt } = TABLE, PKS = Object.keys(CAT.PK);
 const calm = matchMedia('(prefers-reduced-motion:reduce)'), V = () => TABLE.V, on = () => TABLE.D?.on, im = (f, c = '') => `<img class="${c}" src="img/st/${f}.webp" alt="" draggable="false">`;
-let tab = 'st', pk = 's1', to = -1;
-const own = p => p === 's1' || !!N.me?.inv?.includes(p) && N.has;
+let tab = 'st', pk = 's7', to = -1;
+const own = p => CAT.FREEP.includes(p) || CAT.ANIP.includes(p) || !!N.me?.inv?.includes(p) && N.has, ownS = x => CAT.stOwn(x, N.has && N.me?.inv || []), anim = p => CAT.ANIP.includes(p);
 const nameOf = i => TABLE.name(i), cost = i => i.s ? `${C.icon('star', 'dks')} ${fmt(i.s)}` : `${C.icon('bit')} ${TABLE.short(i.b)}`;
 
 /* ---- 1. Panel: stikerlar, reaksiyalar, sovgʻalar ---- */
@@ -14,7 +14,7 @@ function draw() {
   const e = $('#fp'), v = V(); if (!e || !v) return; const L = v.seats.map((x, i) => i).filter(i => i !== v.me && !v.seats[i].quit && (tab !== 'gf' || v.seats[i].uid)); if (!L.includes(to)) to = L.includes(v.v?.turn) ? v.v.turn : L[0] ?? -1;
   const T = [['st', 'stkT'], ['rx', 'rxT'], ...(on() ? [['gf', 'gfT']] : [])];
   const who = L.length > 1 ? `<div class="fw"><span>${t('toW')}</span>${L.slice(0, 40).map(i => `<button data-to="${i}" aria-pressed="${i === to}" aria-label="${esc(nameOf(i))}">${C.avatar(v.seats[i].av)}</button>`).join('')}</div>` : '';
-  let h = ''; if (tab === 'st') h = `<div class="fk">${PKS.map(p => `<button data-pk="${p}" aria-pressed="${p === pk}" aria-label="${t(p)}">${im(CAT.PK[p][0])}${own(p) ? '' : '<i>🔒</i>'}</button>`).join('')}</div><p>${t(pk)}</p><div class="fg">${CAT.PK[pk].map((f, i) => `<button data-st="${pk}-${i}">${im(f)}</button>`).join('')}</div>${own(pk) ? '' : lock(pk)}`;
+  let h = ''; if (tab === 'st') h = `<div class="fk">${PKS.map(p => `<button data-pk="${p}" aria-pressed="${p === pk}" aria-label="${t(p)}">${im(CAT.PK[p][0])}${own(p) ? '' : '<i>🔒</i>'}</button>`).join('')}</div><p>${t(pk)}</p><div class="fg">${CAT.PK[pk].map((f, i) => `<button data-st="${pk}-${i}" class="${ownS(pk + '-' + i) ? '' : 'lkd'}">${im(f)}${anim(pk) && !ownS(pk + '-' + i) ? '<i>🔒</i>' : ''}</button>`).join('')}</div>${anim(pk) ? `<p class="fc">${t('anP', { n: 10 })}</p>` : own(pk) ? '' : lock(pk)}`;
   if (tab === 'rx') h = `${who}<div class="fg r">${CAT.RX.map(([id, f, n]) => `<button data-rx="${id}">${im(f)}<small>${t(n)}</small></button>`).join('')}</div><p class="fc">${C.icon('bit')} ${CAT.RXP}</p>`;
   if (tab === 'gf') h = L.length ? `${who}<div class="fg g">${CAT.ITEMS.filter(i => i.k === 'gift').map(i => `<button data-gf="${i.id}">${im(CAT.GF[i.id])}<small>${t(i.id)}</small><b>${cost(i)}</b></button>`).join('')}</div>` : `<p class="fc">${t('noFr')}</p>`;
   const y = e.querySelector('.fb0')?.scrollTop || 0; e.innerHTML = `<div class="ft">${T.map(([k, n]) => `<button data-tb="${k}" aria-pressed="${k === tab}">${t(n)}</button>`).join('')}<button class="fx" data-x aria-label="${t('close')}">${C.ln('x')}</button></div><div class="fb0">${h}</div>`; e.querySelector('.fb0').scrollTop = y;
@@ -22,11 +22,12 @@ function draw() {
 const lock = p => { const i = CAT.ITEMS.find(x => x.id === p); return `<button class="btn gold" data-buy="${p}">${t('buyB')} · ${cost(i)}</button>`; };
 async function click(e) {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if ('x' in d) return close(); if (d.tb) { tab = d.tb; return draw(); } if (d.pk) { pk = d.pk; return draw(); } if (d.to) { to = +d.to; return draw(); }
-  if (d.buy) return buy(d.buy); if (d.st) { if (!own(d.st.split('-')[0])) return buy(d.st.split('-')[0]); close(); if (on()) TABLE.D.send({ a: 'chat', k: 's', x: d.st }); else TABLE.bubble({ i: V().me, k: 's', x: d.st }); return; }
+  if (d.buy) return buy(d.buy); if (d.st) { { const p = d.st.split('-')[0]; if (anim(p) && !ownS(d.st)) return buyA(d.st, () => draw()); if (!own(p)) return buy(p); } close(); if (on()) TABLE.D.send({ a: 'chat', k: 's', x: d.st }); else TABLE.bubble({ i: V().me, k: 's', x: d.st }); return; }
   if (d.rx) { if (to < 0) return; const bit = on() ? N.me.bit : S.me.bit; if (bit < CAT.RXP) return APP.toast(t('noFunds')); close(); if (on()) return TABLE.D.send({ a: 'rx', to, id: d.rx }); S.me.bit -= CAT.RXP; S.save(); return rx({ i: V().me, to, id: d.rx }); }
   if (d.gf) { const g = CAT.ITEMS.find(i => i.id === d.gf); if (g.s > N.me.star) return APP.toast(t('needStar', { n: fmt(g.s - N.me.star) })); if (g.b > N.me.bit) return APP.toast(t('noFunds')); const go = () => { close(); TABLE.D?.send?.({ a: 'gift', to, id: d.gf }); }; if (!g.s || g.s < 100) return go();
     APP.dlg(`<div class="pf"><span class="gfb">${im(CAT.GF[g.id])}</span><h2>${t(g.id)}</h2><p>${cost(g)} → ${esc(nameOf(to))}</p></div><button class="btn gold" data-y>${t('send')}</button><button class="btn gh" data-n>${t('cancel')}</button>`, z => { const q = z.target.closest('button'); if (!q) return; APP.dlg(); if ('y' in q.dataset) go(); }); }
 }
+async function buyA(x, f) { if (!N.ok) return APP.toast(t(N.has ? 'offl' : 'noServer')); const i = CAT.ITEMS.find(z => z.id === 'S:' + x); if (i.s > N.me.star) return SOC.noStar(i.s - N.me.star); APP.dlg(`<div class="pf"><span class="gfb">${im(CAT.stF(x))}</span><p>${t('anQ', { n: i.s })}</p></div><button class="btn gold" data-y>${t('buyB')}</button><button class="btn gh" data-n>${t('cancel')}</button>`, async z => { const q = z.target.closest('button'); if (!q) return; APP.dlg(); if ('y' in q.dataset && await N.run('buy', { id: 'S:' + x })) { S.sfx('win'); f?.(); } }); }
 async function buy(p) { if (!N.ok) return APP.toast(t(N.has ? 'offl' : 'noServer')); const i = CAT.ITEMS.find(x => x.id === p); if (i.s > N.me.star) return APP.toast(t('needStar', { n: fmt(i.s - N.me.star) })); if (i.b > N.me.bit) return APP.toast(t('noFunds')); APP.dlg(`<h2>${t(p)}</h2><p>${cost(i)}</p><button class="btn gold" data-y>${t('buyB')}</button><button class="btn gh" data-n>${t('cancel')}</button>`, async z => { const q = z.target.closest('button'); if (!q) return; APP.dlg(); if ('y' in q.dataset && await N.run('buy', { id: p })) { S.sfx('win'); draw(); } }); }
 
 /* ---- 2. Harakatlar: reaksiya uchib boradi, sovgʻa butun ekranda ochiladi ---- */
@@ -73,5 +74,5 @@ async function report() {
 /* ---- 6. Admin ogohlantirishi va cheklovlar ---- */
 function warn(L) { if (!L.length) return; S.sfx('bad'); APP.dlg(`<div class="pf"><span class="gfb wn">⚠️</span><h2>${t('warnT')}</h2>${L.map(x => `<p><b>${esc(x.x)}</b></p>`).join('')}<p class="nt">${t('warnN')}</p></div><button class="btn go" data-y>${t('warnOk')}</button>`, e => { if (e.target.closest('[data-y]')) { APP.dlg(); N.do('warnok'); } }); }
 N.on('warn', d => warn([d])); N.on('warns', d => warn(d.list)); N.on('lim', d => { const n = Date.now(); if (N.me) N.me.lim = d.lim; if (d.lim.cam > n) APP.toast(t('limCam')); if (d.lim.mic > n) APP.toast(t('limMic')); });
-self.FUN = { panel, close, rx, gift, ask, report, snap, why, PKS, own };
+self.FUN = { buyA, ownS, anim, panel, close, rx, gift, ask, report, snap, why, PKS, own };
 })();

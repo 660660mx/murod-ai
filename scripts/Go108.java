@@ -35,7 +35,7 @@ import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 
 /** Ekran qulfi, qoʻngʻiroq fonda davom etishi, bildirishnoma va stol ustidagi kichik brauzer. */
-@CapacitorPlugin(name = "Go108", permissions = { @Permission(alias = "note", strings = { Manifest.permission.POST_NOTIFICATIONS }) })
+@CapacitorPlugin(name = "Go108", permissions = { @Permission(alias = "note", strings = { Manifest.permission.POST_NOTIFICATIONS }), @Permission(alias = "kon", strings = { Manifest.permission.READ_CONTACTS }) })
 public class Go108 extends Plugin {
     private WebView web;
     private View full;
@@ -50,6 +50,39 @@ public class Go108 extends Plugin {
             if (on) getActivity().getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE); else getActivity().getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
             call.resolve();
         });
+    }
+
+    /* kontaktlar: faqat odam tugmani bosib ruxsat bersa oʻqiladi */
+    @PluginMethod
+    public void contacts(PluginCall call) { if (getPermissionState("kon") == PermissionState.GRANTED) konDo(call); else requestPermissionForAlias("kon", call, "konCb"); }
+
+    @PermissionCallback
+    private void konCb(PluginCall call) { if (getPermissionState("kon") == PermissionState.GRANTED) konDo(call); else call.reject("ruxsat"); }
+
+    private void konDo(final PluginCall call) {
+        new Thread(() -> {
+            com.getcapacitor.JSArray a = new com.getcapacitor.JSArray();
+            try (android.database.Cursor c = getContext().getContentResolver().query(android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI, new String[] { android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER }, null, null, android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC")) {
+                java.util.HashSet<String> had = new java.util.HashSet<>();
+                while (c != null && c.moveToNext() && a.length() < 3000) { String n = c.getString(0), p = c.getString(1); if (p == null || !had.add(p.replaceAll("[^0-9]", ""))) continue; a.put(new JSObject().put("n", n == null ? p : n).put("p", p)); }
+            } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); return; }
+            call.resolve(new JSObject().put("list", a));
+        }).start();
+    }
+
+    /* qoʻngʻiroqda baland ovoz: karnay va suhbat tovushi */
+    @PluginMethod
+    public void loud(final PluginCall call) {
+        final boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        try {
+            android.media.AudioManager m = (android.media.AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+            if (Build.VERSION.SDK_INT >= 31) {
+                boolean head = false; for (android.media.AudioDeviceInfo d : m.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)) { int y = d.getType(); if (y == android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET || y == android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES || y == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO || y == android.media.AudioDeviceInfo.TYPE_USB_HEADSET) head = true; }
+                if (!on || head) m.clearCommunicationDevice(); else for (android.media.AudioDeviceInfo d : m.getAvailableCommunicationDevices()) if (d.getType() == android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) { m.setCommunicationDevice(d); break; }
+            } else if (!m.isWiredHeadsetOn() && !m.isBluetoothScoOn()) m.setSpeakerphoneOn(on);
+            if (on) m.setStreamVolume(android.media.AudioManager.STREAM_VOICE_CALL, m.getStreamMaxVolume(android.media.AudioManager.STREAM_VOICE_CALL), 0);
+        } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); return; }
+        call.resolve();
     }
 
     @PluginMethod
