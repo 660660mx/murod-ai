@@ -13,6 +13,7 @@ import { v18Install } from './v18.js';
 import { v20Install, v20Schema } from './v20.js';
 import { tg20Install, tg20Schema } from './tg20.js';
 import { v21Install, v21Schema } from './v21.js';
+import { v23Install } from './v23.js';
 import { v22Install, v22Schema } from './v22.js';
 import { otaInstall, otaSchema } from './ota.js';
 import { uiInstall, uiSchema } from './ui.js';
@@ -475,4 +476,4 @@ const ADM = {
   audit: { p: 'own', f(d) { return { list: this.q('SELECT * FROM audit ORDER BY id DESC LIMIT 100 OFFSET ?', int(d.off, 0, 1e6)) }; } }
 };
 install(Hub, API, ADM);
-v15Install(Hub, API); v16Install(Hub, API, ADM); tgInstall(Hub, API, ADM); tggInstall(Hub, API, ADM); v17Install(Hub, API, ADM); v18Install(Hub, API, ADM); v20Install(Hub, API, ADM); otaInstall(Hub, API, ADM); uiInstall(Hub, API, ADM); tg20Install(Hub, API, ADM); omInstall(Hub, API, ADM); v21Install(Hub, API, ADM); v22Install(Hub, API, ADM);
+v15Install(Hub, API); v16Install(Hub, API, ADM); tgInstall(Hub, API, ADM); tggInstall(Hub, API, ADM); v17Install(Hub, API, ADM); v18Install(Hub, API, ADM); v20Install(Hub, API, ADM); otaInstall(Hub, API, ADM); uiInstall(Hub, API, ADM); tg20Install(Hub, API, ADM); omInstall(Hub, API, ADM); v21Install(Hub, API, ADM); v22Install(Hub, API, ADM); v23Install(Hub, API, ADM);

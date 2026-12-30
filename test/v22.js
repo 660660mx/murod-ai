@@ -5,6 +5,7 @@ const sha=s=>require('crypto').createHash('sha256').update(s).digest('hex');
  await fetch(U+'/js/config.js');await sleep(1800);const [ali,val,zed]=[usr(101,'Ali'),usr(202,'Vali'),usr(303,'Zed')],C1=[];for(const u of [ali,val,zed])C1.push(await conn(await post('/api/auth',{tg:init(u),adult:true})));const [AA,BB,ZZ]=C1,id=[];for(const c of C1)id.push((await c.do('me')).me.id);
  const k=(await post('/api/admin',{m:'login',login:'egasi',pass:'sinov-parol-108'})).token;const AD=(m,o={})=>post('/api/admin',{m,...o},k);const L=async(ms=500)=>{await sleep(ms);return log()},T=(l,re)=>l.find(x=>x.m==='sendMessage'&&re.test(x.d.text||'')),cb=(u,d)=>hook({callback_query:{id:'1',from:u,data:d,message:{message_id:5,chat:{id:u.id}}}});
  for(const u of [ali,val,zed]){await hook(msg(u,'/start'));await sleep(150);await cb(u,'g:uz')}await L(900);
+ await AD('v22',{dq_on:1});
  // robot admin
  await hook(msg(ali,'hisobimda nechta yulduz bor'));let l=await L(400);let z=T(l,/🤖 Hisobingizda/);A(z&&z.d.reply_markup.inline_keyboard[0][0].callback_data==='hs:1',JSON.stringify(l).slice(0,300));await hook(msg(ali,'bugun havo qanday ekan aytchi'));l=await L(400);A(T(l,/AI javobi: bugun/));await cb(ali,'hs:1');l=await L(300);A(T(l,/odam adminga yuborildi/));A((await AD('supget',{id:id[0]})).list.some(x=>x.x.startsWith('bugun havo')));ok('robot admin: tayyor javob, AI va odam adminga uzatish');
  A((await AA.do('robo',{x:'iq qanday oshadi'})).x.includes('IQ: 100'));ok('robot oʻyin ichida ham javob beradi');

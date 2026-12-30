@@ -52,6 +52,27 @@ public class Go108 extends Plugin {
         });
     }
 
+    /* bot gapi uchun telefonning oʻz ovozi (matnni oʻqish) */
+    private android.speech.tts.TextToSpeech tts;
+    private boolean ttsOn = false;
+    private final java.util.ArrayList<Runnable> ttsQ = new java.util.ArrayList<>();
+    private final java.util.concurrent.ConcurrentHashMap<String, PluginCall> ttsC = new java.util.concurrent.ConcurrentHashMap<>();
+    private synchronized void ttsRun(Runnable r) {
+        if (ttsOn) { r.run(); return; } ttsQ.add(r);
+        if (tts == null) tts = new android.speech.tts.TextToSpeech(getContext(), st -> { synchronized (Go108.this) { ttsOn = st == android.speech.tts.TextToSpeech.SUCCESS; if (ttsOn) tts.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener() {
+            @Override public void onStart(String id) { }
+            @Override public void onDone(String id) { PluginCall c = ttsC.remove(id); if (c != null) c.resolve(); }
+            @Override public void onError(String id) { PluginCall c = ttsC.remove(id); if (c != null) c.reject("ovoz"); }
+            @Override public void onStop(String id, boolean b) { onDone(id); }
+        }); for (Runnable q : ttsQ) q.run(); ttsQ.clear(); } });
+    }
+    @PluginMethod
+    public void ttsHas(PluginCall call) { ttsRun(() -> { if (ttsOn) for (String l : call.getString("l", "uz").split(",")) if (tts.isLanguageAvailable(new java.util.Locale(l)) >= 0) { call.resolve(new JSObject().put("l", l)); return; } call.resolve(new JSObject()); }); }
+    @PluginMethod
+    public void tts(PluginCall call) { ttsRun(() -> { if (!ttsOn) { call.reject("ovoz"); return; } String id = java.util.UUID.randomUUID().toString(); tts.setLanguage(new java.util.Locale(call.getString("l", "uz"))); tts.setPitch(call.getFloat("p", 1f)); tts.setSpeechRate(call.getFloat("r", 1f)); ttsC.put(id, call); if (tts.speak(call.getString("x", ""), android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, id) != 0) { ttsC.remove(id); call.reject("ovoz"); } }); }
+    @PluginMethod
+    public void ttsStop(PluginCall call) { if (tts != null) tts.stop(); call.resolve(); }
+
     /* kontaktlar: faqat odam tugmani bosib ruxsat bersa oʻqiladi */
     @PluginMethod
     public void contacts(PluginCall call) { if (getPermissionState("kon") == PermissionState.GRANTED) konDo(call); else requestPermissionForAlias("kon", call, "konCb"); }
@@ -191,5 +212,5 @@ public class Go108 extends Plugin {
     protected void handleOnResume() { if (web != null) web.onResume(); }
 
     @Override
-    protected void handleOnDestroy() { getContext().stopService(new Intent(getContext(), CallService.class)); if (web != null) { web.destroy(); web = null; } }
+    protected void handleOnDestroy() { if (tts != null) tts.shutdown(); getContext().stopService(new Intent(getContext(), CallService.class)); if (web != null) { web.destroy(); web = null; } }
 }

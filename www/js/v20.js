@@ -35,7 +35,7 @@ const longF = o => o.team || +o.n === 2 || o.long ? `<div class="f fq"><h3>⏳ $
 const lvN = q => t('lv' + q), LV = [...Array(21)].map((_, i) => i * 10);
 const names = n => { for (const x of n.seats) if (x.lv != null) x.name = lvN(x.lv) + ' 🤖'; };
 function levels(v) { setTimeout(() => document.querySelector('.lvl [aria-pressed=true]')?.scrollIntoView({ inline: 'center', block: 'nearest' })); return `<div class="lvl">${LV.map(q => { const b = CAT.lvBot(q); return `<button data-do="ql" data-v="${q}" aria-pressed="${q === v}" class="${q === 200 ? 'yg' : ''}">${C.avatar(b.av)}<b>${lvN(q)}</b><small>IQ ${q}${q === 200 ? '+' : ''} · ${b.pct}%</small></button>`; }).join('')}</div>${v === 200 ? `<p class="lvy">⚡ ${t('lvY')}${N.ok ? '' : ' ' + t('lvO')}</p>` : ''}`; }
-const gap = x => { const [k, n] = String(x).split(':'), a = GAPS[k]?.[n]; return a ? I18N.pick(a) : ''; };
+const gap = x => { const [x0, ib] = String(x).split('|'); if (ib && S.set.lang === 'uz' && self.IBORA) { const [s, a, b] = ib.split('.'), z = IBORA[s]; if (z) return z[0][a] + (/[!?]$/.test(z[0][a]) ? ' ' : ' — ') + z[1][b]; } const [k, n] = x0.split(':'), a = GAPS[k]?.[n]; return a ? I18N.pick(a) : ''; };
 /* mashq oʻyinida botlar gapi */
 const later = (L, o) => o && setTimeout(() => { if (TABLE.D === L && L.seats[o.i]?.bot) TABLE.heard({ i: o.i, n: L.seats[o.i].name, x: o.x, k: o.k }); }, o.d);
 function talk(L, g, ev) { if (S.set.botsay === false || !ev?.length || L.wat) return; for (const o of GAP.react(ev, g, L.seats, L.gm ||= {}, Date.now())) later(L, o); }

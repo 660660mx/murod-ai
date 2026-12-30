@@ -2,24 +2,25 @@
    Mushtni ushlab turish – karta olish, kaftni ochib turish – pas, koʻrsatkich barmoq – «1 ta qoldi». Surat telefondan chiqmaydi. */
 (function () {
 'use strict';
-const S = STORE, $ = s => document.querySelector(s), C = CARDS, FILES = ['hand.wasm.gz', 'hand.task'], HOLD = { fist: 750, open: 1000, point: 900 };
+const S = STORE, $ = s => document.querySelector(s), C = CARDS, FL = ['hand.wasm.gz', 'hand.task'], HOLD = { fist: 750, open: 1000, point: 900 };
 let st = 'off', eng = null, wk = null, busy = 0, vid = null, stream = null, run = null, dl = -1, cur = null, down = null, hold = null, q = 0, tries = 0, lastSeen = 0, raf = 0, W = 1, H = 1, stat = { n: 0, ms: 0, t: 0, fps: 0 };
 /* ---------- fayl: bir marta yuklanadi, keyin internetsiz ---------- */
 const db = () => new Promise((r, j) => { const o = indexedDB.open('go108-ovoz', 1); o.onupgradeneeded = () => o.result.createObjectStore('f'); o.onsuccess = () => r(o.result); o.onerror = () => j(o.error); }), tx = async (m, f) => { const d = await db(); return new Promise((r, j) => { const x = d.transaction('f', m), y = f(x.objectStore('f')); x.oncomplete = () => { d.close(); r(y?.result); }; x.onerror = x.onabort = () => j(x.error); }); };
 const get = k => tx('readonly', s => s.get(k)).catch(() => null), hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, 0)).join('');
 async function files(ask) {
+  const face = ask === 'face', FILES = face ? ['hand.wasm.gz', 'face.task'] : FL; if (face) ask = 0;
   const A = await Promise.all(FILES.map(n => get('h:' + n))); if (A.every(Boolean)) return A; if (ask) return null; dl = 0; paint(); try {
-    const base = NET.base + '/ovoz/', L = (await (await fetch(base + 'list.json', { cache: 'no-cache' })).json()).hand, all = L.reduce((a, x) => a + x.b, 0); let got = 0;
-    for (const f of L) { const r = await fetch(base + f.n + '?' + f.h.slice(0, 8)); if (!r.ok) throw Error(r.status); const rd = r.body.getReader(), P = []; let n = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; P.push(value); n += value.length; dl = Math.floor((got + n) / all * 100); paint(); } const b = new Blob(P); if (hex(await crypto.subtle.digest('SHA-256', await b.arrayBuffer())) !== f.h) throw Error('hash'); await tx('readwrite', s => s.put(b, 'h:' + f.n)); got += f.b; }
+    const base = NET.base + '/ovoz/', L = (await (await fetch(base + 'list.json', { cache: 'no-cache' })).json())[face ? 'face' : 'hand'], all = L.reduce((a, x) => a + x.b, 0); let got = 0;
+    for (const f of L) { if (await get('h:' + f.n)) continue; const r = await fetch(base + f.n + '?' + f.h.slice(0, 8)); if (!r.ok) throw Error(r.status); const rd = r.body.getReader(), P = []; let n = 0; for (;;) { const { done, value } = await rd.read(); if (done) break; P.push(value); n += value.length; dl = Math.floor((got + n) / all * 100); paint(); } const b = new Blob(P); if (hex(await crypto.subtle.digest('SHA-256', await b.arrayBuffer())) !== f.h) throw Error('hash'); await tx('readwrite', s => s.put(b, 'h:' + f.n)); got += f.b; }
     navigator.storage?.persist?.().catch(() => { }); return await Promise.all(FILES.map(n => get('h:' + n)));
   } catch (e) { console.warn('qoʻl', e); APP.toast(t(navigator.onLine === false ? 'offl' : 'hnErr')); return null; } finally { dl = -1; paint(); }
 }
 /* ---------- model: bitta alohida oqim; videokartada ishlamasa protsessorda ---------- */
-function model(F, dg = S.get('hnd', 'GPU')) {
+function model(F, face, dg = S.get('hnd', 'GPU')) {
   return new Promise(async (ok, no) => {
     const wasm = await new Response(F[0].stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), mdl = await F[1].arrayBuffer(), w = new Worker('hand/worker.js', { type: 'module' }), z = setTimeout(() => bad('vaqt'), 40000);
-    const bad = e => { clearTimeout(z); w.terminate(); console.warn('qoʻl modeli', dg, e); if (dg === 'GPU') { S.put('hnd', 'CPU'); model(F, 'CPU').then(ok, no); } else no(Error(e)); }; w.onerror = e => bad(e.message);
-    w.onmessage = ({ data: m }) => { if (m.type === 'ready') { clearTimeout(z); w.onerror = null; S.put('hnd', dg); HANDS.delegate = dg; ok(w); } else if (m.type === 'failed') bad(m.error); else { busy = 0; if (m.type === 'result') got(m); } }; w.postMessage({ type: 'init', wasm, model: mdl, delegate: dg }, [wasm, mdl]);
+    const bad = e => { clearTimeout(z); w.terminate(); console.warn('qoʻl modeli', dg, e); if (dg === 'GPU') { S.put('hnd', 'CPU'); model(F, face, 'CPU').then(ok, no); } else no(Error(e)); }; w.onerror = e => bad(e.message);
+    w.onmessage = ({ data: m }) => { if (m.type === 'ready') { clearTimeout(z); w.onerror = null; S.put('hnd', dg); HANDS.delegate = dg; ok(w); } else if (m.type === 'failed') bad(m.error); else { busy = 0; if (m.type === 'result') got(m); } }; w.postMessage({ type: 'init', wasm, model: mdl, delegate: dg, face }, [wasm, mdl]);
   });
 }
 /* ---------- kamera: suhbat ketayotgan boʻlsa oʻsha kameraning nusxasi ---------- */
@@ -77,5 +78,5 @@ const paint = () => { const p = $('#hnp'); if (p) p.textContent = dl >= 0 ? t('v
 const settings = () => `<h2>✋ ${t('hnT')}</h2><div class="f"><button class="sw" role="switch" data-hn="tg" aria-checked="${st !== 'off'}"><span>${t('hnT')}</span><i></i></button><p class="mut">${t('hnS')} ${t('hnP')}</p><button class="btn gh" data-hn="how">📖 ${t('hnH')}</button></div>`;
 document.addEventListener('click', e => { const b = e.target.closest('[data-hn]'); if (!b) return; e.stopPropagation(); const k = b.dataset.hn; if (k === 'how') how(); else toggle(); }, true);
 document.addEventListener('visibilitychange', () => { if (st === 'on' && document.hidden && !SOC.inCall && !TABLE.cl) { stop(); HANDS.back = 1; } else if (!document.hidden && HANDS.back) { HANDS.back = 0; start(); } });
-self.HANDS = { get on() { return st !== 'off'; }, get st() { return st; }, get eng() { return eng; }, get cur() { return cur; }, stat, start, stop, toggle, settings, share, how, files, fake: null, last: null, did: '', _got: got };
+self.HANDS = { files, model, get on() { return st !== 'off'; }, get st() { return st; }, get eng() { return eng; }, get cur() { return cur; }, stat, start, stop, toggle, settings, share, how, model, fake: null, last: null, did: '', _got: got };
 })();

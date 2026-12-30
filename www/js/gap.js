@@ -12,7 +12,10 @@ const RE = [['r_bot', /bot|robot|kompyuter|kompyutr|computer|sun.?iy|odammi|odam
 const intent = x => { const s = norm(x); for (const [k, r] of RE) if (r.test(s)) return k; return 'r_any'; };
 const pick = (k, rnd, last) => { let n = Math.floor(rnd() * N[k]); if (last === k + ':' + n) n = (n + 1) % N[k]; return k + ':' + n; };
 /* m – shu botning xotirasi {t, k}. Qaytadi: {k:'s'|'b', x} yoki null */
-const make = (k, m, rnd, q) => { const st = stk(k, q, rnd); if (st && rnd() < .42) return { k: 's', x: st }; const x = pick(k, rnd, m.k); m.k = x; return { k: 'b', x }; };
+/* 6000 ibora: qaysi vaziyatga qaysi mavzu (js/ibora.js dagi tartib raqami). Bosh va yakun bir juft boʻlsa eng tabiiy */
+const SEC = { hi: [53, 3, 51], win: [[52, [0, 5, 8, 9]], [57, [1, 2, 4]], [59, [0, 1, 4]], [56, [5, 7]], [35, [0, 3, 9]]], lose: [[52, [1, 6, 7]], [35, [1, 4, 7]], [59, [0, 1]], 29, [21, [3]]], hit: [50, 25, 51, 4], ouch: [[57, [0, 3, 6]], [11, [0, 3, 4, 6]], 24, [13, [3, 4]]], one: [49, 4, 48], worry: [[57, [5, 7]], 15, [49, [3, 5]]], slow: [19, 48, 1], miss: [14, 39, 50], unl: [24, 13, 18], lucky: [[11, [2, 5, 7, 9]], [57, [1, 2, 4]]], idle: [2, 5, 6, 9, 17, 23, 0, 7, 10, 43, 32, 45, 8, 20, 44, 54], think: [34, 49, 58, 15], r_hi: [53, 3], r_how: [9, 13, 26], r_gg: [36, 3, 59], r_laugh: [6, 0], r_bad: [14, 25, 39], r_tip: [49, 16, 27], r_luck: [52, 16], r_love: [12, 37], r_ask: [28, 31, 38], r_any: [1, 2, 28, 38, 33], r_again: [55, 59, 56] };
+const ibo = (k, rnd, m) => { const L = SEC[k]; if (!L) return ''; for (let z = 0; z < 5; z++) { const q = L[Math.floor(rnd() * L.length)], s = q[0] ?? q, a = q[1] ? q[1][Math.floor(rnd() * q[1].length)] : Math.floor(rnd() * 10), b = rnd() < .7 ? a : Math.floor(rnd() * 10), x = s + '.' + a + '.' + b; if (!(m.ib ||= []).includes(s + '.' + a)) { m.ib.push(s + '.' + a); if (m.ib.length > 40) m.ib.shift(); return '|' + x; } } return ''; };
+const make = (k, m, rnd, q) => { const st = stk(k, q, rnd); if (st && rnd() < .42) return { k: 's', x: st }; const x = pick(k, rnd, m.k); m.k = x; return { k: 'b', x: rnd() < .6 ? x + ibo(k, rnd, m) : x }; };
 /* Oʻyin voqealaridan bittasiga munosabat. ev: dvigatel voqealari, g: oʻyin, S: oʻrindiqlar, M: {bot: xotira}, now: ms. Qaytadi: [{i, k, x, d}] */
 function react(ev, g, S, M, now, rnd = Math.random) {
   const A = [], bots = S.map((x, i) => x.bot && !x.mute && (g.active(i) || g.phase !== 'play') ? i : -1).filter(i => i >= 0); if (!bots.length) return A; const crowd = Math.max(1, bots.length / 2.5);
@@ -35,5 +38,5 @@ function reply(x, S, M, now, rnd = Math.random) {
 }
 /* stikerga javob */
 const sticker = (S, M, now, rnd = Math.random) => { const bots = S.map((q, i) => q.bot && !q.mute ? i : -1).filter(i => i >= 0); if (!bots.length || now - (M.q || 0) < 5000 || rnd() > .5) return null; M.q = M.t = now; const i = bots[Math.floor(rnd() * bots.length)]; return { i, k: 's', x: stk(['r_laugh', 'hi', 'r_gg', 'win', 'r_love'][Math.floor(rnd() * 5)], S[i], rnd), d: 900 + rnd() * 1500 }; };
-const api = { react, quiet, reply, sticker, intent, N, ok: x => { const m = /^(\w+):(\d+)$/.exec(x); return !!m && +m[2] < (N[m[1]] || 0); } }; if (typeof module !== 'undefined') module.exports = api; root.GAP = api;
+const api = { SEC, ibo, react, quiet, reply, sticker, intent, N, ok: x => { const m = /^(\w+):(\d+)(\|\d\d?\.\d\.\d)?$/.exec(x); return !!m && +m[2] < (N[m[1]] || 0); } }; if (typeof module !== 'undefined') module.exports = api; root.GAP = api;
 })(typeof self !== 'undefined' ? self : globalThis);
