@@ -1,0 +1,3 @@
+// Qarsak sezgichi: haqiqiy yozuvlarda (fayl papkasi argumentda). node test/qarsak.js PAPKA
+const fs=require('fs'),{execFileSync:x}=require('child_process'),src=fs.readFileSync(__dirname+'/../www/js/hands.js','utf8'),Clap=eval('('+/const CLAP = `([\s\S]*?)`;/.exec(src)[1]+')');
+for(const f of fs.readdirSync(process.argv[2]).filter(f=>/\.(wav|mp3)$/.test(f))){const b=x('ffmpeg',['-v','error','-i',process.argv[2]+'/'+f,'-t','20','-ac','1','-ar','48000','-f','f32le','-'],{maxBuffer:1e9}),a=new Float32Array(b.buffer,b.byteOffset,b.length/4),c=new Clap(48000),h=[];for(let i=0;i+128<=a.length;i+=128)if(c.feed(a.subarray(i,i+128)))h.push((i/48000).toFixed(2));console.log(f.padEnd(24),(a.length/48000).toFixed(1)+'s',h.length,h.slice(0,12).join(' '))}

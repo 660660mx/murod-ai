@@ -40,6 +40,23 @@ with sync_playwright() as p:
         if k==0: sh('q_drag')
         A.evaluate("HP.pinch=0"); A.wait_for_timeout(420); g=A.evaluate(f"!TABLE.D.g.p[0].hand.includes({c})"); good+=g; A.evaluate("HP.y=.5")
     ok(good>=7,'karta tortib yuriladi',good); print('karta',good,'/ 8')
-    setH([3,12,21],5); A.wait_for_timeout(400); n=A.evaluate("TABLE.D.g.p[0].hand.length"); A.evaluate("HP.x=.5;HP.y=.35;HP.curl=[.9,.95,.95,.95,.95]"); A.wait_for_timeout(700); sh('q_fist'); A.wait_for_timeout(900); ok(A.evaluate("HANDS.did")=='fist' and A.evaluate("TABLE.D.g.p[0].hand.length")>=n,'musht: karta olindi',A.evaluate("[HANDS.did,TABLE.D.g.p[0].hand.length]"))
-    A.evaluate("HP.curl=[.08,.08,.08,.08,.08];HANDS.did=''"); A.wait_for_timeout(300); setH([3,12,21],5); A.wait_for_timeout(2500); ok(A.evaluate("HANDS.did")=='','ochiq kaft kartani olmasdan pas demaydi'); 
+    # 2.1: bir qoʻl bilan tanlash va silkitish
+    A.evaluate("HP.pinch=0;HP.curl=[.08,.08,.08,.08,.08]"); good=0; seen=set()
+    for k in range(6):
+        h=[3,12,21,30,5]; c=h[k%4]; setH(h,c+2 if c%9<7 else c-2); i=A.evaluate(f"[...document.querySelectorAll('#hd [data-c]')].findIndex(e=>+e.dataset.c==={c})"); x=.06+.88*(i+.5)/5; A.evaluate(f"HP.y=.7;HP.x={x};HANDS.did=''"); A.wait_for_timeout(700)
+        for _ in range(12):
+            z=A.evaluate("HANDS.cur&&HANDS.cur.x")
+            if z is None: A.wait_for_timeout(60); continue
+            if abs(z-x)<.02: break
+            A.evaluate(f"HP.x+={(x-z)*.6}"); A.wait_for_timeout(120)
+        A.wait_for_timeout(300); seen.add(A.evaluate("HANDS.sel.e?.dataset.c")==str(c));
+        if k==0: sh('q_tanla')
+        A.evaluate("()=>{const x0=HP.x,t0=performance.now(),h=setInterval(()=>{const t=performance.now()-t0;if(t>850){clearInterval(h);HP.x=x0;return}HP.x=x0+.13*Math.sin(t/1000*2*Math.PI*3)},16)}"); A.wait_for_timeout(1500); g=A.evaluate(f"!TABLE.D.g.p[0].hand.includes({c})"); good+=g; print('   ',c,g,A.evaluate("HANDS.did"))
+    ok(seen=={True},'qoʻl surilganda kerakli karta tanlandi'); ok(good>=5,'silkitish tanlangan kartani yurdi',good)
+    setH([3,12,21],5); A.evaluate("HP.x=.5;HP.y=.7;HANDS.did=''"); A.wait_for_timeout(500)
+    A.evaluate("()=>{const t0=performance.now(),h=setInterval(()=>{const t=performance.now()-t0;if(t>2400){clearInterval(h);return}HP.x=.5+.4*Math.sin(t/1000*2*Math.PI*.6)},16)}"); A.wait_for_timeout(2700); ok(A.evaluate("HANDS.did")=='','sekin surish karta tashlamaydi',A.evaluate("HANDS.did"))
+    setH([3,12,21],5); A.wait_for_timeout(400); A.evaluate("HP.x=.5;HP.y=.35;HP.curl=[.9,.95,.95,.95,.95]"); A.wait_for_timeout(1500); sh('q_fist'); ok(A.evaluate("HANDS.did")=='need','musht: avval karta oling deydi',A.evaluate("HANDS.did"))
+    A.evaluate("HP.curl=[.08,.08,.08,.08,.08];HP.y=.7"); A.wait_for_timeout(500); n=A.evaluate("TABLE.D.g.p[0].hand.length"); A.evaluate("HANDS.moved();STORE.sfxT=0;HANDS.clap()"); A.wait_for_timeout(500); ok(A.evaluate("HANDS.did")=='clap' and A.evaluate("TABLE.D.g.p[0].hand.length")==n+1,'qarsak: karta olindi')
+    A.evaluate("()=>{const g=TABLE.D.g;g.turn=0;g.drew=true;g.cover=false;TABLE.D.act('_');HANDS.did=''}"); A.wait_for_timeout(200); A.evaluate("HP.curl=[.9,.95,.95,.95,.95];HP.y=.5"); A.wait_for_timeout(1600); ok(A.evaluate("HANDS.did")=='fist','musht: pas',A.evaluate("HANDS.did"))
+    A.evaluate("HP.curl=[.08,.08,.08,.08,.08];HP.y=.7;HANDS.did=''"); A.wait_for_timeout(300); setH([3,12,21],5); A.wait_for_timeout(2300); ok(A.evaluate("HANDS.did")=='','pastdagi ochiq kaft hech narsa qilmaydi'); A.evaluate("HP.y=.12"); A.wait_for_timeout(1900); ok(A.evaluate("HANDS.did")=='open','baland kaft: karta olindi',A.evaluate("[HANDS.did,HANDS.cur]"))
     A.evaluate("HANDS.stop()"); ok(A.evaluate("!document.querySelector('#hnc')&&!document.querySelector('#hnv')"),'oʻchdi'); print('XATO:',er)

@@ -32,7 +32,7 @@ with sync_playwright() as p:
         bot(A); bot(B); A.wait_for_timeout(60)
     Z.wait_for_selector('#anr [data-a=an]',timeout=20000); Z.wait_for_timeout(400); sh(Z,'m_eye2'); 
     for q in (A,B,Z): q.evaluate("TABLE.back();APP.dlg();APP.go('home')")
-    Z.evaluate("APP.go('live')"); Z.wait_for_timeout(600); ok(Z.locator('#lvo .anr0').count()==1,'tugagan jonli oʻyin roʻyxatda'); sh(Z,'m_live2')
+    Z.evaluate("APP.go('live')"); Z.wait_for_timeout(600); ok(Z.locator('#lvo .anr0').count()==1,'tugagan jonli oʻyin roʻyxatda',Z.locator('#lvo .anr0').count()); sh(Z,'m_live2')
     A.evaluate("APP.go('leader')"); A.wait_for_timeout(500); A.click('[data-g=tb] [data-v=acc]'); A.wait_for_timeout(500); sh(A,'m_top'); A.evaluate("APP.go('free')"); A.wait_for_timeout(500); sh(A,'m_free'); ok(A.locator('[data-frq]').count()==2,'boʻsh oʻyinchilar')
     # uzoq oʻyin
     A.evaluate("APP.quick()"); A.wait_for_selector('[data-do=mk]'); A.click('[data-do=mk]'); A.wait_for_selector('[data-do=lo20]'); A.click('[data-do=lo20][data-v="7"]'); A.wait_for_timeout(200); sh(A,'m_mk'); A.click('#dlg [data-ok]'); A.wait_for_function("TABLE.V?.st==='lobby'"); A.wait_for_timeout(300); sh(A,'m_lob'); rid=A.evaluate("TABLE.V.id"); B.evaluate(f"TABLE.enter('{rid}')"); B.wait_for_function("TABLE.V?.st==='lobby'"); A.wait_for_timeout(300); A.click('[data-l=go]'); A.wait_for_selector('#hd .card',timeout=8000); A.wait_for_timeout(500); sh(A,'m_long'); ok('kun' in A.inner_text('#ms'),'uzoq oʻyin muddati',A.inner_text('#ms')); A.evaluate("TABLE.back()"); A.wait_for_timeout(900); ok(A.locator('.lg1').count()==1,'uzoq oʻyin bosh sahifada'); sh(A,'m_home3')
