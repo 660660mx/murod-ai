@@ -27,6 +27,7 @@ export function schema(sql) {
 const wkOf = t => { const d = day(t); return add(d, -((new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7)); };
 
 let SH = 0; const now = () => Date.now() + SH;   // SH faqat sinovda (env.TEST) oʻzgaradi
+export const cnow = () => now();
 export function install(Hub, API, ADM) {
   ADM.tshift = { p: 'own', f(d) { if (this.env.TEST !== '1') E('yoʻq'); if (d.wait) this.q('UPDATE cwait SET t=t-?', d.wait); if (d.to != null) SH = d.to; this.cTick(); return { now: now() }; } };
   const P = Hub.prototype, me = (h, id) => ({ me: h.pub(h.user(id), true) }), tellMe = (h, id) => h.send(id, { e: 'me', ...me(h, id) });
@@ -75,7 +76,7 @@ export function install(Hub, API, ADM) {
     if (o) { this.q('DELETE FROM cwait WHERE cid=? AND uid=?', c.id, o.uid); return { id: this.cOpen(c, [u.id, o.uid]) }; } this.q('INSERT INTO cwait VALUES(?,?,?,?)', c.id, u.id, p.w, t); this.wake(t + WAIT + 200 - SH); return { wait: t };
   };
   P.cOpen = function (c, ids) {
-    const T = code(12), nm = { d: 'Kunlik', w: 'Haftalik', m: 'Oylik' }[c.k] + ' chempionat', seats = ids.map(x => this.seatOf({ id: x })); if (seats.length < 2) seats.push(C.bot(Math.floor(Math.random() * 20), 50, Math.random)); for (const x of ids) this.q('UPDATE chp SET tb=?,t=? WHERE cid=? AND uid=?', T, now(), c.id, x);
+    const T = code(12), nm = c.k === 'x' ? c.nm : { d: 'Kunlik', w: 'Haftalik', m: 'Oylik' }[c.k] + ' chempionat', seats = ids.map(x => this.seatOf({ id: x })); if (seats.length < 2) seats.push(C.bot(Math.floor(Math.random() * 100), 50, Math.random)); for (const x of ids) this.q('UPDATE chp SET tb=?,t=? WHERE cid=? AND uid=?', T, now(), c.id, x);
     this.ctx.waitUntil(this.env.TABLE.get(this.env.TABLE.idFromName(T)).open(T, { n: 2, ts: 1, team: 0, deal: 6, packs: minPacks(2, 6), mode: 'single', stake: 0, open: 0, cash: 1, name: nm, tour: { c: c.id } }, null, seats).catch(e => console.error('stol', e))); for (const x of ids) if (!this.send(x, { e: 'match', t: T, name: nm, rd: 0 })) this.push(x, 'match', nm, 'j:' + T); return T;
   };
   P.cEnd = function (cid, res) { for (const x of res) { this.q('UPDATE chp SET g=g+1, w=w+?, out=?, tb=\'\', t=? WHERE cid=? AND uid=?', x.w, x.w ? 0 : 1, now(), cid, x.uid); this.send(x.uid, { e: 'champ', id: cid, w: x.w }); } };

@@ -1,8 +1,8 @@
 /* 1.7: koʻrinish va sozlamalar admin paneldan: hammaga, guruhga yoki bitta oʻyinchiga; vaqti bilan. Ommaviy amallar. Oʻyin qoidalari */
 import { str, int, rid } from './util.js';
 const E = e => { throw { err: e }; }, DAY = 864e5, LN = ['uz', 'ru', 'en', 'ko', 'de'], C = globalThis.CAT;
-export const HID = ['quick', 'mis', 'near', 'champs', 'tours', 'friends', 'leader', 'ach', 'items', 'sponsors', 'news', 'gifts', 'open', 'priv', 'create', 'rank', 'music', 'voice', 'hands'], STK = ['bot', 'g', 'c', 'inv', 'adm', 'x'], ICN = ['bot', 'two', 'send', 'addp', 'chat', 'globe', 'note', 'flag', 'ring', 'phone', 'cam', 'find', 'smile', 'plus', 'qr'];
-const PAGES = ['home', 'quick', 'mis', 'near', 'champs', 'tours', 'mktour', 'friends', 'leader', 'ach', 'items', 'sponsors', 'news', 'gifts', 'sup', 'rules', 'settings', 'create', 'open', 'inst'];
+export const HID = ['quick', 'mis', 'near', 'champs', 'tours', 'friends', 'leader', 'ach', 'items', 'sponsors', 'news', 'gifts', 'open', 'priv', 'create', 'rank', 'music', 'voice', 'hands'], STK = ['bot', 'g', 'c', 'inv', 'adm', 'rob', 'x'], ICN = ['bot', 'two', 'send', 'addp', 'chat', 'globe', 'note', 'flag', 'ring', 'phone', 'cam', 'find', 'smile', 'plus', 'qr'];
+const PAGES = ['home', 'quick', 'mis', 'near', 'champs', 'tours', 'mktour', 'friends', 'leader', 'ach', 'items', 'sponsors', 'news', 'gifts', 'sup', 'rules', 'settings', 'create', 'open', 'inst', 'robo', 'robocall', 'avatars', 'pul', 'phone'];
 const goOk = x => { const s = str(x, 300); if (!s) return ''; if (PAGES.includes(s)) return s; try { const u = new URL(s); return u.protocol === 'https:' ? u.href : ''; } catch { return ''; } }, img = x => /^[a-f0-9]{24}$/.test(x || '') ? x : '', col = x => /^#[0-9a-f]{6}$/i.test(x || '') ? x : '';
 export function uiSchema(sql) { sql.exec("CREATE TABLE IF NOT EXISTS ui(id TEXT PRIMARY KEY, name TEXT, who TEXT, j TEXT, a INT DEFAULT 0, b INT DEFAULT 0, st INT DEFAULT 1, t INT, by TEXT DEFAULT '')"); }
 /* faqat maʼlum maydonlar saqlanadi: notoʻgʻri qiymat oʻyinni buzmasin */

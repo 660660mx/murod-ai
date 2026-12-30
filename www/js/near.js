@@ -22,7 +22,7 @@ function Host(cfg) {
     t.push(); let d = x.soft ? B.pace(g, i, x.iq) : 1100; if (g.unsaid !== null && human(s.seats[g.unsaid])) d = Math.max(d, 2600); tm = setTimeout(() => { if (x.soft) B.casual(g, i, x.k); else B.step(g, i, x.bot ? x.pct / 100 : .5, 30, 200); next(); }, d);
   }
   function start() { const n = s.seats.length; if (n < 2 || cfg.team && n !== cfg.n) return out('me', { t: 'err', e: 'few' }); cfg.packs = Math.max(1, minPacks(n, cfg.deal)); g = new Game({ deal: cfg.deal, packs: cfg.packs, mode: cfg.mode, teams: cfg.team ? 2 : 0, rl: cfg.rl }, s.seats.map(() => ({}))); s.st = 'play'; s.t0 = Date.now(); mv = -1; next(); }
-  const bot = soft => { const used = new Set(s.seats.map(x => x.name)); let x, k = 0; do x = soft ? CAT.soft(Math.floor(Math.random() * 100), Math.random) : CAT.bot(Math.floor(Math.random() * 20), S.last.pct, Math.random); while (used.has(x.name) && ++k < 40); s.seats.push(x); };
+  const bot = soft => { const used = new Set(s.seats.map(x => x.name)); let x, k = 0; do x = soft ? CAT.soft(Math.floor(Math.random() * 100), Math.random) : CAT.bot(Math.floor(Math.random() * 100), S.last.pct, Math.random); while (used.has(x.name) && ++k < 40); s.seats.push(x); };
   t.msg = (p, d) => {
     const i = s.seats.findIndex(x => x.pid === p); if (i < 0) return; const me = s.seats[i], own = p === 'me'; if (d.a === 'ping') return out(p, { t: 'pong' });
     if (d.a === 'chat') { const x = String(d.x || '').slice(0, 200), k = d.k === 's' ? 's' : 't'; if (!x || Date.now() - (me.ct || 0) < 500) return; me.ct = Date.now(); const o = { i, n: me.name, x, k }; s.chat = [...s.chat, o].slice(-30); all({ t: 'chat', one: o }); return H20.hostReply(o, s, all); }

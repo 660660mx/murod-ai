@@ -22,3 +22,6 @@
 - Botlar ovozi: ru – Piper dmitri/irina, en – Piper joe/ljspeech; uz – Microsoft Edge oʻqish ovozi (Sardor, Madina). Play Marketga chiqarishdan oldin oʻzbekcha ovozning litsenziyasi aniqlashtirilishi kerak
 - Pul ishlash darsi videosi: shu loyiha uchun yozilgan, ovozlar yuqoridagidek
 - Shaxsiy lugʻat (`www/js/vlearn.js`) va qarsak sezgichi shu loyiha uchun yozilgan
+- 2.2: 100 ta bot odami va robot admin: Microsoft Rocketbox (MIT) modellari, qayta rang berilgan va siqilgan (`server/jonli/o/`), suratlari shu modellardan olingan (`www/img/od/`)
+- 2.2: 3D harakatli belgilar (`www/img/i3/`) shu loyiha uchun three.js (MIT) da chizilgan
+- Telefon raqamini tanlash oynasi: Google Play services Auth 21.4.0 (Android SDK shartlari), faqat APK da

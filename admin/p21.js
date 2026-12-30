@@ -42,7 +42,16 @@ const on = X.on; X.on = async (d, b) => {
   if ('sv21' in d) { const o = gather(), k = ['rw', 'rb', 'ub', 'uh', 'un', 'xm', 'xs', 'xg'], p = Object.fromEntries(Object.entries(o).filter(([x]) => k.includes(x))), z = Object.fromEntries(Object.entries(o).filter(([x]) => !k.includes(x))); if (await api('v21', p)) does('v22', z); return true; }
   if ('ai21' in d) { const e = $('#ai21'); e.textContent = '…'; const r = await api('v22', { test: 1 }); e.textContent = r?.ai?.x ? '✅ ' + r.ai.x : '❌ ' + (r?.ai?.e || 'AI ulanmagan'); return true; }
   if ('vp21' in d) { const r = await api('svp'); if (r?.u) sure('Oʻyin ochiladi. U yerda ovozli boshqaruv yoqiq boʻlsin, keyin iborangizni 3 marta ayting. Havola 20 daqiqa ishlaydi. Uni hech kimga bermang.', () => open(r.u, '_blank', 'noopener')); return true; } if ('vx21' in d) return sure('Sirli ovoz oʻchirilsinmi?', () => does('svp', { off: 1 }, 'Oʻchirildi')), true;
+  if ('sv24' in d) { const o = {}; $$('[data-n24]').forEach(e => { o[e.dataset.n24] = e.dataset.n24 === 'adl' ? e.value.trim() : +e.value.replace(/\D/g, ''); }); return does('av24', o), true; }
+  if (d.off24) return does('av24', { off: d.off24 }, 'Oʻzgardi'), true;
   return on(d, b);
+};
+/* 2.2: avatarlar, oʻyinchi chempionati, haqiqiy admin havolasi */
+V.av24 = async () => {
+  const r = await api('av24'); if (!r) return; const c = r.c, n = (k, l) => `<label>${l}<input data-n24="${k}" ${k === 'adl' ? '' : 'inputmode="numeric"'} value="${esc(String(k === 'adl' ? r.adl : c[k]))}"></label>`;
+  return card('Narx va chegaralar', `<div class="f">${n('bot2', '2-avatar, soʻm(bit)')}${n('star2', '2-avatar, ⭐')}</div><div class="f">${n('bot3', '3-avatardan, soʻm(bit)')}${n('star3', '3-avatardan, ⭐')}</div><div class="f">${n('avv', 'Avatarga VIP 30 kun, ⭐')}${n('mxa', 'Bir odamda eng koʻp avatar')}</div><div class="f">${n('chb', 'Chempionat: eng kam soʻm(bit)')}${n('chs', 'Chempionat: eng kam ⭐')}</div>${n('adl', 'Robot admin beradigan Telegram (haqiqiy admin)')}<div class="bs">${B('data-sv24', 'Saqlash', 'p')}</div>`, 'Birinchi avatar bepul, uni faqat VIP oʻyinchi yaratadi.')
+    + card('Avatarlar', r.list.map(a => `<div class="r"><span>${esc(a.nm)} 🤖 <small>egasi ${esc(a.nick)} · ${a.wins}/${a.games} · foyda ${fmt(a.bit)}${a.star ? `, ${a.star} ⭐` : ''} · hamyon ${fmt(a.pb)}</small></span>${B(`data-off24="${a.id}"`, a.off ? 'Yoqish' : 'Oʻchirish', 's')}</div>`).join('') || '<p class="m">Hali yoʻq</p>')
+    + card('Oʻyinchilar ochgan chempionatlar', r.ch.map(x => `<div class="r"><span>${esc(x.nm)} <small>${esc(x.nick)} · ${x.st === 'on' ? 'ketmoqda' : 'tugagan'} · ${x.n} kishi · ${dt(x.a)}</small></span><b>${fmt(x.stake)} ${x.cur === 's' ? '⭐' : 'bit'}</b></div>`).join('') || '<p class="m">Hali yoʻq</p>');
 };
 let z; document.addEventListener('input', e => { if (e.target.id !== 'q21') return; q = e.target.value; clearTimeout(z); z = setTimeout(async () => { await X.draw(); const i = $('#q21'); if (i) { i.focus(); i.setSelectionRange(q.length, q.length); } }, 450); });
 })();

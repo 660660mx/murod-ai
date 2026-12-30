@@ -51,7 +51,7 @@ export function v21Install(Hub, API, ADM) {
   const mt = API.mktour; API.mktour = async function (u, d) { if (!d.fast) return mt.call(this, u, d); const r = await mt.call(this, u, { ...d, cur: 'b', v: 2, tgc: 0 }), t = this.tour(r.id); if (t && t.st === 'lobby') { t.fast = 1; t.ex = Date.now() + 6e4; this.saveT(t); this.wake(t.ex + 200); } return r; };
   const ref = P.refund; P.refund = function (t) {
     if (!t.fast || t.st !== 'lobby' || t.ex > Date.now() || !t.pl.some(p => p.id)) return ref.call(this, t); const H = t.pl.filter(p => p.id).map(p => this.user(p.id)).filter(Boolean), avg = H.reduce((a, x) => a + (x.adj ?? (x.games > 4 ? x.wins / x.games * 100 : 50)), 0) / Math.max(1, H.length);
-    while (t.pl.length < t.max) t.pl.push({ ...C.bot(t.pl.length, Math.max(10, Math.min(95, avg + (Math.random() - .5) * 16)), Math.random) }); this.seatT(t); this.saveT(t); this.tourStart(t);
+    while (t.pl.length < t.max) t.pl.push({ ...C.bot(t.t % 100 + t.pl.length * 37, Math.max(10, Math.min(95, avg + (Math.random() - .5) * 16)), Math.random) }); this.seatT(t); this.saveT(t); this.tourStart(t);
   };
   const te = P.tourEnd; P.tourEnd = function (t, place) {
     if (t.fast && place[0] != null && t.en?.[place[0]]?.every(p => p.bot)) {      // bot yutdi: tikilgan pul egalariga qaytadi

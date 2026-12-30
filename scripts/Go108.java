@@ -73,6 +73,33 @@ public class Go108 extends Plugin {
     @PluginMethod
     public void ttsStop(PluginCall call) { if (tts != null) tts.stop(); call.resolve(); }
 
+    /* SMS oynasi: raqam va matn tayyor, yuborishni odam oʻzi bosadi (Google qoidasi) */
+    @PluginMethod
+    public void sms(PluginCall call) {
+        String p = call.getString("p", "").replaceAll("[^0-9+]", ""), x = call.getString("x", "");
+        Intent i = new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(p))); i.putExtra("sms_body", x);
+        try { getActivity().startActivity(i); call.resolve(); } catch (Exception e) { call.reject("sms"); }
+    }
+
+    /* oʻz raqamini bir bosishda tanlash: Google oynasi SIM raqamlarini koʻrsatadi, ruxsat soʻralmaydi */
+    private androidx.activity.result.ActivityResultLauncher<androidx.activity.result.IntentSenderRequest> hintL;
+    private PluginCall hintC;
+
+    @Override
+    public void load() {
+        hintL = bridge.registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult(), r -> {
+            PluginCall c = hintC; hintC = null; if (c == null) return;
+            try { c.resolve(new JSObject().put("p", com.google.android.gms.auth.api.identity.Identity.getSignInClient(getActivity()).getPhoneNumberFromIntent(r.getData()))); } catch (Exception e) { c.reject("yoq"); }
+        });
+    }
+
+    @PluginMethod
+    public void myPhone(PluginCall call) {
+        com.google.android.gms.auth.api.identity.Identity.getSignInClient(getActivity()).getPhoneNumberHintIntent(com.google.android.gms.auth.api.identity.GetPhoneNumberHintIntentRequest.builder().build())
+            .addOnSuccessListener(p -> { hintC = call; try { hintL.launch(new androidx.activity.result.IntentSenderRequest.Builder(p).build()); } catch (Exception e) { hintC = null; call.reject("yoq"); } })
+            .addOnFailureListener(e -> call.reject("yoq"));
+    }
+
     /* kontaktlar: faqat odam tugmani bosib ruxsat bersa oʻqiladi */
     @PluginMethod
     public void contacts(PluginCall call) { if (getPermissionState("kon") == PermissionState.GRANTED) konDo(call); else requestPermissionForAlias("kon", call, "konCb"); }

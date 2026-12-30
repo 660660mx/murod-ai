@@ -2,6 +2,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import '../../www/js/engine.js';
 import '../../www/js/bot.js';
+import '../../www/js/odam.js';
 import '../../www/js/catalog.js';
 import { install, schema } from './v14.js';
 import { tgInstall, tgSchema } from './tg.js';
@@ -15,6 +16,7 @@ import { tg20Install, tg20Schema } from './tg20.js';
 import { v21Install, v21Schema } from './v21.js';
 import { v23Install } from './v23.js';
 import { v22Install, v22Schema } from './v22.js';
+import { v24Install, v24Schema } from './v24.js';
 import { otaInstall, otaSchema } from './ota.js';
 import { uiInstall, uiSchema } from './ui.js';
 import { omInstall, omSchema } from './ombor.js';
@@ -55,7 +57,7 @@ export class Hub extends DurableObject {
       CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);`);
       for (const x of ["users ADD COLUMN mis INT DEFAULT 0", "users ADD COLUMN lim TEXT DEFAULT '{}'", 'msgs ADD COLUMN ex INT DEFAULT 0', "msgs ADD COLUMN re TEXT DEFAULT ''", "rep ADD COLUMN med TEXT DEFAULT ''", "rep ADD COLUMN ctx TEXT DEFAULT ''", 'users ADD COLUMN refp INT DEFAULT 0', 'users ADD COLUMN avn INT DEFAULT 0', 'users ADD COLUMN refj INT DEFAULT 0']) try { ctx.storage.sql.exec('ALTER TABLE ' + x); } catch { }
       ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS warns(id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, x TEXT, by TEXT, t INT, seen INT DEFAULT 0); CREATE INDEX IF NOT EXISTS ms2 ON msgs(ex) WHERE ex>0;');
-      schema(ctx.storage.sql); tgSchema(ctx.storage.sql); v15Schema(ctx.storage.sql); v16Schema(ctx.storage.sql); tggSchema(ctx.storage.sql); v17Schema(ctx.storage.sql); v20Schema(ctx.storage.sql); v21Schema(ctx.storage.sql); v22Schema(ctx.storage.sql); otaSchema(ctx.storage.sql); uiSchema(ctx.storage.sql); tg20Schema(ctx.storage.sql); omSchema(ctx.storage.sql); const cl = this.kv('calls', []); if (cl.length) this.calls = new Map(cl.map(([c, s]) => [c, new Set(s)]));
+      schema(ctx.storage.sql); tgSchema(ctx.storage.sql); v15Schema(ctx.storage.sql); v16Schema(ctx.storage.sql); tggSchema(ctx.storage.sql); v17Schema(ctx.storage.sql); v20Schema(ctx.storage.sql); v21Schema(ctx.storage.sql); v22Schema(ctx.storage.sql); otaSchema(ctx.storage.sql); uiSchema(ctx.storage.sql); tg20Schema(ctx.storage.sql); omSchema(ctx.storage.sql); v24Schema(ctx.storage.sql); const cl = this.kv('calls', []); if (cl.length) this.calls = new Map(cl.map(([c, s]) => [c, new Set(s)]));
       const r = await ctx.storage.get('rooms'); if (r) this.rooms = new Map(r);
       if (!await ctx.storage.getAlarm()) await ctx.storage.setAlarm(Date.now() + 6 * 36e5);
     });
@@ -380,10 +382,10 @@ const API = {
   /* turnirga taklif: doʻstlarga yoki butun guruhga */
   invtour(u, d) { const t = this.tour(String(d.id)); if (!t || t.st !== 'lobby' || !(t.owner === u.id || t.pl.some(p => p.id === u.id))) E('yoʻq'); this.limit('inv' + u.id, 40, 6e5); let n = 0; for (const x of (d.ids || []).slice(0, 50)) { const id = String(x); if (this.blk(u.id, id) || !(this.fr(u.id, id) || this.online(id))) continue; n++; if (!this.send(id, { e: 'tinv', id: t.id, c: t.code, n: t.name, u: this.pub(u) })) this.push(id, 'inv', u.nick, 't:' + t.code); } return { n }; },
   exittour(u, d) { const t = this.tour(String(d.id)); if (!t || t.st !== 'lobby') E('yoʻq'); const k = t.pl.findIndex(p => p.id === u.id); if (k >= 0) { t.pl.splice(k, 1); if (t.fee) this.tpay(t, u.id, t.fee, 'turnirdan qaytdi'); this.saveT(t); this.tell(t, {}); } return {}; },
-  bottour(u, d) { const t = this.tour(String(d.id)); if (!t || t.owner !== u.id || t.st !== 'lobby') E('ruxsat'); if (t.cur === 's' && !d.off) E('nobot'); if (d.off) t.pl = t.pl.filter(p => !p.bot); else for (let i = 0; i < (d.all ? t.max : 1) && t.pl.length < t.max; i++) t.pl.push(C.bot(t.pl.length, d.pct ? int(d.pct, 10, 100) : C.mixPct(Math.random), Math.random)); this.seatT(t); this.saveT(t); this.tell(t, {}); this.fullT(t); return {}; },
+  bottour(u, d) { const t = this.tour(String(d.id)); if (!t || t.owner !== u.id || t.st !== 'lobby') E('ruxsat'); if (t.cur === 's' && !d.off) E('nobot'); if (d.off) t.pl = t.pl.filter(p => !p.bot); else for (let i = 0; i < (d.all ? t.max : 1) && t.pl.length < t.max; i++) t.pl.push(C.bot((t.t || 0) % 100 + t.pl.length * 37, d.pct ? int(d.pct, 10, 100) : C.mixPct(Math.random), Math.random)); this.seatT(t); this.saveT(t); this.tell(t, {}); this.fullT(t); return {}; },
   /* sherik tanlash: boshqa jamoadagi boʻsh joyga (yoki bot oʻrniga) oʻtish */
   tteam(u, d) { const t = this.tour(String(d.id)); if (!t || t.st !== 'lobby' || !t.team) E('yoʻq'); if (!t.pl.some(p => p.id === u.id)) E('yoʻq'); this.seatT(t, u.id, d.tm); this.saveT(t); this.tell(t, {}); return {}; },
-  starttour(u, d) { const t = this.tour(String(d.id)); if (!t || t.owner !== u.id || t.st !== 'lobby') E('ruxsat'); if (t.v === 2 && t.team) { this.seatT(t); const T = [...new Set(t.pl.map(p => p.tm))]; if (t.cur !== 's') for (const k of T) while (t.pl.filter(p => p.tm === k).length < t.ts) t.pl.push({ ...C.bot(t.pl.length, C.mixPct(Math.random), Math.random), tm: k }); if (T.length < 2 || T.some(k => t.pl.filter(p => p.tm === k).length < t.ts)) E('few'); this.saveT(t); }
+  starttour(u, d) { const t = this.tour(String(d.id)); if (!t || t.owner !== u.id || t.st !== 'lobby') E('ruxsat'); if (t.v === 2 && t.team) { this.seatT(t); const T = [...new Set(t.pl.map(p => p.tm))]; if (t.cur !== 's') for (const k of T) while (t.pl.filter(p => p.tm === k).length < t.ts) t.pl.push({ ...C.bot((t.t || 0) % 100 + t.pl.length * 37, C.mixPct(Math.random), Math.random), tm: k }); if (T.length < 2 || T.some(k => t.pl.filter(p => p.tm === k).length < t.ts)) E('few'); this.saveT(t); }
     if (t.pl.length % t.ts || t.pl.length < t.ts * 2) E('few'); if (t.v === 2) { this.tourStart(t); return {}; } const got = t.own + t.fee * t.pl.filter(p => p.id).length; if (got < t.prize) { const need = t.prize - got; if (u.bit < need) E('money'); this.money(u.id, -need, 0, 'turnir sovrini', t.id); t.own += need; } this.tourStart(t); return {}; },
   killtour(u, d) { const t = this.tour(String(d.id)); if (!t || t.owner !== u.id || t.st !== 'lobby') E('ruxsat'); this.refund(t); return {}; },
   /* reyting va doʻkon */
@@ -476,4 +478,4 @@ const ADM = {
   audit: { p: 'own', f(d) { return { list: this.q('SELECT * FROM audit ORDER BY id DESC LIMIT 100 OFFSET ?', int(d.off, 0, 1e6)) }; } }
 };
 install(Hub, API, ADM);
-v15Install(Hub, API); v16Install(Hub, API, ADM); tgInstall(Hub, API, ADM); tggInstall(Hub, API, ADM); v17Install(Hub, API, ADM); v18Install(Hub, API, ADM); v20Install(Hub, API, ADM); otaInstall(Hub, API, ADM); uiInstall(Hub, API, ADM); tg20Install(Hub, API, ADM); omInstall(Hub, API, ADM); v21Install(Hub, API, ADM); v22Install(Hub, API, ADM); v23Install(Hub, API, ADM);
+v15Install(Hub, API); v16Install(Hub, API, ADM); tgInstall(Hub, API, ADM); tggInstall(Hub, API, ADM); v17Install(Hub, API, ADM); v18Install(Hub, API, ADM); v20Install(Hub, API, ADM); otaInstall(Hub, API, ADM); uiInstall(Hub, API, ADM); tg20Install(Hub, API, ADM); omInstall(Hub, API, ADM); v21Install(Hub, API, ADM); v22Install(Hub, API, ADM); v23Install(Hub, API, ADM); v24Install(Hub, API, ADM);
