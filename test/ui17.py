@@ -20,7 +20,7 @@ with sync_playwright() as p:
         return q.evaluate("TABLE.V?.st")=='done'
     for z in range(6):
         A.evaluate("FUN.mis('b1')"); A.wait_for_selector('#hd',timeout=9000); 
-        if z==0: A.wait_for_timeout(600); sh(A,'k_tab'); ok('IQ-62' in A.inner_text('#ops'),'bot IQ si',A.inner_text('#ops')); A.click('#ops .pl'); A.wait_for_selector('.pf6'); sh(A,'k_bot'); ok('kompyuter' in A.inner_text('.pf6'),'bot kartasi'); A.click('#dlg .btn'); 
+        if z==0: A.wait_for_timeout(600); sh(A,'k_tab'); ok('IQ-62' in A.inner_text('#ops'),'bot IQ si',A.inner_text('#ops')); A.click('#ops .pl'); A.wait_for_selector('.pf6'); sh(A,'k_bot'); ok('kompyuter' in A.inner_text('.pf6'),'bot kartasi'); A.click('#dlg .btn.go'); 
         ok(play(A),'partiya tugadi'); A.wait_for_selector('#msr p',timeout=8000); A.wait_for_timeout(500)
         if A.evaluate("H16.done('b')")==1: break
         A.evaluate("TABLE.D.quit();APP.dlg();document.querySelector('#game').hidden=true;TABLE.forfeit()")

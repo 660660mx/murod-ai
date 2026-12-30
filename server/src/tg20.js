@@ -8,7 +8,7 @@ const DAY = 864e5, HOUR = 36e5, E = e => { throw { err: e }; }, LN = ['uz', 'ru'
 /* pastdagi tugmalar: [buyruq, yozuvi 5 tilda]. Qatorda uchtadan */
 const K3 = [
   ['play', '🃏 Oʻynash', '🃏 Играть', '🃏 Play', '🃏 플레이', '🃏 Spielen'], ['app', '📲 Ilova', '📲 Приложение', '📲 App', '📲 앱', '📲 App'], ['devices', '💻 iPhone, PC', '💻 iPhone, ПК', '💻 iPhone, PC', '💻 iPhone, PC', '💻 iPhone, PC'],
-  ['pul', '💵 Haqiqiy pul ishlash', '💵 Реальный заработок', '💵 Earn real money', '💵 실제 수익', '💵 Echt verdienen'], ['savol', '🤖 Robot admin', '🤖 Робот-админ', '🤖 Robot admin', '🤖 로봇 관리자', '🤖 Robot-Admin'], ['mybot', '🤖 Oʻz botim', '🤖 Свой бот', '🤖 My bot', '🤖 내 봇', '🤖 Mein Bot'],
+  ['pul', '💵 Haqiqiy pul', '💵 Заработок', '💵 Real money', '💵 실제 수익', '💵 Echtes Geld'], ['savol', '🤖 Robot admin', '🤖 Робот-админ', '🤖 Robot admin', '🤖 로봇 관리자', '🤖 Robot-Admin'], ['mybot', '🤖 Oʻz botim', '🤖 Свой бот', '🤖 My bot', '🤖 내 봇', '🤖 Mein Bot'],
   ['video', '🎬 Qoʻllanma', '🎬 Гид', '🎬 Guide', '🎬 안내', '🎬 Anleitung'], ['profil', '🎖 Profil', '🎖 Профиль', '🎖 Profile', '🎖 프로필', '🎖 Profil'], ['hisob', '📊 Daromadim', '📊 Доход', '📊 Earnings', '📊 수익', '📊 Einnahmen'],
   ['share', '📤 Ulashish', '📤 Поделиться', '📤 Share', '📤 공유', '📤 Teilen'], ['add', '➕ Guruhga', '➕ В группу', '➕ To group', '➕ 그룹에', '➕ Gruppe'], ['mukofot', '🎁 Mukofot', '🎁 Награда', '🎁 Rewards', '🎁 보상', '🎁 Prämie'],
   ['guruh', '👥 Guruh', '👥 Группа', '👥 Group', '👥 그룹', '👥 Gruppe'], ['masala', '🧩 Masala', '🧩 Задача', '🧩 Puzzle', '🧩 문제', '🧩 Rätsel'], ['top', '🏆 Kuchlilar', '🏆 Топ', '🏆 Top', '🏆 순위', '🏆 Top'],

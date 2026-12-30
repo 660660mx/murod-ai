@@ -11,7 +11,7 @@ with sync_playwright() as p:
     B=b.new_context(viewport={'width':412,'height':869},device_scale_factor=1.5,has_touch=True,is_mobile=True,permissions=['camera','microphone']).new_page(); B.on('pageerror',lambda e:er.append('B '+str(e)))
     B.goto(U); B.wait_for_selector('#nick0'); B.evaluate("STORE.put('gd20',1);STORE.put('shr1',1);STORE.set.lang='uz';STORE.save();APP.go('hello')"); B.click('[data-g=gender] [data-v=f]'); B.fill('#nick0','Lola'); B.click('[data-g=avt] [data-v=f]'); B.wait_for_timeout(300); B.screenshot(path=O+'a_hello.png'); B.click('[data-av="154"]'); B.click('#adult'); B.click('#enter'); B.wait_for_function('NET.ok'); B.evaluate("STORE.put('eyeok',1)")
     sh=lambda pg,n:pg.screenshot(path=O+n+'.png'); A.wait_for_timeout(700); sh(A,'a_home'); A.click('#qk'); A.wait_for_timeout(300); sh(A,'a_quick'); A.click('[data-do=qb]'); A.wait_for_selector('#hd'); A.wait_for_timeout(1500); sh(A,'a_soft')
-    print('raqib',A.evaluate("TABLE.V.seats.map(x=>[x.name,x.pct,x.soft])")); A.click('.pl'); A.wait_for_timeout(200); sh(A,'a_softprof'); A.click('#dlg .btn')
+    print('raqib',A.evaluate("TABLE.V.seats.map(x=>[x.name,x.pct,x.soft])")); A.click('.pl'); A.wait_for_timeout(200); sh(A,'a_softprof'); A.click('#dlg .btn.go')
     A.click('#rfs'); A.wait_for_timeout(700); sh(A,'a_stk'); A.click('[data-st="s7-0"]'); A.wait_for_timeout(700); sh(A,'a_stkshow'); A.click('#rfs'); A.click('[data-pk=s5]'); A.wait_for_timeout(300); sh(A,'a_stk5'); A.click('[data-tb=rx]'); A.wait_for_timeout(500); sh(A,'a_rx'); A.click('[data-rx=r6]'); A.wait_for_timeout(420); sh(A,'a_rx1'); A.wait_for_timeout(700); sh(A,'a_rx2')
     t=time.time()
     while time.time()-t<150 and A.evaluate("TABLE.V?.st")!='done': bot(A); A.wait_for_timeout(120)

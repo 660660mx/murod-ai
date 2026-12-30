@@ -24,7 +24,7 @@ with sync_playwright() as p:
     # turnir
     A.evaluate("APP.go('tours')"); A.wait_for_timeout(600); sh(A,'d_tours'); A.evaluate("APP.go('mktour')"); A.wait_for_timeout(500); sh(A,'d_mktour'); A.evaluate("document.querySelector('.scr,#view').scrollTo?.(0,900);scrollTo(0,900)"); A.wait_for_timeout(300); sh(A,'d_mktour2')
     A.evaluate("NET.do('mktour',{v:2,max:4,fee:0,gift:500,deal:5,packs:1,form:'one',vis:'all',name:'Oqshom'}).then(r=>window.tid=r.id)"); A.wait_for_function('window.tid'); A.evaluate("APP.go('tour-'+tid)"); A.wait_for_timeout(700); sh(A,'d_tour')
-    code=A.evaluate("NET.do('tour',{id:tid}).then(r=>r.t.code)"); A.evaluate(f"NET.do('invtour',{{id:tid,ids:['{ids[1]}']}})"); ok(wait(B,"document.querySelector('.nte')"),'turnirga taklif doʻstga koʻrindi'); B.wait_for_timeout(300); sh(B,'d_tinv')
+    code=A.evaluate("NET.do('tour',{id:tid}).then(r=>r.t.code)"); A.evaluate(f"NET.do('invtour',{{id:tid,ids:['{ids[1]}']}})"); ok(wait(B,"document.querySelector('.nte,#dlg .pf')"),'turnirga taklif doʻstga koʻrindi'); B.wait_for_timeout(300); sh(B,'d_tinv')
     C_.goto(U+'?t='+code); C_.wait_for_function('NET.ok'); C_.evaluate(TAP); C_.wait_for_timeout(1200); sh(C_,'d_tlink'); ok(C_.evaluate("!!document.querySelector('[data-do=tjn]')"),'havola turnirni ochdi'); C_.click('[data-do=tjn]')
     for q in (B,D_): q.evaluate(f"NET.do('jointour',{{id:'{A.evaluate('tid')}',code:'{code}'}})")
     ok(all(wait(q,"TABLE.V?.rd",12000) for q in P),'toʻrttalasi oʻzi stolga kirdi, «Tayyor» ekrani'); A.wait_for_timeout(400); sh(A,'d_ready')

@@ -15,9 +15,11 @@ function offer(v, f, test) { if (!test) return self.OTA_MS ? silent(v, f) : must
 /* ilova ochildi va ishlayapti */
 async function ready() { const p = U(); if (p) { try { await p.notifyAppReady(); const c = await p.current(); if (c?.bundle?.id === 'builtin' && G.v) S.put('otaB', G.v); } catch (e) { console.warn('ota', e); } } else try { const L = JSON.parse(localStorage.getItem('otaT') || 'null'); if (L) { L.n = 0; localStorage.setItem('otaT', JSON.stringify(L)); } } catch { } }
 const tell = (v, ok) => { const k = v + ok; if (N.ok && S.get('otaS', '') !== k) N.do('otar', { v, ok }).then(r => r.err || S.put('otaS', k)); };
+/* saytda yangilash: eski nusxa keshdan chiqmasligi uchun kod avval oʻchiriladi */
+async function fresh() { const v = N.conf?.ota?.v; for (let i = 0; v && !N.conf.ota.t && i < 9; i++) { try { if ((await (await fetch('/js/config.js', { cache: 'no-store' })).text()).includes(v)) break; } catch { } await new Promise(r => setTimeout(r, 1800)); } try { for (const k of await caches.keys()) if (k.startsWith('go108-')) { const c = await caches.open(k); for (const r of await c.keys()) if (/\/$|\.(js|css)$/.test(new URL(r.url).pathname)) await c.delete(r); } } catch { } location.reload(); }
 async function check() {
   const o = N.conf?.ota; if (!N.ok || !o) return; if (G.v) tell(G.v, 1);
-  if (!U()) { if (nat) return; if (o.t && o.v !== G.v) { try { localStorage.setItem('otaT', JSON.stringify({ v: o.v, ov: o.ov, n: 0 })); } catch { return; } return offer(o.v, () => location.reload(), 1); } if (!o.t && G.test) { lsd('otaT'); return offer(o.v || 'x', () => location.reload()); } if (!o.t) lsd('otaT'); if (!o.t && o.v && G.v && o.v !== G.v) offer(o.v, () => location.reload()); return; }
+  if (!U()) { if (nat) return; if (o.t && o.v !== G.v) { try { localStorage.setItem('otaT', JSON.stringify({ v: o.v, ov: o.ov, n: 0 })); } catch { return; } return offer(o.v, fresh, 1); } if (!o.t && G.test) { lsd('otaT'); return offer(o.v || 'x', fresh); } if (!o.t) lsd('otaT'); if (!o.t && o.v && G.v && o.v !== G.v) offer(o.v, fresh); return; }
   const v = o.v; if (!v || v === G.v || busy) return; if (S.get('otaX', '') === v) return; busy = true; const p = U();
   try {
     if (v === S.get('otaB', '')) { await p.next({ id: 'builtin' }); return offer(v, () => p.reset({ toLastSuccessful: false }), o.t); }

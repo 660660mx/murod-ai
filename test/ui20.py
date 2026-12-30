@@ -12,7 +12,7 @@ with sync_playwright() as p:
         t=time.time()
         while time.time()-t<lim and q.evaluate("TABLE.V?.st")!='done': bot(q); q.wait_for_timeout(110)
         return q.evaluate("TABLE.V?.st")=='done'
-    A.wait_for_timeout(900); sh(A,'m_home'); ok(A.locator('.q3 button').count()==3,'fan yonida uch joy'); ok('LIVE' in A.inner_text('.tiles button:nth-child(2)'),'Chempionat yonida LIVE')
+    A.wait_for_timeout(900); sh(A,'m_home'); ok(A.locator('.q3 button').count()==3,'fan yonida uch joy'); ok('LIVE' in (A.text_content('.tiles button:nth-child(1)') or '') and A.evaluate("document.querySelector('.tiles button').dataset.go==='live'"),'birinchi boʻlim LIVE')
     # qoida
     A.evaluate("APP.quick()"); A.wait_for_selector('.pap'); A.click('[data-do=qs][data-v="0"]'); A.wait_for_selector('.lvl'); A.wait_for_timeout(300); sh(A,'m_quick'); ok(A.locator('.lvl button').count()==21,'21 daraja bot'); A.locator('.pap').screenshot(path=O+'m_lv.png')
     A.click('[data-do=rl20]'); A.wait_for_selector('.rlf'); sh(A,'m_rl'); A.select_option('.rle[data-i="6"] [data-f=k]','0'); A.wait_for_timeout(100); A.select_option('.rle[data-i="1"] [data-f=n]','3'); A.click('[data-rg=qb]'); A.click('#dlg [data-ok]'); A.wait_for_timeout(300); ok('3' in A.inner_text('.rlq b'),'3 ta oʻzgarish',A.inner_text('.rlq'))
