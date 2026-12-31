@@ -49,3 +49,14 @@
 #bc.adm .bkb,#bc.adm .bkb[hidden]{display:flex!important;z-index:9}
 #bc.adm .bkb .in{background:#000c;border:1px solid #ffffff55;border-radius:22px;padding:12px 16px;font-size:15px}
 #bc.adm.vtel .bkb{bottom:calc(var(--sab) + 92px)}
+/* 2.6: foto-3D parallaks robot admin — admin old, ofis orqa, telefon qimirlaganda 3D chuqurlik */
+#bc.adm .paral{position:absolute;inset:0;z-index:1;overflow:hidden;background:#0b0f14}
+#bc.adm .paral>div{position:absolute;background-size:cover;background-position:center;will-change:transform}
+#bc.adm .pfon{inset:-12%;transform:translate3d(calc(var(--px,0)*-7px),calc(var(--py,0)*-7px),0) scale(1.12);filter:saturate(1.06)}
+#bc.adm .padmin{inset:0;background-size:contain;background-repeat:no-repeat;background-position:center bottom;transform:translate3d(calc(var(--px,0)*16px),calc(var(--py,0)*10px),0) scale(1.01);filter:drop-shadow(0 18px 30px #000a)}
+#bc.adm .pglow{inset:0;background:radial-gradient(60% 42% at 50% 32%,#ffe9b84d,transparent 70%);opacity:0}
+#bc.adm.gapir .pglow{animation:pGlow 1.8s ease-in-out infinite}
+@keyframes pGlow{0%,100%{opacity:.3}50%{opacity:.85}}
+#bc.adm canvas{opacity:0}
+#bc.adm .bct,#bc.adm .bcs,#bc.adm .bkb,#bc.adm .bcb,#bc.adm .bcq,#bc.adm .bch,#bc.adm .bcj,#bc.adm video,#bc.adm .vek,#bc.adm .bcz{z-index:5}
+@media (prefers-reduced-motion:reduce){#bc.adm .pfon,#bc.adm .padmin{transition:none}}

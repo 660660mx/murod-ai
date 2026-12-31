@@ -97,8 +97,25 @@ let nI = 0; function idle() { const m = me(); if (!live(m)) return; clearTimeout
 
 /* ================= 9. Boshlanish ================= */
 let lP = null; const lib = () => lP ||= new Promise((r, j) => { if (self.OFIS3D) return r(); const s = document.createElement('script'); s.src = base() + 'ofis/ofis3d.js?v=1'; s.onload = r; s.onerror = () => { lP = null; j(Error('ofis')); }; document.head.append(s); });
-/* toʻliq 3D ofis sahnasi: ofis, odamlar, admin — hammasi 3D */
-const sahna = async cv => { await lib(); const z = (navigator.deviceMemory || 4) < 4 || (navigator.hardwareConcurrency || 4) < 6; return OFIS3D.ochish(cv, { baza: base(), siqish: z ? .75 : 1, odamlar: z ? 14 : 30 }); };
+/* 2.6: foto-3D parallaks sahna — aynan foydalanuvchi surati (admin old qatlam, ofis orqa qatlam), telefon qimirlaganda haqiqiy 3D chuqurlik */
+let parRAF = 0, parOff = null;
+function parallaxBind(d) {
+  const S0 = { px: 0, py: 0, tx: 0, ty: 0 }; let t0 = performance.now(), sens = 0;
+  const apply = () => { d.style.setProperty('--px', S0.px.toFixed(2)); d.style.setProperty('--py', S0.py.toFixed(2)); };
+  const orient = e => { if (e.gamma == null) return; sens = 1; S0.tx = Math.max(-18, Math.min(18, e.gamma)) / 18; S0.ty = Math.max(-12, Math.min(12, (e.beta || 0) - 45)) / 22; };
+  parOff = () => { removeEventListener('deviceorientation', orient); cancelAnimationFrame(parRAF); parRAF = 0; };
+  addEventListener('deviceorientation', orient);
+  try { if (typeof DeviceOrientationEvent?.requestPermission === 'function') DeviceOrientationEvent.requestPermission().catch(() => { }); } catch { }
+  const loop = () => { const now = performance.now(), s = Math.sin((now - t0) / 2600), c = Math.cos((now - t0) / 3300); const gx = sens ? S0.tx : s * .5, gy = sens ? S0.ty : c * .32; S0.px += (gx - S0.px) * .08; S0.py += (gy - S0.py) * .08; apply(); parRAF = requestAnimationFrame(loop); };
+  loop();
+}
+const sahna = async cv => {
+  const el = cv.parentElement, b = base();
+  if (el && !el.querySelector('.paral')) { const d = document.createElement('div'); d.className = 'paral'; d.innerHTML = `<div class="pfon" style="background-image:url(${b}ofis/fon2.jpg)"></div><div class="padmin" style="background-image:url(${b}ofis/admin.png)"></div><div class="pglow"></div>`; cv.after(d); parallaxBind(d); }
+  const gapir = on => { try { el && el.classList.toggle('gapir', on); } catch { } };
+  const stub = { ofis: false, foto: true, S: null, T: null, _t: 0, async bajar() { }, ekran() { }, telRasm() { }, ishora() { }, kayfiyat() { }, qara() { }, uzoq() { }, olcham() { }, async kelsin() { return null; }, jim() { gapir(false); }, ayt(o) { gapir(true); clearTimeout(stub._t); stub._t = setTimeout(() => gapir(false), Math.max(1500, (o?.matn?.length || 12) * 72)); }, yop() { try { parOff?.(); el?.querySelector('.paral')?.remove(); } catch { } } };
+  return stub;
+};
 /* Telegram tugmasidan ochilganda brauzer ovozga bitta bosish soʻraydi: kiruvchi qoʻngʻiroqdek */
 const uygot = async m => { await wait(250); if (H.ctx().state === 'running') return; await new Promise(r => { const d = document.createElement('div'); d.className = 'bcj'; d.innerHTML = `<button class="btn go">📞 ${t('javB')}</button>`; d.onclick = () => { H.ctx(); d.remove(); r(); }; m.e.append(d); }); };
 async function boshla(m) {
