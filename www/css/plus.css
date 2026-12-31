@@ -25,12 +25,13 @@
 @media(prefers-reduced-motion:reduce){.vt,.vm,.vsh>div,#bc.adm.esh .bcb [data-b=mic],.bcj .btn{animation:none}}
 
 /* 2.5: robot admin suhbatida yozish qatori doim koʻrinadi */
-#bc.adm .bkb,#bc.adm .bkb[hidden]{display:flex;bottom:calc(var(--sab) + 92px)}
-#bc.adm .bcs{bottom:calc(var(--sab) + 148px)}
-#bc.adm:not(.vtel) .bct{top:auto;bottom:calc(var(--sab) + 196px);max-height:32%}
-#bc.adm.vtel .bct{top:calc(var(--sat) + 96px);bottom:auto}
 #bc.vtel .bkb,#bc.vtel .bkb[hidden]{display:flex;bottom:calc(var(--sab) + 92px)}
 #bc.vtel .bcs{bottom:calc(var(--sab) + 148px)}
+#bc.adm .bkb,#bc.adm .bkb[hidden]{display:flex;bottom:calc(var(--sab) + 88px);background:#13303aef;border-radius:26px;padding:7px 7px 7px 16px;box-shadow:0 4px 16px #0006;left:10px;right:10px;align-items:center}
+#bc.adm .bkb .in{background:#0000;color:#fff;border:0;flex:1;min-height:40px;font-size:16px}#bc.adm .bkb .in::placeholder{color:#ffffffb0}#bc.adm .bkb .ib{background:#2d9a68;flex:none}
+#bc.adm:not(.vtel) .bcs{bottom:calc(var(--sab) + 158px);max-height:46px;display:flex!important}
+#bc.adm:not(.vtel) .bct{top:auto;bottom:calc(var(--sab) + 206px);max-height:30%}
+#bc.adm.vtel .bct{top:calc(var(--sat) + 96px);bottom:auto}
+#bc.adm.vtel .bkb,#bc.adm.vtel .bkb[hidden]{display:none}
 #bc.adm .bcq{top:auto;bottom:calc(var(--sab) + 150px)}
 #bc.adm.vtel .bcq{bottom:calc(var(--sab) + 150px)}
-#bc.adm .bkb .in{background:#000a;color:#fff}
