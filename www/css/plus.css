@@ -49,3 +49,8 @@
 #bc.adm .bkb,#bc.adm .bkb[hidden]{display:flex!important;z-index:9}
 #bc.adm .bkb .in{background:#000c;border:1px solid #ffffff55;border-radius:22px;padding:12px 16px;font-size:15px}
 #bc.adm.vtel .bkb{bottom:calc(var(--sab) + 92px)}
+/* 2.6: admin sahnasi — iliq kinematik rang (qora-tilla hashamat) + devorda 108 oltin logo */
+#bc.adm canvas{filter:contrast(1.08) saturate(1.05) brightness(.9) sepia(.13) hue-rotate(-6deg)}
+#bc.adm .grade{position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(120% 90% at 50% 38%,transparent 42%,#000a 100%),linear-gradient(180deg,#1a1203aa 0%,transparent 22%,transparent 70%,#1a0f02cc 100%)}
+#bc.adm .logo108{position:absolute;top:calc(var(--sat) + 60px);left:14px;width:33%;max-width:150px;aspect-ratio:1.03;z-index:3;background-size:contain;background-repeat:no-repeat;background-position:left top;filter:drop-shadow(0 4px 10px #000a);opacity:.96;pointer-events:none}
+#bc.adm.min .grade,#bc.adm.min .logo108,#bc.adm.vtel .logo108,#bc.adm.brauz .logo108{display:none}
