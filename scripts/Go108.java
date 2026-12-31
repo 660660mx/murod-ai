@@ -73,6 +73,27 @@ public class Go108 extends Plugin {
     @PluginMethod
     public void ttsStop(PluginCall call) { if (tts != null) tts.stop(); call.resolve(); }
 
+    /* Eshitish: telefonning oʻz nutq tanigichi. Boshlanish «dinng» tovushi qayta urinishda oʻchiriladi */
+    private android.speech.SpeechRecognizer sr; private PluginCall srC;
+    @PluginMethod
+    public void sttHas(PluginCall call) { call.resolve(new JSObject().put("ok", android.speech.SpeechRecognizer.isRecognitionAvailable(getContext()))); }
+    private void srEnd(String x, int er) { PluginCall c = srC; srC = null; jim(false); if (sr != null) { sr.destroy(); sr = null; } if (c == null) return; if (er != 0) c.reject("stt:" + er); else c.resolve(new JSObject().put("x", x)); }
+    private void jim(boolean on) { try { android.media.AudioManager a = (android.media.AudioManager) getContext().getSystemService(android.content.Context.AUDIO_SERVICE); a.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, on ? android.media.AudioManager.ADJUST_MUTE : android.media.AudioManager.ADJUST_UNMUTE, 0); } catch (Exception e) { } }
+    @PluginMethod
+    public void stt(PluginCall call) { String l = call.getString("l", "uz-UZ"); boolean q = call.getBoolean("q", false); getActivity().runOnUiThread(() -> { try {
+        srEnd("", 5); srC = call; sr = android.speech.SpeechRecognizer.createSpeechRecognizer(getContext()); sr.setRecognitionListener(new android.speech.RecognitionListener() {
+            @Override public void onReadyForSpeech(android.os.Bundle b) { new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> jim(false), 350); }
+            @Override public void onBeginningOfSpeech() { } @Override public void onRmsChanged(float v) { } @Override public void onBufferReceived(byte[] b) { } @Override public void onEndOfSpeech() { if (q) jim(true); }
+            @Override public void onError(int e) { srEnd("", e); }
+            @Override public void onResults(android.os.Bundle b) { java.util.ArrayList<String> L = b.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION); if (L == null || L.isEmpty()) srEnd("", 7); else srEnd(L.get(0), 0); }
+            @Override public void onPartialResults(android.os.Bundle b) { } @Override public void onEvent(int t, android.os.Bundle b) { }
+        });
+        android.content.Intent i = new android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, l).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, l).putExtra(android.speech.RecognizerIntent.EXTRA_CALLING_PACKAGE, getContext().getPackageName());
+        if (q) jim(true); sr.startListening(i);
+    } catch (Exception e) { srEnd("", 99); } }); }
+    @PluginMethod
+    public void sttStop(PluginCall call) { getActivity().runOnUiThread(() -> { srEnd("", 5); call.resolve(); }); }
+
     /* SMS oynasi: raqam va matn tayyor, yuborishni odam oʻzi bosadi (Google qoidasi) */
     @PluginMethod
     public void sms(PluginCall call) {

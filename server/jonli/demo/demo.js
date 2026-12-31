@@ -23,7 +23,7 @@ const up = o => parent.postMessage({ demo: 1, ...o }, '*'), wait = ms => new Pro
 const find = o => { const A = [...document.querySelectorAll(o.s || 'button,a,.row,[data-go]')].filter(vis); return o.t ? A.find(e => e.textContent.toLowerCase().includes(o.t.toLowerCase())) : A[o.i || 0]; };
 async function el(o, ms = 5000) { const t0 = Date.now(); for (;;) { const e = find(o); if (e) return e; if (Date.now() - t0 > ms) return null; await wait(120); } }
 async function pos(o) { const e = await el(o, o.ms); if (!e) return null; let r = e.getBoundingClientRect(); if (r.top < 60 || r.bottom > innerHeight - 90) { e.scrollIntoView({ block: 'center', behavior: 'smooth' }); await wait(520); r = e.getBoundingClientRect(); } return { e, x: (r.left + r.width / 2) / innerWidth, y: (r.top + Math.min(r.height, 220) / 2) / innerHeight, w: r.width / innerWidth, h: r.height / innerHeight }; }
-const press = e => { for (const k of ['pointerdown', 'pointerup']) e.dispatchEvent(new PointerEvent(k, { bubbles: true, cancelable: true, pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: e.getBoundingClientRect().left + 8, clientY: e.getBoundingClientRect().top + 8 })); e.click(); };
+const press = e => e.click();
 /* oʻyinda tashlash mumkin boʻlgan karta */
 const leg = () => { const V = self.TABLE?.V, v = V?.v; if (!v || v.phase !== 'play' || v.turn !== v.i) return null; const top = v.pile.at(-1), su = v.wild ?? E108.suitOf(top), ok = c => v.pend ? (v.pend.k === 7 ? E108.rankOf(c) === 1 : E108.isKS(c)) : E108.rankOf(c) === 6 || E108.rankOf(c) === E108.rankOf(top) && v.wild === null || E108.suitOf(c) === su, c = v.hand.find(ok); return c === undefined ? -1 : c; };
 let cur = null; const C = {

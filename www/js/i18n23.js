@@ -146,4 +146,8 @@ Object.assign(I18N.D, {
   e_chmin: ["Tikish juda kam", "Ставка слишком мала", "The stake is too small", "베팅이 너무 적습니다", "Einsatz zu klein"],
   e_chvip: ["Buning uchun VIP kerak", "Нужен VIP", "VIP is needed", "VIP가 필요합니다", "VIP nötig"],
   e_avlim: ["Avatarning hamyoni bu tikishga yetmaydi", "У аватара не хватает на эту ставку", "The avatar’s purse is too small for this stake", "아바타 지갑이 부족합니다", "Kasse des Avatars reicht nicht"],
+  suNe: ['Eshitish hozir ishlamadi. Yozib soʻrang', 'Сейчас не слышу. Напишите вопрос', 'I cannot hear you now. Please type', '지금은 들을 수 없어요. 입력해 주세요', 'Ich höre gerade nicht. Bitte schreiben'],
+  suNm: ['Mikrofonga ruxsat berilmadi. Yozib ham soʻrasa boʻladi', 'Нет доступа к микрофону. Можно написать', 'No microphone access. You can type instead', '마이크 권한이 없습니다. 입력해도 됩니다', 'Kein Mikrofonzugriff. Du kannst schreiben'],
+  camNo: ['Kameraga ruxsat berilmadi', 'Нет доступа к камере', 'No camera access', '카메라 권한이 없습니다', 'Kein Kamerazugriff'],
+  javB: ['Javob berish', 'Ответить', 'Answer', '받기', 'Annehmen']
 });

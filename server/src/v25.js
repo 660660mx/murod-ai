@@ -1,29 +1,23 @@
 /* 2.3: robot admin miyasi — batafsil bilim, darslar, ekran, eshitish, koʻrish, odob */
 import { str } from './util.js';
-import { norm, facts, sysAdmin, pull } from './robo.js';
+import { norm, facts, sysAdmin, pull, match, answer, moodOf, KB, HUMAN } from './robo.js';
+/* ovozi yozib qoʻyilgan tayyor javoblar: ichida son oʻrni yoʻq boʻlganlari */
+const VK = new Set(KB.filter(k => !k[2].some(x => /\{\w\}/.test(x))).map(k => k[0]));
 const DAY = 864e5, E = e => { throw { err: e }; }, LN = ['uz', 'ru', 'en'], li = l => { const k = LN.indexOf(String(l || 'uz').slice(0, 2)); return k < 0 ? 2 : k; };
 export function v25Schema(sql) { for (const x of ['rbad INT DEFAULT 0', 'rbadt INT DEFAULT 0']) try { sql.exec('ALTER TABLE users ADD COLUMN ' + x); } catch { } }
-/* darslar: shu soʻzlar aytilsa, telefonda bajarib koʻrsatadi (ssenariysi ilovada: darslar.js) */
+/* darslar: savol shu soʻzlarga toʻgʻri kelsa, telefonda bajarib koʻrsatadi (ssenariysi ilovada: darslar.js). Tartib muhim */
 export const DARS = {
-  tanish: ['ilovani tushuntir', 'ilova bilan tanishtir', 'bolimlarni korsat', 'hamma bolim', 'nimadan boshlay', 'yangi oyinchiman', 'pokaji prilojenie', 's chego nachat', 'show me the app', 'where do i start', 'tour'],
-  oyna: ['qanday oynayman', 'oynashni orgat', 'oynab korsat', 'birinchi oyin', 'oyinni qanday boshlayman', 'kak igrat', 'nauchi igrat', 'pokaji igru', 'how to play', 'teach me to play', 'show me how to play'],
-  qoida: ['qoidani korsat', 'oyin qoidasi', 'qoidalar', 'kartalar nima qiladi', 'maxsus kartalar', 'pravila igri', 'chto delayut karti', 'game rules', 'special cards'],
-  turnir: ['turnir ochish', 'turnir ochib korsat', 'turnirni qanday ochaman', 'otkrit turnir', 'sozdat turnir', 'open a tournament', 'create tournament'],
-  chemp: ['chempionat ochish', 'chempionat nima', 'chempionatni korsat', 'chempionat ochib korsat', 'chto takoe chempionat', 'sozdat chempionat', 'what is a championship', 'create a championship'],
-  ozbot: ['oz botim', 'bot ochish', 'bot yaratish', 'botni qanday ochaman', 'bot ochib korsat', 'svoy bot', 'sozdat bota', 'kak sozdat bota', 'my own bot', 'create a bot', 'make a bot'],
-  pul: ['pul ishlash', 'haqiqiy pul ishlash', 'qanday pul topaman', 'daromad', 'pul topish', 'zarabotok', 'kak zarabotat', 'zarabotat dengi', 'earn money', 'make money', 'how to earn'],
-  yechish: ['daromadni yechish', 'pulni qanday yechaman', 'pulni chiqarish', 'kartaga chiqarish', 'yechib olish', 'vivod doxoda', 'kak vivesti', 'vivesti dengi', 'withdraw money', 'cash out', 'withdraw'],
-  smm: ['smm orgat', 'smm nima', 'reklama qilish', 'obunachi yigish', 'odam yigish', 'kanalni rivojlantirish', 'video joylash', 'botimga odam yigaman', 'prodvijenie', 'nauchi smm', 'kak nabrat podpischikov', 'teach me smm', 'promote my bot', 'get followers'],
-  dost: ['dost chaqirish', 'dostimni qanday chaqiraman', 'taklif yuborish', 'kontaktlarimdan topish', 'priglasit druga', 'nayti druzey', 'invite a friend', 'find friends'],
-  avatar: ['avatar bot nima', 'avatar yaratish', 'avatarimni korsat', 'avatar bot', 'sozdat avatara', 'my avatar bot', 'create avatar'],
-  bepul: ['bepul bit', 'bepul yulduz', 'bit yigish', 'qanday bit yigaman', 'topshiriqlar', 'kak zarabotat bit', 'besplatnie bit', 'free coins', 'free bit', 'daily tasks'],
-  ovoz: ['ovoz bilan boshqarish', 'qol bilan boshqarish', 'golosovoe upravlenie', 'upravlenie rukoy', 'voice control', 'hand control']
+  yechish: /yech(ib|ish|a|sam)|(pul|daromad|ulush)\w* .*chiqar|chiqarib ol|vivest|vivod|withdraw|cash ?out/, smm: /(^| )(smm|esemem)|reklama|obunachi|podpis\w*chik|follower|subscriber|promot|prodvi|raskrut|(odam|xalq) (yig|topl)/,
+  ozbot: /oz(imning|im|ingizning|ining)? bot|(^| )bot\w* (qanday )?(och|yarat|yasa|qilish)|svo(y|ego) bot|sozda\w* .*bot|otkrit bot|(creat|mak)\w* .*bot|own bot/, avatar: /avatar/, chemp: /chempion|championship/, turnir: /(turnir|tournament)\w*( \w+)* ?(och|yarat|qanday|korsat|orgat|sozda|otkr|creat|open)|(qanday|kak|sozda\w*|otkrit|open|create|how)( \w+)* (turnir|tournament)|^(turnir\w*|tournaments?)$/,
+  bepul: /(bepul|tekin|besplatn\w*|free)( \w+)* (bit|yulduz|zvezd|star|coin|monet|pul)|bit\w* (yig|top)|topshiriq|zadaniy|daily task/, pul: /(pul|aqcha)\w*( \w+)* (ishla|top)|(ishla|top)\w*( \w+)* pul|daromad|zarab|(earn|make)( \w+)* money|earning/,
+  dost: /(dost|tanish|kontakt)\w*( \w+)* (chaqir|taklif|top|qosh|kir)|(priglas|nayti|invit|find|add)\w*( \w+)* (drug|druz|friend|contact)/, ovoz: /(ovoz|golos|voice|qol|ruk|hand|kamera)\w*( \w+)* (boshqar|upravl|control)|upravl\w* (golos|ruk)/,
+  qoida: /qoida|pravil|rules?( |$)|maxsus karta|special card|osob\w* kart|(oltilik|yettilik|sakkizlik|onlik|dama|tuz|qirol)( \w+)* nima/, oyna: /(qanday|orgat|kak|nauch|how|teach)( \w+)* (oyna|oyin|igra|play)|oyna\w* (korsat|orgat)|(pokaj|show)\w*( \w+)* (igr|play|game)|birinchi oyin/,
+  tanish: /(ilova|prilojen|app|bolim|razdel|section)\w*( \w+)* (tushuntir|korsat|tanish|orgat)|(pokaj|rasskaj|obyasn|show|explain)\w*( \w+)* (prilojen|app|razdel|section)|nimadan bosh|s chego nach|where( \w+)* start|yangi oyinchi/
 };
 const DT = { tanish: 'tour of all sections', oyna: 'first game, playing cards', qoida: 'what special cards do', turnir: 'open a tournament', chemp: 'open a championship', ozbot: 'create own Telegram bot with this game', pul: 'real earning, step by step', yechish: 'withdraw the earned share', smm: 'SMM: get people into own bot', dost: 'invite friends, contacts', avatar: 'avatar bot', bepul: 'free bit, tasks, missions', ovoz: 'voice and hand control' };
-/* savol qaysi darsga toʻgʻri keladi */
-export function dars(x) { const n = norm(x), w = n.split(' '); let b = '', k = 0; for (const id in DARS) for (const p of DARS[id]) { const q = norm(p).split(' '); let h = 0; for (const a of q) if (w.some(z => z === a || a.length > 3 && z.startsWith(a.slice(0, Math.max(4, a.length - 1))) || z.length > 4 && a.startsWith(z.slice(0, -1)))) h++; const s = h / q.length * (1 + q.length * .08) * Math.min(1, .55 + q.join('').length / Math.max(12, n.replace(/ /g, '').length) * .7); if (h === q.length && s > k) { k = s; b = id; } } return k >= .62 ? b : ''; }
+export function dars(x) { const n = norm(x).replace(/ʻ|ʼ/g, ''); for (const k in DARS) if (DARS[k].test(n)) return k; return ''; }
 /* haqorat: faqat aniq soʻkinish soʻzlari */
-const SOK = /(^| )(axmoq|ahmoq|tentak|jinni ?san|galvars|eshak ?san|haromi|xaromi|itvachcha|itvachcha|it emgan|padar ?la\w*|kallavaram|ovsar|merov|yaramas|iflos ?san|dalbay\w*|dolbo\w*|debil\w*|durak|dura|pridur\w*|mudak\w*|suka|blya\w*|xuy\w*|poshel na\w*|poshol na\w*|idiot\w*|tupoy|gandon|chmo|sik\w{0,3}|sikay\w*|sikaman|jalab\w*|qotoq\w*|kotok\w*|oneni\w*|onangni \w+|onangdi \w+|skay\w*|fuck\w*|shit|bitch\w*|moron|asshole|bastard|stupid (bot|robot|idiot))( |$)/;
+const SOK = /(^| )(axmoq|ahmoq|tentak|jinni ?san|galvars|eshak ?san|haromi|xaromi|itvachcha|itvachcha|it emgan|padar ?la\w*|kallavaram|ovsar|merov|yaramas|iflos ?san|dalbay\w*|dolbo\w*|debil\w*|durak|dura|pridur\w*|mudak\w*|suka|blya\w*|xuy\w*|poshel na\w*|poshol na\w*|idiot\w*|tupoy|gandon|chmo|sik(ay|ib|di|aman|ish|tir)\w*|jalab\w*|qotoq\w*|kotok\w*|oneni\w*|onangni \w+|onangdi \w+|skay\w*|fuck\w*|shit|bitch\w*|moron|asshole|bastard|stupid (bot|robot|idiot))( |$)/;
 export const sokdi = x => SOK.test(norm(x));
 const BAD = [
   ['Iltimos, haqoratsiz gaplashaylik. Men sizga yordam berish uchun shu yerdaman. Bu birinchi ogohlantirish.', 'Давайте, пожалуйста, без оскорблений. Я здесь, чтобы помочь. Это первое предупреждение.', 'Please, let us talk without insults. I am here to help you. This is the first warning.'],
@@ -52,8 +46,9 @@ export function v25Install(Hub, API) {
     const od = this.robOdob(u, x, l); if (od) return od; if (!o) return rb.call(this, u, x, l, hist);
     /* video suhbat: avval dars, keyin sunʼiy aql, oxirida tayyor javob */
     const d = dars(x), c = this.c22(); if (d && norm(x).split(' ').length <= 9) return { x: '', k: 'dars', ds: d, m: 'xursand', h: 0 };
+    const [id, sc] = match(x); if (sc >= .8 && VK.has(id) && id !== 'salom' && norm(x).split(' ').length <= 6) return { x: answer(id, l, facts(this, u)), k: id, m: moodOf(id), h: HUMAN.has(id) ? 1 : 0, vk: id };
     if (c.ai) { let ok = 1; try { this.limit('ai' + (u?.id || l), Math.max(60, c.aiu), DAY); } catch { ok = 0; } const r = ok && await this.ai([{ role: 'system', content: sys25(l, facts(this, u), o) }, ...hist.slice(-8), { role: 'user', content: str(x, 600) }], 300, .5); if (r) { const z = pull25(r); if (z.x) return { ...z, k: 'ai' }; } }
-    if (d) return { x: '', k: 'dars', ds: d, m: 'xursand', h: 0 }; const r = await rb.call(this, u, x, l, []); if (r) return r; return norm(x).split(' ').length < 3 ? { x: ASK[li(l)], k: 'aniq', m: 'xotirjam', h: 0, q: 1 } : null;
+    if (d) return { x: '', k: 'dars', ds: d, m: 'xursand', h: 0 }; const r = await rb.call(this, u, x, l, []); if (r && (r.k === 'ai' || norm(x).split(' ').length > 1 || match(x)[1] > .72)) return r; return norm(x).split(' ').length < 3 ? { x: ASK[li(l)], k: 'aniq', m: 'xotirjam', h: 0, q: 1 } : null;
   };
   const ar = API.robo; API.robo = async function (u, d) {
     if (d.v !== 2) return ar.call(this, u, d); this.limit('robo' + u.id, 90, 36e5); const x = str(d.x, 600); if (!x) E('boʻsh'); const l = d.l || u.lang || 'uz', H = Array.isArray(d.h) ? d.h.slice(-8).map(m => ({ role: m.a ? 'assistant' : 'user', content: str(m.x, 400) })).filter(m => m.content) : [], r = await this.robo(u, x, l, H, { v: d.s ? 1 : 0, m: /^(smiling|frowning|sad|surprised|sleepy)$/.test(d.m) ? d.m : '' }); return r ? { ...r, a: this.admL() } : { no: 1, a: this.admL() };
