@@ -97,7 +97,7 @@ $('#app').addEventListener('click', e => {
   if (d.go) return go(d.go); if (d.hd) return SOC.headClick(d.hd, page.slice(5)); if (b.id === 'bk') return goBack(); if (b.id === 'cont') return TABLE.resume(TABLE.saved()); if (b.id === 'qk') return APP.quick();
   if (b.id === 'start') { const l = S.last; const rl = HX.rl('c'); if (!(N.ok && l.on)) return begin({ ...l, rl, long: 0 }); return N.run('mk', { ...l, rl, eye: S.get('eye_c', 0), level: l.pct }).then(r => r && TABLE.enter(r.id)); }
   if (b.id === 'adult') { S.me.adult = !S.me.adult; return b.setAttribute('aria-checked', S.me.adult); }
-  if (b.id === 'enter' || b.id === 'goog') { if (page === 'hello') { S.me.nick = $('#nick0').value.trim(); if (!S.me.adult) return APP.toast('18+'); } if (b.id === 'goog') return google(); if (!S.me.nick) { $('#nick0').focus(); return APP.toast(t('helloT')); } S.me.ok = true; S.save(); N.start().then(ok => { if (ok) setTimeout(deep, 500); }); return go('home'); }
+  if (b.id === 'enter' || b.id === 'goog') { if (page === 'hello') { S.me.nick = $('#nick0').value.trim(); if (!S.me.adult) return APP.toast('18+'); } if (b.id === 'goog') return google(); if (!S.me.nick) { $('#nick0').focus(); return APP.toast(t('helloT')); } S.me.ok = true; S.save(); N.start().then(ok => { if (ok) setTimeout(deep, 500); }); go('home'); setTimeout(() => APP.bootYukla?.(), 800); return; }
   if (b.id === 'shr') return PLAY.invite();
   if (b.id === 'rst' || b.id === 'wip') { const w = b.id === 'wip'; return APP.dlg(`<h2>${t(w ? 'wipe' : 'reset')}</h2><p>${t(w ? 'wipeT' : 'resetT')}</p><button class="btn go" data-a="y">${t('del')}</button><button class="btn gh" data-a="n">${t('cancel')}</button>`, x => { const a = x.target.closest('[data-a]')?.dataset.a; if (!a) return; APP.dlg(); if (a !== 'y') return; if (!w) { S.clearLog(); return go('settings', true); } N.do('wipe'); setTimeout(() => { N.off(); localStorage.clear(); location.reload(); }, 900); }); }
   if (b.id === 'sap') { const m = $('#msg').value.trim(); if (!m) return $('#msg').focus(); return N.run('appeal', { x: m }).then(r => { if (!r) return; S.draft.save(''); $('#msg').value = ''; APP.toast(t('thanks')); $('#ans').innerHTML = ansH(r.list); }); }
@@ -137,5 +137,19 @@ setInterval(() => { if (page === 'open' && !TABLE.open && !document.hidden && N.
 /* Android 12: sahifa tizim qatorlari ostiga kirmagan boʻlsa, ular uchun joy ikki marta ajratilmasin */
 let mxH = 0; function inset() { if (!native || Math.abs(innerWidth - screen.width) > 3) return; mxH = Math.max(mxH, innerHeight); const r = document.documentElement, full = mxH >= screen.height - 2; if (full) { r.style.removeProperty('--sat'); r.style.removeProperty('--sab'); } else { r.style.setProperty('--sab', '0px'); if (mxH < screen.height - 40) r.style.setProperty('--sat', '0px'); } }
 inset(); addEventListener('resize', inset); setTimeout(inset, 600);
-deep(); go('home'); if (S.me.ok && N.has && !TGW.hand) N.start();
+/* 2.5: birinchi kirishda tabiiy ovoz + oflayn tillarni bir bosishda yuklashni taklif qiladi; yuklanmaguncha har kirishda soʻraydi */
+let yukSoraldi = false;
+function bootYukla() {
+  try {
+    if (yukSoraldi || !S.me.ok || !self.UZAI || !UZAI.canYukla() || UZAI.bariBor()) return;
+    yukSoraldi = true;
+    const L = ({ uz: 0, ru: 1 }[S.set.lang] ?? 2), W = (a, b, c) => [a, b, c][L];
+    setTimeout(() => {
+      if (!$('#dlg').hidden || page === 'hello' || !S.me.ok) { yukSoraldi = false; return; }
+      APP.dlg(`<div class="pf"><h2>🎙 ${W('Tabiiy ovoz va oflayn til', 'Живой голос и офлайн', 'Natural voice & offline')}</h2><p>${W('Robot admin va botlar tabiiy ovozda gapirishi va internetsiz ishlashi uchun 3 til va ovoz bir marta yuklab olinadi. Wi-Fi tavsiya etiladi.', 'Чтобы робот-админ и боты говорили живым голосом и работали офлайн, один раз загружаются 3 языка и голос. Лучше по Wi-Fi.', 'So the robot admin and bots speak in a natural voice and work offline, 3 languages and the voice download once. Wi-Fi recommended.')} (~190 MB)</p></div><button class="btn go" data-yuk>⬇ ${W('Hammasini yuklash', 'Загрузить всё', 'Download all')}</button><button class="btn gh" data-x>${W('Keyinroq', 'Позже', 'Later')}</button>`, e => { const b = e.target.closest('button'); if (!b) return; APP.dlg(); if ('yuk' in b.dataset) UZAI.yuklaBari(); });
+    }, 2500);
+  } catch { }
+}
+APP.bootYukla = bootYukla;
+deep(); go('home'); if (S.me.ok && N.has && !TGW.hand) N.start(); bootYukla();
 })();

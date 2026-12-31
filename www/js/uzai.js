@@ -44,10 +44,21 @@ const jim = () => cur?.stop();
 /* ================= 3. Yuklash oynasi ================= */
 let jami = 0, olindi = 0; const yukT = b => { olindi += b; const p = Math.min(99, Math.round(olindi / Math.max(1, jami) * 100)); if (p !== st.p) { st.p = p; say(); } };
 async function yukla(K) { const l = ASR[S.set.lang] ? S.set.lang : 'uz'; jami = (K.a && !bor(l) ? ASR[l][2] + 2 : 0) * 1e6 + (K.g && !bor('aG') ? GMB : 0) * 1e6; olindi = 0; st.p = 0; say(); let ok = true; if (K.a) ok = await quloq(l) && ok; if (K.g) ok = await ovoz() && ok; st.p = null; say(); APP.toast(ok ? '✓ ' + W('Tayyor! Endi internetsiz ham ishlaydi', 'Готово! Теперь работает и без интернета', 'Ready! It now works offline too') : W('Yuklanmadi. Internetni tekshirib, qayta urining', 'Не загрузилось. Проверьте интернет и повторите', 'Download failed. Check the internet and retry')); return ok; }
-const hammasi = () => { const l = S.set.lang; return bor(l) && (l !== 'uz' || bor('aG') || joy < 4); }, kerakmi = () => !!ASR[S.set.lang] && !hammasi() && self.WebAssembly && self.DecompressionStream;
+/* 2.5: birinchi kirishda bir bosishda hammasini yuklash — 3 til (STT) + tabiiy ovoz */
+async function yuklaBari() {
+  jami = ((bor('uz') ? 0 : ASR.uz[2] + 2) + (bor('ru') ? 0 : ASR.ru[2] + 2) + (bor('aG') ? 0 : GMB)) * 1e6; olindi = 0; st.p = 0; say();
+  let ok = true;
+  if (!bor('uz')) ok = await quloq('uz') && ok;
+  if (!bor('ru')) { const o = S.set.lang; S.set.lang = 'ru'; try { ok = await quloq('ru') && ok; } finally { S.set.lang = o; } }
+  if (!bor('aG')) ok = await ovoz() && ok;
+  st.p = null; say();
+  APP.toast(ok ? '✓ ' + W('Tayyor! Ovoz va tillar internetsiz ishlaydi', 'Готово! Голос и языки работают офлайн', 'Ready! Voice and languages work offline') : W('Yuklanmadi. Internetni tekshirib, qayta urining', 'Не загрузилось. Проверьте интернет', 'Download failed. Check the internet'));
+  return ok;
+}
+const bariBor = () => bor('uz') && bor('ru') && bor('aG'), hammasi = () => { const l = S.set.lang; return bor(l) && (l !== 'uz' || bor('aG') || joy < 4); }, kerakmi = () => !!ASR[S.set.lang] && !hammasi() && self.WebAssembly && self.DecompressionStream;
 function oyna() {
   const l = S.set.lang, uz = l === 'uz', a = bor(l), g = bor('aG'); APP.dlg(`<h2>🎙 ${W('Aniq eshitish va tabiiy ovoz', 'Точный слух и живой голос', 'Accurate hearing')}</h2><p>${W('Telefoningizning oʻzida ishlaydi: ovozingiz hech qayerga yuborilmaydi. Bir marta yuklanadi, Wi-Fi da yuklang.', 'Работает прямо в телефоне: ваш голос никуда не отправляется. Загружается один раз, лучше по Wi-Fi.', 'Runs on your phone: your voice is not sent anywhere. Downloaded once, better on Wi-Fi.')}</p>${a && (g || !uz) ? `<p class="nt">✓ ${W('Hammasi yuklangan', 'Всё загружено', 'Everything is downloaded')}</p>` : ''}${uz && !(a && g) && joy >= 4 ? `<button class="btn go" data-k="2">${W('Ikkalasini yuklash', '', '')} · ${Math.round((a ? 0 : 36) + (g ? 0 : GMB))} MB</button>` : ''}${a ? '' : `<button class="btn" data-k="1">${W('Faqat aniq eshitish', 'Загрузить', 'Download')} · 36 MB</button>`}${a || g ? `<button class="btn gh" data-k="x">🗑 ${W('Oʻchirish', 'Удалить', 'Remove')}</button>` : ''}<button class="btn gh" data-x>${t('close')}</button><p class="mut" style="font-size:12.5px">tinyasr (Apache 2.0) · Gapiring, gapi.uz (CC BY 4.0)</p>`, async e => { const b = e.target.closest('button'); if (!b) return; APP.dlg(); if (b.dataset.k === 'x') { await caches.delete('go108-ai'); for (const k of ['aU', 'aR', 'aG']) S.put(k, 0); qw?.terminate(); gw?.terminate(); qw = gw = null; st.asr = st.tts = st.al = ''; say(); return APP.toast('✓'); } if (b.dataset.k) yukla({ a: 1, g: b.dataset.k === '2' }); });
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-uzai]')) { e.preventDefault(); e.stopPropagation(); oyna(); } }, true);
-self.UZAI = { st, on, bor: (l = S.set.lang) => bor(l), ovozBor: () => bor('aG') && S.set.lang === 'uz', quloq, eshit, ovoz, gapir, jim, ogz, yoz, oyna, kerakmi, yukla };
+self.UZAI = { st, on, bor: (l = S.set.lang) => bor(l), ovozBor: () => bor('aG') && S.set.lang === 'uz', quloq, eshit, ovoz, gapir, jim, ogz, yoz, oyna, kerakmi, yukla, yuklaBari, bariBor, canYukla: () => !!(self.WebAssembly && self.DecompressionStream) };
 })();
