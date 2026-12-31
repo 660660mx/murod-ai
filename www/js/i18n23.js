@@ -150,5 +150,7 @@ Object.assign(I18N.D, {
   suNm: ['Mikrofonga ruxsat berilmadi. Yozib ham soʻrasa boʻladi', 'Нет доступа к микрофону. Можно написать', 'No microphone access. You can type instead', '마이크 권한이 없습니다. 입력해도 됩니다', 'Kein Mikrofonzugriff. Du kannst schreiben'],
   camNo: ['Kameraga ruxsat berilmadi', 'Нет доступа к камере', 'No camera access', '카메라 권한이 없습니다', 'Kein Kamerazugriff'],
   javB: ['Javob berish', 'Ответить', 'Answer', '받기', 'Annehmen'],
-  uzB: ['Aniq eshitish va tabiiy ovoz', 'Точный слух', 'Accurate hearing', '정확한 음성 인식', 'Genaues Hören']
+  uzB: ['Aniq eshitish va tabiiy ovoz', 'Точный слух', 'Accurate hearing', '정확한 음성 인식', 'Genaues Hören'],
+  raAll: ['24/7 · hamma mavzuda yordam', '24/7 · помощь по любой теме', '24/7 · help on anything', '24/7 · 모든 주제 도움', '24/7 · Hilfe bei allem'],
+  raCall: ['Istagan vaqt, istagan mavzuda qoʻngʻiroq qiling — oʻyin, pul ishlash yoki boshqa savol. Men shu yerdaman.', 'Звоните в любое время по любому вопросу — игра, заработок или другое. Я здесь.', 'Call any time about anything — the game, earning or another question. I am here.', '언제든 무엇이든 전화하세요. 여기 있습니다.', 'Ruf jederzeit zu allem an. Ich bin hier.']
 });

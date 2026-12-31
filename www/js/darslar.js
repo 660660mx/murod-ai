@@ -95,6 +95,7 @@ const G = {
   yaxshi: [['Shu yerda toʻxtaymiz. Endi oʻzingiz bosib koʻring yoki savol bering.', 'Остановимся здесь. Попробуйте сами или задайте вопрос.', 'Let us stop here. Try it yourself or ask a question.']],
   koz: [['Rasmni oldim, hozir qarab chiqaman.', 'Снимок получил, сейчас посмотрю.', 'I have the picture, let me take a look.']],
   eshit: [['Yaxshi eshitmadim. Iltimos, yana bir marta aytib yuboring.', 'Плохо расслышал. Повторите, пожалуйста.', 'I did not hear that well. Please say it once more.']],
+  telp: [['Kechirasiz, telefonim edi. Hozir bandman, keyinroq oʻzim qoʻngʻiroq qilaman.', 'Извините, это мой телефон. Сейчас занят, позже сам перезвоню.', 'Excuse me, that was my phone. I am busy now, I will call back later.'], ['Mijoz edi, choʻntakda jiringlab qoldi. Keyin gaplashaman, sizdan uzr.', 'Это был клиент, зазвонил в кармане. Поговорю позже, прошу прощения.', 'A client was calling in my pocket. I will talk later, my apologies.']],
   xayr: [['Suhbat uchun rahmat. Omad yor boʻlsin, yana qoʻngʻiroq qiling!', 'Спасибо за беседу. Удачи, звоните ещё!', 'Thank you for the talk. Good luck, call again!']],
   odob: [
   ['Iltimos, haqoratsiz gaplashaylik. Men sizga yordam berish uchun shu yerdaman. Bu birinchi ogohlantirish.', 'Давайте, пожалуйста, без оскорблений. Я здесь, чтобы помочь. Это первое предупреждение.', 'Please, let us talk without insults. I am here to help you. This is the first warning.'],
