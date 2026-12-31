@@ -23,3 +23,14 @@
 .vek{position:absolute;left:14px;right:14px;top:calc(var(--sat) + 70px);background:#0a2b33f0;border-radius:18px;padding:16px;z-index:2}.vek b{font-size:21px}.vek p{margin:8px 0 0;opacity:.35;font-size:16px}.vek p.on{opacity:1}#bc.vtel .vek{display:none}#bc .bct:empty{display:none}
 #bc.vtel .bct{bottom:auto!important;top:calc(var(--sat) + 100px);max-height:82px;font-size:14.5px;line-height:1.28;padding:7px 11px;background:#000b;z-index:4}#bc.vtel .bch{opacity:0}#bc.vtel .bcq{top:auto;bottom:calc(var(--sab) + 146px);z-index:6}#bc.min .vt,#bc.min .vek,#bc.min .bcj{display:none}#bc.vtel video{width:64px;height:86px}
 @media(prefers-reduced-motion:reduce){.vt,.vm,.vsh>div,#bc.adm.esh .bcb [data-b=mic],.bcj .btn{animation:none}}
+
+/* 2.5: robot admin suhbatida yozish qatori doim koʻrinadi */
+#bc.adm .bkb,#bc.adm .bkb[hidden]{display:flex;bottom:calc(var(--sab) + 92px)}
+#bc.adm .bcs{bottom:calc(var(--sab) + 148px)}
+#bc.adm:not(.vtel) .bct{top:auto;bottom:calc(var(--sab) + 196px);max-height:32%}
+#bc.adm.vtel .bct{top:calc(var(--sat) + 96px);bottom:auto}
+#bc.vtel .bkb,#bc.vtel .bkb[hidden]{display:flex;bottom:calc(var(--sab) + 92px)}
+#bc.vtel .bcs{bottom:calc(var(--sab) + 148px)}
+#bc.adm .bcq{top:auto;bottom:calc(var(--sab) + 150px)}
+#bc.adm.vtel .bcq{bottom:calc(var(--sab) + 150px)}
+#bc.adm .bkb .in{background:#000a;color:#fff}
