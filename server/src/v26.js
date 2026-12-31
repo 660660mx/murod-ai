@@ -95,7 +95,7 @@ export function v26Install(Hub, API, ADM) {
       if (EXP.has(m) && r?.ok && !d.from && !d.off) this.log(s.login, 'yuklab oldi: ' + m, { k: str(d.k || d.wk || d.ds, 30) }); return r && typeof r === 'object' ? { ...r, rid: cx.rid } : r;
     });
   };
-  const wh = ADM.who.f; ADM.who.f = function (d, s) { const p = this.pol(); return { ...wh.call(this, d, s), role: s.role || '', rn: s.own ? 'Egasi' : ROLES[s.role]?.[0] || 'Xodim', ro: s.ro ? 1 : 0, off: s.off ? 1 : 0, xp: s.own || !s.role || s.xp ? 1 : 0, mfa: mfaOf(this, s.login) ? 1 : 0, mfaneed: !s.own && p.mfa ? 1 : 0, pref: pj(this.one('SELECT j FROM pref WHERE login=?', s.login)?.j, {}), ai: !!this.env.AI, cc: 2, now: Date.now() }; };
+  const wh = ADM.who.f; ADM.who.f = function (d, s) { const p = this.pol(); return { ...wh.call(this, d, s), role: s.role || '', rn: s.own ? 'Egasi' : ROLES[s.role]?.[0] || 'Xodim', ro: s.ro ? 1 : 0, off: s.off ? 1 : 0, xp: s.own || !s.role || s.xp ? 1 : 0, mfa: mfaOf(this, s.login) ? 1 : 0, mfaneed: !s.own && p.mfa ? 1 : 0, pref: pj(this.one('SELECT j FROM pref WHERE login=?', s.login)?.j, {}), ai: !!this.env.AI, cc: 3, now: Date.now() }; };
 
   /* ================= Xavfsizlik ================= */
   ADM.cmfa = { f(d, s) { const r = mfaOf(this, s.login); return { on: r ? 1 : 0, left: r ? pj(r.rc, []).length : 0, t: r?.t || 0, all: s.own ? this.q('SELECT s.login,(SELECT onn FROM mfa WHERE login=s.login) onn FROM staff s ORDER BY s.t') : [] }; } };

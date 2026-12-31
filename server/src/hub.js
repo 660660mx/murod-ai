@@ -21,6 +21,7 @@ import { v25Install, v25Schema } from './v25.js';
 import { v26Install, v26Schema } from './v26.js';
 import { v27Install, v27Schema } from './v27.js';
 import { v28Install, v28Schema } from './v28.js';
+import { v29Install } from './v29.js';
 import { otaInstall, otaSchema } from './ota.js';
 import { uiInstall, uiSchema } from './ui.js';
 import { omInstall, omSchema } from './ombor.js';
@@ -33,7 +34,7 @@ const PU = `(SELECT uid FROM push UNION SELECT uid FROM tg WHERE chat=1 AND ntf=
 const PERMS = ['users', 'money', 'chat', 'news', 'tours', 'shop', 'stats'];
 export class Hub extends DurableObject {
   constructor(ctx, env) {
-    super(ctx, env); this.q = (s, ...a) => ctx.storage.sql.exec(s, ...a).toArray(); this.one = (s, ...a) => this.q(s, ...a)[0];
+    super(ctx, env); this.env0 = env; this.env = { ...env }; this.q = (s, ...a) => ctx.storage.sql.exec(s, ...a).toArray(); this.one = (s, ...a) => this.q(s, ...a)[0];
     this.rate = new Map(); this.rooms = new Map();
     ctx.blockConcurrencyWhile(async () => {
       ctx.storage.sql.exec(`
@@ -62,7 +63,7 @@ export class Hub extends DurableObject {
       for (const x of ["users ADD COLUMN mis INT DEFAULT 0", "users ADD COLUMN lim TEXT DEFAULT '{}'", 'msgs ADD COLUMN ex INT DEFAULT 0', "msgs ADD COLUMN re TEXT DEFAULT ''", "rep ADD COLUMN med TEXT DEFAULT ''", "rep ADD COLUMN ctx TEXT DEFAULT ''", 'users ADD COLUMN refp INT DEFAULT 0', 'users ADD COLUMN avn INT DEFAULT 0', 'users ADD COLUMN refj INT DEFAULT 0']) try { ctx.storage.sql.exec('ALTER TABLE ' + x); } catch { }
       ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS warns(id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, x TEXT, by TEXT, t INT, seen INT DEFAULT 0); CREATE INDEX IF NOT EXISTS ms2 ON msgs(ex) WHERE ex>0;');
       schema(ctx.storage.sql); tgSchema(ctx.storage.sql); v15Schema(ctx.storage.sql); v16Schema(ctx.storage.sql); tggSchema(ctx.storage.sql); v17Schema(ctx.storage.sql); v20Schema(ctx.storage.sql); v21Schema(ctx.storage.sql); v22Schema(ctx.storage.sql); v25Schema(ctx.storage.sql); otaSchema(ctx.storage.sql); uiSchema(ctx.storage.sql); tg20Schema(ctx.storage.sql); omSchema(ctx.storage.sql); v24Schema(ctx.storage.sql); v26Schema(ctx.storage.sql); v27Schema(ctx.storage.sql); v28Schema(ctx.storage.sql); const cl = this.kv('calls', []); if (cl.length) this.calls = new Map(cl.map(([c, s]) => [c, new Set(s)]));
-      const r = await ctx.storage.get('rooms'); if (r) this.rooms = new Map(r);
+      const r = await ctx.storage.get('rooms'); if (r) this.rooms = new Map(r); await this.ulLoad().catch(e => console.error('ulanish', String(e?.message || e).slice(0, 120)));
       if (!await ctx.storage.getAlarm()) await ctx.storage.setAlarm(Date.now() + 6 * 36e5);
     });
   }
@@ -483,4 +484,4 @@ const ADM = {
   audit: { p: 'own', f(d) { return { list: this.q('SELECT * FROM audit ORDER BY id DESC LIMIT 100 OFFSET ?', int(d.off, 0, 1e6)) }; } }
 };
 install(Hub, API, ADM);
-v15Install(Hub, API); v16Install(Hub, API, ADM); tgInstall(Hub, API, ADM); tggInstall(Hub, API, ADM); v17Install(Hub, API, ADM); v18Install(Hub, API, ADM); v20Install(Hub, API, ADM); otaInstall(Hub, API, ADM); uiInstall(Hub, API, ADM); tg20Install(Hub, API, ADM); omInstall(Hub, API, ADM); v21Install(Hub, API, ADM); v22Install(Hub, API, ADM); v23Install(Hub, API, ADM); v24Install(Hub, API, ADM); v25Install(Hub, API, ADM); v26Install(Hub, API, ADM); v27Install(Hub, API, ADM); v28Install(Hub, API, ADM);
+v15Install(Hub, API); v16Install(Hub, API, ADM); tgInstall(Hub, API, ADM); tggInstall(Hub, API, ADM); v17Install(Hub, API, ADM); v18Install(Hub, API, ADM); v20Install(Hub, API, ADM); otaInstall(Hub, API, ADM); uiInstall(Hub, API, ADM); tg20Install(Hub, API, ADM); omInstall(Hub, API, ADM); v21Install(Hub, API, ADM); v22Install(Hub, API, ADM); v23Install(Hub, API, ADM); v24Install(Hub, API, ADM); v25Install(Hub, API, ADM); v26Install(Hub, API, ADM); v27Install(Hub, API, ADM); v28Install(Hub, API, ADM); v29Install(Hub, API, ADM);

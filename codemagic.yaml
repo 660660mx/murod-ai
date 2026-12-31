@@ -23,6 +23,7 @@ workflows:
       java: 21
     scripts:
     - npm install
+    - node scripts/gs.js
     - node scripts/config.js game
     - npx cap add android
     - npm run assets
@@ -65,6 +66,7 @@ workflows:
     - test -n "$GO108_KEYSTORE" && test -n "$SERVER_URL"
     - npm install
     - node test/rules.js
+    - node scripts/gs.js
     - node scripts/config.js game
     - npx cap add android
     - npm run assets

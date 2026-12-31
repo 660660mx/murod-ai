@@ -31,6 +31,7 @@ export default {
       if (p === '/api/ota') return J(await hub.otaMan((u.searchParams.get('v') || '').slice(0, 20), parseInt(u.searchParams.get('b'), 10) || 0, u.searchParams.get('p') === '1' ? 1 : 0));
       if (p.startsWith('/o/')) { const q = decodeURIComponent(p.slice(3)); try { return await otaServe(hub, q, u.origin); } catch { await new Promise(r => setTimeout(r, 300)); return await otaServe(env.HUB.get(env.HUB.idFromName('hub')), q, u.origin); } }
       if (p === '/api/health') return J({ ok: 1 });
+      if (p === '/api/gs') { const g = await hub.gsOut(); return g ? J(g) : J({ err: 'yoʻq' }, 404); }
       if (p.startsWith('/api/') && req.method === 'POST') {
         const len = +req.headers.get('content-length') || 0; if (len > (p === '/api/admin' ? 5e6 : 200000)) return J({ err: 'big' }, 413);
         const ip = req.headers.get('cf-connecting-ip') || 'local', body = await req.json().catch(() => ({})), tok = (req.headers.get('authorization') || '').replace('Bearer ', '');
