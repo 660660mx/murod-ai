@@ -75,6 +75,7 @@ async function hear(x, n) {
   const m = me(); if (!live(m)) return; m.e.querySelector('.bcq')?.remove(); m.e.classList.remove('ozi'); const inL = m.ls; m.ls = null; m.vt?.toxta(); H.stop(); m.b?.kayfiyat?.({ hayrat: .15 });
   if (/(xayr|hayr|poka|bye|korishguncha|do svidaniya)/.test(n) && n.length < 30) { await gap('xayr', 0, { m: 'xursand' }); if (live(m)) H.close(); return; }
   if (/(^| )(davom|davom et|dalshe|continue|go on|prodoljay)( |$)/.test(n) && m.li) return dars(...m.li); if (/(^| )(toxta|jim|stop|xvatit|quiet)( |$)/.test(n) && n.length < 18) { topics(); return idle(); }
+  if (m.tk && /(^| )(ha|xa|mayli|korsat\w*|da|pokaji\w*|yes|show|ok|okey|boshla\w*|davay)( |$)/.test(n) && n.length < 34) { const k = m.tk; m.tk = ''; return dars(k); } m.tk = '';
   if (KOR.test(n) && m.st && S.get(OK, 0)) return kor(m.e.querySelector('video'), x); if (KOR.test(n) && n.length < 40 && !m.st && /(ko?r|vidish|see|posmotr)/.test(n) && /(siz|sen|meni|ti|you|vi) /.test(n)) return korsat(x);
   const q = N.do('robo', { x, l: S.set.lang, h: (m.rh ||= []).slice(-8), v: 2, s: m.voz ? 1 : 0, m: H.mood() }).catch(() => null); holat('oy'); const z = setTimeout(() => { if (live(m) && !m.talk) gap('oyla'); }, 1100), r = await q; clearTimeout(z); if (!live(m)) return; if (r?.ds && r.k === 'dars') { m.rh = [...m.rh, { x }, { a: 1, x: D[r.ds]?.t[L3()] || '' }].slice(-14); return dars(r.ds); }
   if (inL && !r?.ds) topics(); await javob(r && !r.err && r.x ? r : { x: t(r?.err === 'slow' ? 'raEr' : 'raNo'), h: 1, m: 'gam' }, x);
@@ -82,7 +83,7 @@ async function hear(x, n) {
 async function javob(a, x) {
   const m = me(); m.rh = [...(m.rh || []), { x }, { a: 1, x: a.x }].slice(-14); if (a.bad) { m.b?.kayfiyat?.({ jahl: .1 + a.bad * .12 }); m.e.classList.toggle('ogoh', a.bad > 2); await H.say({ x: a.x, clip: () => voz(`g_odob_${a.bad - 1}`), m: a.m }); if (a.bad > 3) { await wait(1200); if (live(m)) H.close(); } return; } m.e.classList.remove('ogoh');
   if (a.h) { const d = document.createElement('div'); d.className = 'bcq'; d.innerHTML = `<a class="btn go" href="${esc(a.a || 'https://t.me/BotAdminigaMurojat')}" target="_blank" rel="noopener">👤 ${t('raAd')}</a>`; m.e.append(d); }
-  if (a.ek && !m.vt) { plan(a.ek); m.b?.bajar?.('ekran'); } await H.say({ x: a.x, m: a.m || 'xotirjam', clip: a.vk ? () => voz('kb_' + a.vk) : null }); if (!live(m)) return; if (a.ek && !m.vt && !m.b?.ofis) await wait(1500); if (a.ds) return dars(a.ds); if (a.ek && !m.vt) m.b?.bajar?.('stol'); idle();
+  if (a.ek && !m.vt) { plan(a.ek); m.b?.bajar?.('ekran'); } await H.say({ x: a.x, m: a.m || 'xotirjam', clip: a.vk ? () => voz('kb_' + a.vk) : null }); if (!live(m)) return; if (a.ek && !m.vt && !m.b?.ofis) await wait(1500); if (a.ds && D[a.ds]) { m.e.querySelector('.bcq')?.remove(); const d = document.createElement('div'); d.className = 'bcq'; d.innerHTML = `<button class="btn gold">▶ ${W('Koʻrsatib bering', 'Покажите', 'Show me')}: ${D[a.ds].t[L3()]}</button>`; d.onclick = z => { z.stopPropagation(); d.remove(); dars(a.ds); }; m.e.append(d); m.tk = a.ds; } if (a.ek && !m.vt) m.b?.bajar?.('stol'); idle();
 }
 
 /* ================= 8. Jim turganda: imzo, kofe, buyruq, yurish ================= */
