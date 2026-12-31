@@ -11,6 +11,10 @@ const FEM = ['f', 'q', 'w'], isF = q => q?.g === 'f' || !q?.g && +q?.av > 139 &&
 
 /* ================= 1. Ovoz ================= */
 let AC = null, cur = null, busy = 0; const packs = new Map(), decs = new Map(), ctx = () => { AC ||= new AudioContext(); if (AC.state !== 'running') AC.resume().catch(() => { }); return AC; };
+/* 2.5: WebView'da ovoz bloklanmasligi uchun — har teginishda AudioContext ochiladi (jim qolish muammosiga qarshi) */
+const unlockAudio = () => { try { const c = ctx(); const b = c.createBuffer(1, 1, 22050), s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0); } catch { } };
+['pointerdown', 'touchend', 'click'].forEach(e => addEventListener(e, unlockAudio, true));
+document.addEventListener('visibilitychange', () => { if (!document.hidden && AC) AC.resume().catch(() => { }); });
 const flat = (o, p) => { let n = 0; const m = {}; for (const k in o) { m[k] = n; n += o[k].length; } return m; }; let gI = null, sI = null; const gIx = k => (gI ||= flat(GAPS))[k], sIx = k => (sI ||= flat(SUH))[k];
 async function pack(l, v, p) {
   const u = `${base()}ovoz/${l}${v}/${p}.bin`; if (packs.has(u)) return packs.get(u); const q = (async () => { let c = null; try { c = await caches.open('go108-gap'); const h = await c.match(u); if (h) return h.arrayBuffer(); } catch { } const r = await fetch(u); if (!r.ok) throw Error(r.status); c?.put(u, r.clone()).catch(() => { }); return r.arrayBuffer(); })().then(b => { const d = new DataView(b), n = d.getUint32(0, true), o = []; let s = 4 + n * 4; for (let i = 0; i < n; i++) { const z = d.getUint32(4 + i * 4, true); o.push([s, z]); s += z; } return { b, o }; });
@@ -27,7 +31,7 @@ async function play(L, { rate = 1, on, gap = .06 } = {}) {
 function stop() { self.UZAI?.jim(); for (const s of cur?.s || []) try { s.stop(); } catch { } cur = null; }
 /* telefonning oʻz ovozi: oʻzbekcha boʻlmasa, turkcha ovozga moslab beriladi */
 const trk = s => s.toLowerCase().replace(/[ʻʼ‘’'`]/g, "'").replace(/o'/g, 'ö').replace(/g'/g, 'ğ').replace(/sh/g, 'ş').replace(/ch/g, 'ç').replace(/yo/g, 'yo').replace(/q/g, 'k').replace(/x/g, 'h').replace(/w/g, 'v').replace(/i/g, 'i').replace(/'/g, '');
-let ttsV = null; async function ttsOk() { const l = S.set.lang; if (G8?.ttsHas) { try { const r = await G8.ttsHas({ l: l === 'uz' ? 'uz,tr' : l }); return r?.l ? { n: r.l } : null; } catch { } } const V = self.speechSynthesis?.getVoices?.() || [], f = q => V.find(v => v.lang.toLowerCase().startsWith(q)); const v = f(l) || l === 'uz' && f('tr'); return v ? { v } : null; }
+let ttsV = null; async function ttsOk() { const l = S.set.lang; if (G8?.ttsHas) { try { const r = await G8.ttsHas({ l: l === 'uz' ? 'uz,tr,ru' : l }); if (r?.l) return { n: r.l }; } catch { } } const V = self.speechSynthesis?.getVoices?.() || [], f = q => V.find(v => v.lang.toLowerCase().startsWith(q)); const v = f(l) || (l === 'uz' && (f('tr') || f('ru') || f('en'))) || V[0]; return v ? { v } : null; }
 async function tts(x, w, on, kay) {
   if (self.UZAI?.ovozBor()) try { if (await UZAI.gapir(x, { c: ctx(), g: (CH[w] || CH.jasur)[2], kay, vol: vol() * 1.1, boshlandi: f => { VOICE.hush?.(x.length * 90 + 2500); on?.(null, 0, f); } })) { VOICE.hush?.(350); return true; } } catch (e) { console.warn('gapir', e?.message); }
   const o = await ttsOk(); if (!o) return false; const L = o.n || o.v.lang, tr = S.set.lang === 'uz' && /^tr/i.test(L), y = tr ? trk(x) : x, [, , g, r] = CH[w] || CH.jasur, pitch = (g === 'm' ? .85 : 1.12) * r; VOICE.hush?.(15000); const t0 = performance.now(); on?.(null, 0, () => (performance.now() - t0) / 1000);
