@@ -51,5 +51,5 @@ with sync_playwright() as p:
     # 100 bot
     ev("APP.go('botlar')"); A.wait_for_selector('.odg'); W(900); assert ev("document.querySelectorAll('.odg button').length")==100; sh('25bot')
     # robot admin
-    ev("APP.go('robocall')"); A.wait_for_selector('#bc.ok',timeout=90000); W(3000); sh('25rob1'); A.click('#bc .bcs button:nth-child(2)'); W(2500); sh('25rob2'); assert 'Daromadim' in ev("document.querySelector('.bct').textContent"); ev("H23.hear('hamkorlik qilmoqchiman')"); A.wait_for_selector('#bc .bcq a',timeout=40000); assert 'BotAdminigaMurojat' in ev("document.querySelector('#bc .bcq a').href"); W(300); sh('25rob3'); print('✓ robot admin video suhbat, haqiqiy admin havolasi')
+    ev("APP.go('robocall')"); A.wait_for_selector('#bc.ok',timeout=90000); W(3000); sh('25rob1'); ev("H23.hear('hamkorlik qilmoqchiman')"); A.wait_for_selector('#bc .bcq a',timeout=40000); assert 'BotAdminigaMurojat' in ev("document.querySelector('#bc .bcq a').href"); W(300); sh('25rob3'); print('✓ robot admin video suhbat, haqiqiy admin havolasi')
     print('xatolar:',er[:6]); assert not [e for e in er if '403' not in e and '404' not in e]

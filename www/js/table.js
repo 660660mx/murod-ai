@@ -90,12 +90,12 @@ const on2 = () => D?.on && inCl(), video = u => $(`#vbg video[data-u="${u}"]`) |
 function start(c) { if (D) D.stop(); say = []; unread = 0; D = new Local({ ...c }); framed = ''; up = null; busy = false; $('#game').hidden = false; D.go(); }
 function resume(sv) { say = []; unread = 0; D = new Local(sv.cfg, sv); framed = ''; $('#game').hidden = false; D.go(); }
 function enter(id, eye) { if (id !== 'bt' && !NET.ok && !NET.has) return APP.toast(t('noServer')); if (D) D.stop(); APP.dlg(); D = new Online(id); D.eye = eye; V = null; framed = ''; up = null; busy = false; $('#game').hidden = false; $('#game').innerHTML = '<div class="spin"></div>'; D.go(); }
-function hide() { clearTimeout(endT); const d = D; D = null; d?.stop(); V = null; framed = ''; $('#game').hidden = true; $('#game').innerHTML = ''; $('#app').classList.remove('modx'); H14.off(); APP.dlg(); APP.home(); }
+function hide() { clearTimeout(endT); greeted = ''; const d = D; D = null; d?.stop(); V = null; framed = ''; $('#game').hidden = true; $('#game').innerHTML = ''; $('#app').classList.remove('modx'); H14.off(); APP.dlg(); APP.home(); }
 const saved = () => { const s = S.game.load(); return s && s.seats ? s : null; };
 function show(n) {
   const first = !V || V.st !== n.st || V.id !== n.id; H20.names(n); V = n; V.at = Date.now(); if (V.wt) V.watch = 1; if (n.v && n.v.turn !== n.me && $('#dlg .su4')) { busy = false; APP.dlg(); } if (!open()) return; if (n.st === 'lobby') { lobby(); return H20.warn(D, V); } if (!n.v) return;
   const key = 'g' + n.me + n.seats.map(x => x.uid || x.name).join(); if (framed !== key) { frame(); framed = key; } if (first && $('#dlg .lob')) APP.dlg();
-  if (n.v.phase === 'play' && $('#dlg .rs')) APP.dlg(); events(); draw(); H20.warn(D, V); if (n.cfg.near) NEAR.done(n); clearTimeout(endT); if (n.v.phase !== 'play') endT = setTimeout(result, first ? 60 : 900);
+  if (n.v.phase === 'play' && $('#dlg .rs')) APP.dlg(); events(); draw(); if (n.v.phase === 'play' && S.set.botsay !== false) greet(); H20.warn(D, V); if (n.cfg.near) NEAR.done(n); clearTimeout(endT); if (n.v.phase !== 'play') endT = setTimeout(result, first ? 60 : 900);
 }
 const bar = x => `<div class="gt"><button class="bk" id="gx" aria-label="${t('leave')}">‹</button><span id="gr">${x}</span><span class="sp"></span><span id="gi"></span></div>`;
 function top() { const e = $('#gi'); if (!e) return; const near = V?.cfg?.near, on = D.on && !V?.wt, r = rtc?.tr || {}; e.innerHTML = `${on ? `${inCl() ? `<button class="ib" data-t="eye" aria-label="${t('eyeT')}">${H14.eye}</button><button class="ib end" data-t="hang" aria-label="${t('hangB')}">${C.ln('phone')}</button><button class="ib ${LOUD.on ? 'ac' : 'off'}" data-t="lsp" aria-label="${t('lsp')}">${C.ln('loud')}</button>` : ''}${near ? '<!--' : ''}<button class="ib ${r.audio ? 'ac' : inCl() ? 'off' : ''}" data-t="mic" aria-label="${t('mic')}">${C.ln('mic')}</button><button class="ib ${r.video ? 'ac' : inCl() ? 'off' : ''}" data-t="cam" aria-label="${t('cam')}">${C.ln('cam')}</button>${near ? '-->' : ''}<button class="ib" data-t="chat" aria-label="${t('chat')}">${C.ln('chat')}<i id="un" class="un"></i></button>` : V?.wt ? `<span class="eyn">👁 ${V.wn || 1}</span>` : V?.v && V.seats.some(x => x.bot) ? `<button class="ib" data-t="bc" aria-label="${t('bcT')}">${C.ln('cam')}</button><button class="ib" data-t="chat" aria-label="${t('chat')}">${C.ln('chat')}<i id="un" class="un"></i></button>` : ''}<button class="ib ${MUSIC.on ? 'ac' : ''}" data-t="mus" aria-label="${t('music')}">${C.ln('note')}</button>`; e.onclick = z => { const k = z.target.closest('[data-t]')?.dataset.t; if (k === 'mic') media('audio'); if (k === 'cam') media('video'); if (k === 'eye') H14.eyeInfo(); if (k === 'hang') hang(); if (k === 'bc') return H23.callSeat(); if (k === 'lsp') { LOUD.set(!LOUD.on); APP.toast(t(LOUD.on ? 'lspOn' : 'lspOff')); top(); } if (k === 'chat') chat(); if (k === 'mus') MUSIC.open(); }; badge(); }
@@ -148,6 +148,21 @@ function events() {
     else if (e.t === 'time') { if (e.i === i0) { S.sfx('bad'); S.buzz(60); APP.toast(t('timeUp')); } else APP.toast(`${name(e.i)}: ${t('timeUp').split(',')[0]}`); }
     else if (e.t === 'say') { S.sfx('say'); bubble({ i: e.i, x: t('say1') }); }
   } V.ev = []; if (v().turn === i0 && v().phase === 'play' && V.last !== i0 && V.seats.length > 2) S.sfx('turn'); V.last = v().turn;
+}
+let greeted = '';
+/* oʻyin boshida botlar oʻyinchini (yoki ikki oʻyinchini) ismi bilan salomlaydi. Ism umumiy profildan (suhbatda aytilgan) olinadi */
+function greet() {
+  const g = v(); if (!g || g.phase !== 'play' || V.wt || V.cfg?.rw || V.cfg?.mis) return;
+  const key = (V.id || framed) + ':' + g.round; if (greeted === key) return; greeted = key;
+  const L = { uz: 0, ru: 1, en: 2 }[S.set.lang] ?? 0, prof = S.get('suh', {}).me || {};
+  const nmOf = i => i === me() ? (prof.ism || S.me.nick || '') : (V.seats[i]?.name || '');
+  const hs = V.seats.map((x, i) => i).filter(i => { const x = V.seats[i]; return i === me() ? !V.wt : (x.uid && !x.bot && x.on && !x.quit); });
+  const names = hs.map(nmOf).filter(n => n && n.length > 1).slice(0, 2); if (!names.length) return;
+  const bi = V.seats.findIndex((x, i) => i !== me() && (x.bot || (x.name && !x.uid))); if (bi < 0) return;
+  const txt = names.length > 1
+    ? [`Xush kelibsiz, ${names[0]} va ${names[1]}! Omad ikkalangizga.`, `Добро пожаловать, ${names[0]} и ${names[1]}! Удачи обоим.`, `Welcome, ${names[0]} and ${names[1]}! Good luck to you both.`][L]
+    : [`Assalomu alaykum, ${names[0]}! Omad tilayman.`, `Здравствуйте, ${names[0]}! Удачи.`, `Hello, ${names[0]}! Good luck.`][L];
+  setTimeout(() => { if (V && open() && v()?.phase === 'play' && greeted === key) bubble({ i: bi, x: txt }); }, 1400);
 }
 function bubble(o) { const e = $('#p' + o.i); if (!e) return; const r = e.getBoundingClientRect(), g = $('#game').getBoundingClientRect(), b = document.createElement('div'); if (o.k === 's') { document.querySelectorAll(`.sfl[data-i="${o.i}"]`).forEach(z => z.remove()); const a = (e.querySelector('.av') || e).getBoundingClientRect(); b.className = 'sfl'; b.dataset.i = o.i; b.innerHTML = C.sticker(o.x); const low = r.top > g.height * .6; b.style.left = low ? '62px' : Math.max(58, Math.min(g.width - 58, a.left - g.left + a.width / 2)) + 'px'; b.style.top = low ? $('#ms').offsetTop + 8 + 'px' : Math.max(66, a.top - g.top + a.height / 2 + 6) + 'px'; $('#game').append(b); setTimeout(() => b.remove(), 6600); return; } b.className = 'bub'; b.textContent = o.k === 'b' ? H20.gap(o.x) : o.x; $('#game').append(b); const low = r.top > g.height * .6; b.style.left = Math.max(6, Math.min(g.width - b.offsetWidth - 6, r.left - g.left + 20)) + 'px'; b.style.top = (low ? r.top - g.top - b.offsetHeight - 6 : r.bottom - g.top + 2) + 'px'; setTimeout(() => b.remove(), 3200); }
 const act = (a, x) => { up = null; D.act(a, x); };
