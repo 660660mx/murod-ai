@@ -27,7 +27,7 @@ export default {
       if (p.startsWith('/t/')) return env.TABLE.get(env.TABLE.idFromName(p.slice(3))).fetch(req);
       if (p === '/tg/hook') { const k = env.TELEGRAM_BOT_TOKEN; if (req.method !== 'POST' || !k || !same(req.headers.get('x-telegram-bot-api-secret-token') || '', await hookKey(k))) return J({ err: 'yoʻq' }, 404); return J(await hub.tgHook(await req.json())); }
       if (p.startsWith('/tg/hook/')) { if (req.method !== 'POST') return J({ err: 'yoʻq' }, 404); const r = await hub.tgHookB(p.slice(9).slice(0, 20), req.headers.get('x-telegram-bot-api-secret-token') || '', await req.json()); return r ? J(r) : J({ err: 'yoʻq' }, 404); }
-      if (p === '/api/media' || p === '/api/store') return hub.fetch(req);
+      if (p === '/api/media' || p === '/api/store' || p === '/api/stt' && req.method === 'POST' || p === '/api/korish' && req.method === 'POST') return hub.fetch(req);
       if (p === '/api/ota') return J(await hub.otaMan((u.searchParams.get('v') || '').slice(0, 20), parseInt(u.searchParams.get('b'), 10) || 0, u.searchParams.get('p') === '1' ? 1 : 0));
       if (p.startsWith('/o/')) { const q = decodeURIComponent(p.slice(3)); try { return await otaServe(hub, q, u.origin); } catch { await new Promise(r => setTimeout(r, 300)); return await otaServe(env.HUB.get(env.HUB.idFromName('hub')), q, u.origin); } }
       if (p === '/api/health') return J({ ok: 1 });
