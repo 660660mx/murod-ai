@@ -97,13 +97,8 @@ let nI = 0; function idle() { const m = me(); if (!live(m)) return; clearTimeout
 
 /* ================= 9. Boshlanish ================= */
 let lP = null; const lib = () => lP ||= new Promise((r, j) => { if (self.OFIS3D) return r(); const s = document.createElement('script'); s.src = base() + 'ofis/ofis3d.js?v=1'; s.onload = r; s.onerror = () => { lP = null; j(Error('ofis')); }; document.head.append(s); });
-/* 2.5: foto-real rejim — 3D oʻyinsimon ofis oʻrniga foydalanuvchi surati (ofis + admin). Ovoz + subtitr + yengil animatsiya */
-const sahna = async cv => {
-  const el = cv.parentElement; if (el && !el.querySelector('.admfoto')) { const d = document.createElement('div'); d.className = 'admfoto'; d.style.backgroundImage = `url(${base()}ofis/admfoto.jpg)`; cv.after(d); }
-  const gapir = on => { try { el && el.classList.toggle('gapir', on); } catch { } };
-  const stub = { ofis: false, foto: true, S: null, T: null, _t: 0, async bajar() { }, ekran() { }, telRasm() { }, ishora() { }, kayfiyat() { }, qara() { }, uzoq() { }, olcham() { }, async kelsin() { return null; }, jim() { gapir(false); }, ayt(o) { gapir(true); clearTimeout(stub._t); stub._t = setTimeout(() => gapir(false), Math.max(1500, (o?.matn?.length || 12) * 72)); }, yop() { try { el?.querySelector('.admfoto')?.remove(); } catch { } } };
-  return stub;
-};
+/* toʻliq 3D ofis sahnasi: ofis, odamlar, admin — hammasi 3D */
+const sahna = async cv => { await lib(); const z = (navigator.deviceMemory || 4) < 4 || (navigator.hardwareConcurrency || 4) < 6; return OFIS3D.ochish(cv, { baza: base(), siqish: z ? .75 : 1, odamlar: z ? 14 : 30 }); };
 /* Telegram tugmasidan ochilganda brauzer ovozga bitta bosish soʻraydi: kiruvchi qoʻngʻiroqdek */
 const uygot = async m => { await wait(250); if (H.ctx().state === 'running') return; await new Promise(r => { const d = document.createElement('div'); d.className = 'bcj'; d.innerHTML = `<button class="btn go">📞 ${t('javB')}</button>`; d.onclick = () => { H.ctx(); d.remove(); r(); }; m.e.append(d); }); };
 async function boshla(m) {
