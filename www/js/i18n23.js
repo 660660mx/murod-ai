@@ -149,5 +149,6 @@ Object.assign(I18N.D, {
   suNe: ['Eshitish hozir ishlamadi. Yozib soʻrang', 'Сейчас не слышу. Напишите вопрос', 'I cannot hear you now. Please type', '지금은 들을 수 없어요. 입력해 주세요', 'Ich höre gerade nicht. Bitte schreiben'],
   suNm: ['Mikrofonga ruxsat berilmadi. Yozib ham soʻrasa boʻladi', 'Нет доступа к микрофону. Можно написать', 'No microphone access. You can type instead', '마이크 권한이 없습니다. 입력해도 됩니다', 'Kein Mikrofonzugriff. Du kannst schreiben'],
   camNo: ['Kameraga ruxsat berilmadi', 'Нет доступа к камере', 'No camera access', '카메라 권한이 없습니다', 'Kein Kamerazugriff'],
-  javB: ['Javob berish', 'Ответить', 'Answer', '받기', 'Annehmen']
+  javB: ['Javob berish', 'Ответить', 'Answer', '받기', 'Annehmen'],
+  uzB: ['Aniq eshitish va tabiiy ovoz', 'Точный слух', 'Accurate hearing', '정확한 음성 인식', 'Genaues Hören']
 });

@@ -27,6 +27,9 @@
 - Telefon raqamini tanlash oynasi: Google Play services Auth 21.4.0 (Android SDK shartlari), faqat APK da
 - 2.3 idora: xona, stol, kompyuter va shahar manzarasi shu loyiha uchun Blender 5.3 (`bpy`) da yasalgan, yorugʻligi Cycles da oldindan hisoblangan, Intel Open Image Denoise (Apache 2.0) bilan tozalangan (`server/jonli/ofis/`)
 - 2.3 robot admin va 12 xodim: Microsoft Rocketbox (MIT), chakka sochi oqartirilgan va siqilgan (`server/jonli/adm.glb`, `server/jonli/x/`), harakatlari ham shundan (`ofis.bin`)
-- 2.3 darslar ovozi: Microsoft neural ovozlari (edge-tts), `scripts/dars_ovoz.py`. Play Market uchun litsenziyasi alohida hal qilinadi
+- 2.3 darslarning ruscha va inglizcha ovozi: Microsoft neural ovozlari (edge-tts), `scripts/dars_ovoz.py`. Play Market uchun litsenziyasi alohida hal qilinadi
 - 2.3 oʻquv telefonidagi Messenjer, Video, Qisqa video, Surat ilovalari shu loyihada chizilgan umumiy koʻrinish, hech bir brend nusxasi emas
 - 2.3 eshitish: telefonning oʻz tanigichi yoki Cloudflare Workers AI dagi Whisper large v3 turbo (MIT)
+- 2.4 eshitish (telefonning oʻzida): tinyasr (github.com/dkaraush/tinyasr, commit c2e03f2, Apache 2.0), oʻzbekcha modeli kotib.ai bilan birga oʻrgatilgan, YODAS v3 (CC BY 3.0) maʼlumotida; Silero VAD (MIT). Ishchi fayl `server/jonli/ai/quloq.js` shu loyiha uchun yozilgan, model Hugging Face dan yuklanadi va belgisi tekshiriladi
+- 2.4 oʻzbekcha tabiiy ovoz va darslar ovozi: Gapiring by Gapi (https://gapi.uz), an adaptation of Kyutai Pocket TTS (https://huggingface.co/kyutai/pocket-tts), modeli CC BY 4.0, kodi MIT (npm gapiring 0.2.0); ONNX Runtime Web 1.31.1 (MIT). `scripts/dars_gap.py`, `server/jonli/ai/gapir.js`
+- 2.4 gʻoya manbasi: github.com/To-Rex/MySite (kodida litsenziya yoʻq, undan kod olinmagan): bir gapni bir necha xil aytib, eng bir tekisini tanlash, oldindan zaxira yigʻib boshlash
