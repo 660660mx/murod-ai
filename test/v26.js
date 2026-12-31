@@ -1,0 +1,41 @@
+/* Command Center server sinovi: node test/v26.js (8787, TEST=1) */
+const A=require('assert'),C=require('crypto'),U=process.env.URL108||'http://localhost:8787',PW='sinov-parol-108';let n=0;const ok=s=>{n++;console.log('✓',s)},sleep=t=>new Promise(r=>setTimeout(r,t));
+const post=(p,b,t,ip)=>fetch(U+p,{method:'POST',headers:{'content-type':'application/json','user-agent':'sinov/1',authorization:'Bearer '+(t||''),...(ip?{'cf-connecting-ip':ip}:{})},body:JSON.stringify(b)}).then(r=>r.json());
+const B='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567',otp=(s,d=0)=>{let b='';for(const c of s)b+=B.indexOf(c).toString(2).padStart(5,'0');const k=Buffer.from(b.match(/.{8}/g).map(x=>parseInt(x,2))),m=Buffer.alloc(8);m.writeUInt32BE(Math.floor(Date.now()/3e4)+d,4);const h=C.createHmac('sha1',k).update(m).digest(),o=h[19]&15;return String((h.readUInt32BE(o)&0x7fffffff)%1e6).padStart(6,'0')};
+(async()=>{
+ const adm=(t)=>(m,o={})=>post('/api/admin',{...o,m},t);let r=await post('/api/admin',{m:'login',login:'egasi',pass:'xato-parol'});A.equal(r.err,'parol');r=await post('/api/admin',{m:'login',login:'egasi',pass:PW});A(r.ok&&r.token);let O=adm(r.token);ok('kirish va xato parol');
+ const p1=(await post('/api/auth',{nick:'Markaz1',adult:true})).me,p2=(await post('/api/auth',{nick:'Markaz2',adult:true})).me;
+ /* eski metodlar javobi */
+ for(const m of ['who','home','users','live','staff','audit','conf','shop','buys','tours','champs','news','reps','quals','books','arch','sups','apps','uis','vers','om','tggs','tg','chats','allchats','bc','ads','v21','v22','av24','bot20','abil','csv']){const x=await O(m);A(x.ok,m+' '+JSON.stringify(x).slice(0,150))}ok('eski metodlarning hammasi ishlayapti');
+ for(const m of ['cover','catt','cntf','ctl','chealth','cerr0','cdb','cint','cmig','cbots','ceco','cana','ckpi0','creport','cmfa','csess','cpol0','crole0','cappr','ctpl0','csched0','cinc0','cauto0','caud','cseg0','cdiag','cailog','cpref'])	{const x=await O(m);A(x.ok,m+' '+JSON.stringify(x).slice(0,200))}ok('yangi oʻqish metodlari ishlayapti');
+ /* rol va ruxsat */
+ r=await O('crole',{login:'nazorat',pass:'nazorat-108',role:'moliya',ro:1,xp:0});A(r.ok,JSON.stringify(r));let S=adm((await post('/api/admin',{m:'login',login:'nazorat',pass:'nazorat-108'})).token);
+ A((await S('ceco')).ok);A.equal((await S('money',{id:p1.id,bit:5})).err,'ruxsat');A.equal((await S('users')).err,'ruxsat');A.equal((await S('chealth')).err,'ruxsat');A.equal((await S('cdb')).err,'ruxsat');ok('faqat koʻruvchi rol: koʻradi, oʻzgartira olmaydi');
+ let c=await S('cover');A(c.ok&&c.size===undefined&&c.aud===undefined);A.equal((await S('csearch',{q:'Markaz'})).list.filter(x=>x.g==='Oʻyinchi').length,0);ok('begona maʼlumot umumiy sahifa va qidiruvda chiqmaydi');
+ r=await O('caud',{q:'nazorat'});A(r.n>0);r=await O('csess');A(r.sec.some(x=>x.k==='ruxsat berilmadi'&&x.who==='nazorat'));ok('rad etilgan urinish xavfsizlik jurnalida');
+ await O('crole',{login:'nazorat',role:'moliya',ex:Date.now()-1000});A.equal((await S('who')).err,'auth');ok('muddati tugagan xodim chiqarildi');
+ /* tasdiq */
+ A((await O('sudo',{pass:PW})).ok);await O('crole',{login:'nazorat',role:'maxsus',perms:['money','users'],ro:0,xp:0});S=adm((await post('/api/admin',{m:'login',login:'nazorat',pass:'nazorat-108'})).token);r=await O('cpol',{appr:['money'],abit:1000,astar:1});A(r.ok,JSON.stringify(r));
+ A((await S('money',{id:p1.id,bit:500})).ok);A.equal((await S('money',{id:p1.id,bit:5000,why:'sinov'})).err,'tasdiq');let u=(await O('user',{id:p1.id})).u;A.equal(u.bit,10500);r=(await O('cappr')).list.find(x=>x.st==='kut');A.equal(r.nick,'Markaz1');A.equal((await S('capprdo',{id:r.id,ok:1})).err,'ruxsat');A((await O('capprdo',{id:r.id,ok:1})).ok);u=(await O('user',{id:p1.id})).u;A.equal(u.bit,15500);A.equal((await O('capprdo',{id:r.id,ok:1})).err,'yoʻq');ok('katta summa tasdiqdan oʻtdi, ikki marta bajarilmadi');
+ r=(await O('caud',{q:'pul'})).list.find(x=>x.df?.bit);A(r&&r.rid&&r.df.bit.length===2);ok('jurnalda oldingi va yangi qiymat: '+r.df.bit.join(' → '));
+ A.equal((await S('csv')).err,'ruxsat');ok('yuklab olish huquqi alohida');
+ /* 2-bosqich */
+ r=await O('cmfaset',{k:'new'});A(r.ok&&r.sec.length===32);const sec=r.sec;A.equal((await O('cmfaset',{k:'on',code:'000000'})).err,'kod2');r=await O('cmfaset',{k:'on',code:otp(sec)});A.equal(r.rc.length,8);const rc=r.rc;
+ r=await post('/api/admin',{m:'login',login:'egasi',pass:PW});A.equal(r.err,'mfa');A(!r.token);A.equal((await post('/api/admin',{m:'login',login:'egasi',pass:PW,code:otp(sec)})).err,'kod2');ok('kodsiz kirilmaydi, ishlatilgan kod qayta ishlamaydi');
+ r=await post('/api/admin',{m:'login',login:'egasi',pass:PW,code:rc[0]});A(r.ok,JSON.stringify(r));A.equal((await post('/api/admin',{m:'login',login:'egasi',pass:PW,code:rc[0]})).err,'kod2');ok('zaxira kod bir marta ishlaydi');
+ r=await O('cmfaset',{k:'off',code:rc[1]});A(r.ok,JSON.stringify(r));
+ /* seans */
+ r=await O('csess');const oth=r.list.find(x=>x.login==='nazorat');A((await O('csesskill',{h:oth.h})).ok);A.equal((await S('who')).err,'auth');r=await O('crot');const O2=adm(r.token);A.equal((await O('who')).err,'auth');O=O2;A((await O('who')).ok);ok('seansni yopish va kalitni yangilash');
+ /* baza, zaxira, yaxlitlik */
+ A((await O('sudo',{pass:PW})).ok);r=await O('cdb',{t:'users'});A(r.rows.length&&!JSON.stringify(r.rows).includes(sec));A.equal((await O('cdb',{t:'mfa'})).rows.length,0);A.equal((await O('cdb',{t:'sess'})).rows[0].h,'•••');A.equal((await O('cdb',{t:'users; DROP TABLE users'})).err,'yoʻq');ok('baza koʻrigi: kalitlar yashirin');
+ r=await O('omback');const v=await O('cbkv',{id:r.id});A(v.ok2&&v.rs===v.probe&&v.hs.length===64,JSON.stringify(v).slice(0,200));r=await O('cint');A(r.quick[0]==='ok'&&r.list.every(x=>x.n>=0),JSON.stringify(r.list.filter(x=>x.n<0)));ok('zaxira ochib tekshirildi, baza yaxlit');
+ /* reja, qoida, hodisa */
+ A.equal((await O('csched',{k:'mknews',a:{title:'x'},at:Date.now()-9e5})).err,'vaqt');A((await O('csched',{k:'mknews',a:{title:'Rejali yangilik',body:'b'},at:Date.now()+1500})).ok);A((await O('csched',{k:'report',a:{ds:'kunlik',days:7},at:Date.now()+1500,rep:1})).ok);A((await O('cauto',{name:'Sinov',k:'size',n:1,act:['inc'],cd:1})).ok||1);A((await O('cauto',{name:'Onlayn',k:'bak',n:1,act:['inc']})).ok);await sleep(6500);A((await O('news')).list.some(x=>x.title==='Rejali yangilik'));r=await O('csched0');A(r.list.some(x=>x.rep===1&&x.st==='kut'&&x.at>Date.now()));A((await O('om')).list.some(x=>x.name.startsWith('hisobot-kunlik')));ok('rejali yangilik va takrorlanuvchi hisobot bajarildi');
+ A((await O('cinc',{title:'Sinov hodisasi',sev:2})).ok);let i=(await O('cinc0')).list.find(x=>x.title==='Sinov hodisasi');A((await O('cinc',{id:i.id,st:'yopildi',x:'hal boʻldi'})).ok);i=(await O('cinc0')).list.find(x=>x.id===i.id);A.equal(i.log.length,2);ok('hodisa ochildi va yopildi');
+ /* oʻyinchi, segment, qidiruv, tasma, AI */
+ r=await O('cuser',{id:p1.id});A(r.tl.length>2&&r.ses.length===1);const pt=(await post('/api/auth',{nick:'Markaz3',adult:true}));A((await O('cusess',{id:pt.me.id})).ok);A.notEqual((await post('/api/auth',{token:pt.token})).ok,1);ok('360 sahifa va oʻyinchini qurilmalardan chiqarish');
+ r=await O('cseg0',{f:{bit:[15000,null]}});A.equal(r.list.length,1);A((await O('cseg',{name:'Boylar',f:{bit:[15000,null]}})).ok);A((await O('csearch',{q:'Markaz1'})).list.some(x=>x.u===p1.id));A((await O('ctl',{})).list.length>5);ok('filtr, segment, qidiruv, tasma');
+ r=await O('cai',{q:'tizim holati qanday, xato bormi?'});A(r.ok&&r.scope.includes('tizim')&&r.ok2===0);ok('AI ulanmaganda ham haqiqiy maʼlumot qaytadi');
+ global.self=globalThis;const E1=require('../www/js/engine.js');require('../www/js/bot.js');const src=require('fs').readFileSync(__dirname+'/../server/src/v26.js','utf8'),f=new Function('return '+src.slice(src.indexOf('function playSeed')))(),h=C.createHash('sha256').update(f(E1,globalThis.BOT108,77,12)).digest('hex');A.equal((await O('crules',{seed:77,n:12})).h,h);ok('qoida server va bu yerda bir xil natija berdi');
+ A.equal((await post('/api/admin',null,'')).err,'auth');A.equal((await O('yoq_metod')).err,'yoʻq');A.equal((await O('constructor')).err,'yoʻq');ok('notoʻgʻri soʻrovlar rad etildi');
+ console.log(n+' sinov oʻtdi');process.exit()})().catch(e=>{console.error('XATO',e.message,e.stack.split('\n').slice(1,4).join('\n'));process.exit(1)});

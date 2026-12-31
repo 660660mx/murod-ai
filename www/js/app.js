@@ -131,7 +131,7 @@ N.on('up', () => { const c = S.get('ver', 0); if (N.conf.last > (GO108.build || 
 N.on('me', () => { const m = N.me; if (m) { const o = S.me; o.nick = m.nick; if (/^\d+$/.test(m.av)) o.av = +m.av; S.save(); } if (page === 'home' && !TABLE.open) go('home', true); });
 /* ---- push-bildirishnoma ---- */
 async function push(ask) { const P = PL.PushNotifications; if (!native || !GO108.push || !P || !N.ok) return; if (!S.set.notif) { N.do('pushtok', { tok: '' }); return P.unregister?.().catch(() => { }); } try { let r = await P.checkPermissions(); if (r.receive !== 'granted' && (ask || !S.get('pask', 0))) { S.put('pask', 1); r = await P.requestPermissions(); } if (r.receive !== 'granted') { if (ask) APP.toast(t('noNotif')); return; } await P.createChannel({ id: 'go108', name: '108 (101) Card club', importance: 4 }); await P.createChannel({ id: 'call', name: t('call'), importance: 5, vibration: true }); await P.register(); } catch (e) { console.warn('push', e); } }
-PL.PushNotifications?.addListener?.('registration', e => N.do('pushtok', { tok: e.value })); PL.PushNotifications?.addListener?.('pushNotificationActionPerformed', e => { const g = e.notification?.data?.go || ''; if (g.startsWith('j:') || g.startsWith('t:')) { S.put(g[0] === 'j' ? 'j' : 'tc', g.slice(2)); if (N.ok) deep(); } else if (g) { S.put('pgo', g); opened(); } });
+PL.PushNotifications?.addListener?.('registration', e => N.do('pushtok', { tok: e.value })); PL.PushNotifications?.addListener?.('pushNotificationActionPerformed', e => { const g = e.notification?.data?.go || '', pc = +e.notification?.data?.c || 0; if (pc) { if (N.ok) N.do('pgop', { c: pc }); else { S.put('pgc', pc); N.on('up', () => { const c = S.get('pgc', 0); if (c) { S.put('pgc', 0); N.do('pgop', { c }); } }); } } if (g.startsWith('j:') || g.startsWith('t:')) { S.put(g[0] === 'j' ? 'j' : 'tc', g.slice(2)); if (N.ok) deep(); } else if (g) { S.put('pgo', g); opened(); } });
 function opened() { const g = S.get('pgo', ''); if (!g || !N.ok || TABLE.open) return; S.put('pgo', ''); if (g.startsWith('chat-')) N.do('msgs', { id: g.slice(5) }).then(r => SOC.openChat(g.slice(5), r.name || '')); else if (['friends', 'news', 'home', 'dev', 'tours', 'champs', 'sup', 'leader', 'rules', 'gifts', 'robocall', 'robo', 'avatars', 'phone', 'pul', 'earn', 'live', 'mis', 'items', 'sponsors', 'mktour', 'inst'].includes(g)) go(g); }
 setInterval(() => { if (page === 'open' && !TABLE.open && !document.hidden && N.ok) go('open', true); }, 5000);
 /* Android 12: sahifa tizim qatorlari ostiga kirmagan boʻlsa, ular uchun joy ikki marta ajratilmasin */
@@ -145,11 +145,11 @@ function bootYukla() {
     yukSoraldi = true;
     const L = ({ uz: 0, ru: 1 }[S.set.lang] ?? 2), W = (a, b, c) => [a, b, c][L];
     setTimeout(() => {
-      if (!$('#dlg').hidden || page === 'hello' || !S.me.ok) { yukSoraldi = false; return; }
+      if (!$('#dlg').hidden || page === 'hello' || !S.me.ok || TABLE.open || SOC.inCall || self.UIX?.due()) { yukSoraldi = false; return; }
       APP.dlg(`<div class="pf"><h2>🎙 ${W('Tabiiy ovoz va oflayn til', 'Живой голос и офлайн', 'Natural voice & offline')}</h2><p>${W('Robot admin va botlar tabiiy ovozda gapirishi va internetsiz ishlashi uchun 3 til va ovoz bir marta yuklab olinadi. Wi-Fi tavsiya etiladi.', 'Чтобы робот-админ и боты говорили живым голосом и работали офлайн, один раз загружаются 3 языка и голос. Лучше по Wi-Fi.', 'So the robot admin and bots speak in a natural voice and work offline, 3 languages and the voice download once. Wi-Fi recommended.')} (~190 MB)</p></div><button class="btn go" data-yuk>⬇ ${W('Hammasini yuklash', 'Загрузить всё', 'Download all')}</button><button class="btn gh" data-x>${W('Keyinroq', 'Позже', 'Later')}</button>`, e => { const b = e.target.closest('button'); if (!b) return; APP.dlg(); if ('yuk' in b.dataset) UZAI.yuklaBari(); });
     }, 2500);
   } catch { }
 }
-APP.bootYukla = bootYukla;
+APP.bootYukla = bootYukla; APP.yukQayta = () => { yukSoraldi = false; };
 deep(); go('home'); if (S.me.ok && N.has && !TGW.hand) N.start(); bootYukla();
 })();

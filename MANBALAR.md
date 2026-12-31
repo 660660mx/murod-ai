@@ -34,3 +34,12 @@
 - 2.4 oʻzbekcha tabiiy ovoz va darslar ovozi: Gapiring by Gapi (https://gapi.uz), an adaptation of Kyutai Pocket TTS (https://huggingface.co/kyutai/pocket-tts), modeli CC BY 4.0, kodi MIT (npm gapiring 0.2.0); ONNX Runtime Web 1.31.1 (MIT). `scripts/dars_gap.py`, `server/jonli/ai/gapir.js`
 - 2.4 gʻoya manbasi: github.com/To-Rex/MySite (kodida litsenziya yoʻq, undan kod olinmagan): bir gapni bir necha xil aytib, eng bir tekisini tanlash, oldindan zaxira yigʻib boshlash
 - 2.4 fazoviy (3D) ovoz: brauzerning oʻz Web Audio HRTF panneri (PannerNode) — idora shovqini atrofda, choʻntakdagi telefon pastdan va boʻgʻiq. Yuklanadigan fayl yoʻq, `www/js/fazo.js` shu loyiha uchun yozilgan. Chuqurroq 3D ovoz uchun spatial-sound-3d skili ham bor
+
+
+## Admin panel kutubxonalari (admin/lib, oʻzgartirilmagan)
+| Loyiha | Versiya | Litsenziya | Nima uchun |
+|---|---|---|---|
+| apache/echarts | 6.1.0 | Apache-2.0 | statistika chizmalari |
+| SortableJS/Sortable | 1.15.7 | MIT | bloklarni surish |
+| kazuhikoarase/qrcode-generator | 2.0.4 | MIT | 2-bosqich QR kodi |
+| catamphetamine/write-excel-file | 4.1.24 | MIT | Excel fayl |

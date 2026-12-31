@@ -20,7 +20,7 @@ const N = self.NET = {
   table: (id, q = '') => new WebSocket(`${N.base.replace(/^http/, 'ws')}/t/${id}?k=${N.token}${q}`), link: id => `${N.base}/j/${id}${N.me ? '?ref=' + N.me.id : ''}`, off() { dead = true; ws?.close(); }
 };
 function open() {
-  clearTimeout(tm); if (ws) { ws.onclose = null; ws.close(); } ws = new WebSocket(`${N.base.replace(/^http/, 'ws')}/ws?k=${N.token}`);
+  clearTimeout(tm); if (ws) { ws.onclose = null; ws.close(); } ws = new WebSocket(`${N.base.replace(/^http/, 'ws')}/ws?k=${N.token}&p=${self.TGW?.on ? 'tg' : self.Capacitor?.isNativePlatform?.() ? 'apk' : matchMedia('(display-mode:standalone)').matches || navigator.standalone ? 'pwa' : 'web'}`);
   ws.onmessage = e => { const d = JSON.parse(e.data); if (d.r && !d.e) { const f = q.get(d.r); q.delete(d.r); return f?.(d); } if (d.e === 'p') return; if (d.e === 'hi') { N.ok = true; wait = 0; N.conf = d.conf; N.unread = d.unread; N.setMe(d.me); N.fire('up'); if (d.warns?.length) N.fire('warns', { list: d.warns }); if (d.req?.length) N.fire('reqs', { list: d.req }); if (d.sup) N.fire('sup', { n: d.sup }); clearInterval(pg); pg = setInterval(() => { try { ws.send('p'); } catch { } }, 40000); return; } if (d.e === 'bye') { S.put('token', ''); return; } if (d.e === 'me') return N.setMe(d.me); N.fire(d.e, d); };
   ws.onclose = e => { const was = N.ok; N.ok = false; clearInterval(pg); for (const f of q.values()) f({ err: 'net' }); q.clear(); if (was) N.fire('down'); if (e.code === 4003 || dead) return; retry(); };
 }

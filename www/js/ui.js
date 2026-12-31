@@ -9,7 +9,9 @@ const SEL = { quick: '#qk', rank: '.rkh', music: '[data-t=mus]', voice: '#vcm,.v
 function css() { let e = $('#uics'); if (!e) { e = document.createElement('style'); e.id = 'uics'; document.head.append(e); } const c = U.css || {}; e.textContent = (U.hide || []).map(k => `${SEL[k] || `#view [data-go="${k}"],#nav [data-go="${k}"]`}{display:none!important}`).join('') + (c.acc ? `:root{--red:${c.acc}!important;--ont:${lum(c.acc) > .55 ? '#1c1005' : '#fff'}!important}` : '') + (c.felt ? `:root{--felt:${c.felt}!important;--deep:color-mix(in srgb,${c.felt} 72%,#000)!important}` : '') + (c.bg ? `#view{background:linear-gradient(#0009,#0009),url(${src(c.bg)}) center/cover fixed!important}` : ''); }
 const lum = h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255); return .3 * r + .59 * g + .11 * b; };
 /* eʼlon oynasi: oʻyin va qoʻngʻiroq paytida chiqmaydi */
-function pop() { const p = U.pop; if (!p || TABLE.open || SOC.inCall || APP.page !== 'home' || !$('#dlg').hidden) return; const k = 'pop.' + p.id, last = S.get(k, 0), d = new Date().toDateString(); if (p.f === 'once' ? last : p.f === 'day' ? last === d : pop.on === p.id) return; pop.on = p.id; S.put(k, d); APP.dlg(`<div class="pf up0">${p.img ? `<img src="${src(p.img)}" alt="">` : ''}<h2>${esc(p.t)}</h2>${p.x ? `<p style="white-space:pre-wrap">${esc(p.x)}</p>` : ''}</div>${p.go ? `<button class="btn go" data-y>${esc(p.b || t('open'))}</button>` : ''}<button class="btn gh" data-x>${t('close')}</button>`, e => { const b = e.target.closest('button'); if (!b) return; APP.dlg(); if ('y' in b.dataset) go(p.go); }); }
+const due = () => { const p = U.pop; if (!p || TABLE.open || SOC.inCall || APP.page !== 'home') return null; const last = S.get('pop.' + p.id, 0); return (p.f === 'once' ? last : p.f === 'day' ? last === new Date().toDateString() : pop.on === p.id) ? null : p; };
+/* ovoz yuklash taklifi eʼlonni toʻsmaydi: eʼlon birinchi, taklif undan keyin qaytadi. Boshqa oyna ochiq boʻlsa, u yopilishi kutiladi */
+function pop() { const p = due(), D = $('#dlg'); if (!p) return; if (!D.hidden) { if (!D.querySelector('[data-yuk]')) return; APP.yukQayta?.(); } const k = 'pop.' + p.id, d = new Date().toDateString(); pop.on = p.id; S.put(k, d); APP.dlg(`<div class="pf up0">${p.img ? `<img src="${src(p.img)}" alt="">` : ''}<h2>${esc(p.t)}</h2>${p.x ? `<p style="white-space:pre-wrap">${esc(p.x)}</p>` : ''}</div>${p.go ? `<button class="btn go" data-y>${esc(p.b || t('open'))}</button>` : ''}<button class="btn gh" data-x>${t('close')}</button>`, e => { const b = e.target.closest('button'); if (!b) return; APP.dlg(); if ('y' in b.dataset) go(p.go); }); }
 const card = () => { const c = U.card; return c ? `<button class="mstl uc0" ${c.go ? 'data-uc' : 'disabled'}>${c.img ? `<img src="${src(c.img)}" alt="">` : C.icon('news')}<span><b class="ds">${esc(c.t)}</b>${c.x ? `<small>${esc(c.x)}</small>` : ''}</span></button>` : ''; };
 /* bosh sahifadagi tugmalar qatori: standart roʻyxat yoki admin tuzgani */
 const DEF = ['bot', 'g', 'c', 'inv', 'adm', 'rob'].map(k => ({ k, on: 1 }));
@@ -21,7 +23,8 @@ function strip() {
 }
 function set(u) { const x = JSON.stringify(u || {}); if (x === JSON.stringify(U)) return; U = u || {}; S.put('ui', U); texts(U.txt); css(); if (!TABLE.open && S.me.ok && ['home', 'settings', 'quick'].includes(APP.page)) APP.load(); else APP.nav(); }
 document.addEventListener('click', e => { const b = e.target.closest('[data-ux],[data-uc]'); if (!b) return; e.stopPropagation(); go(b.dataset.ux || U.card?.go); }, true);
-self.UIX = { strip, card, get U() { return U; } };
+new MutationObserver(() => { if ($('#dlg').hidden) setTimeout(() => { if (!$('#dlg').hidden) return; pop(); if ($('#dlg').hidden) APP.bootYukla?.(); }, 400); }).observe($('#dlg'), { attributes: true, attributeFilter: ['hidden'] });
+self.UIX = { strip, card, due, get U() { return U; } };
 N.on('up', () => { set(N.conf.ui); setTimeout(pop, 1500); }); N.on('conf', d => { N.conf = d.conf; set(d.conf.ui); setTimeout(pop, 600); }); setInterval(pop, 20000);
 set(S.get('ui', {}));
 })();

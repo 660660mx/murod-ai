@@ -18,6 +18,9 @@ import { v23Install } from './v23.js';
 import { v22Install, v22Schema } from './v22.js';
 import { v24Install, v24Schema } from './v24.js';
 import { v25Install, v25Schema } from './v25.js';
+import { v26Install, v26Schema } from './v26.js';
+import { v27Install, v27Schema } from './v27.js';
+import { v28Install, v28Schema } from './v28.js';
 import { otaInstall, otaSchema } from './ota.js';
 import { uiInstall, uiSchema } from './ui.js';
 import { omInstall, omSchema } from './ombor.js';
@@ -58,7 +61,7 @@ export class Hub extends DurableObject {
       CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);`);
       for (const x of ["users ADD COLUMN mis INT DEFAULT 0", "users ADD COLUMN lim TEXT DEFAULT '{}'", 'msgs ADD COLUMN ex INT DEFAULT 0', "msgs ADD COLUMN re TEXT DEFAULT ''", "rep ADD COLUMN med TEXT DEFAULT ''", "rep ADD COLUMN ctx TEXT DEFAULT ''", 'users ADD COLUMN refp INT DEFAULT 0', 'users ADD COLUMN avn INT DEFAULT 0', 'users ADD COLUMN refj INT DEFAULT 0']) try { ctx.storage.sql.exec('ALTER TABLE ' + x); } catch { }
       ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS warns(id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, x TEXT, by TEXT, t INT, seen INT DEFAULT 0); CREATE INDEX IF NOT EXISTS ms2 ON msgs(ex) WHERE ex>0;');
-      schema(ctx.storage.sql); tgSchema(ctx.storage.sql); v15Schema(ctx.storage.sql); v16Schema(ctx.storage.sql); tggSchema(ctx.storage.sql); v17Schema(ctx.storage.sql); v20Schema(ctx.storage.sql); v21Schema(ctx.storage.sql); v22Schema(ctx.storage.sql); v25Schema(ctx.storage.sql); otaSchema(ctx.storage.sql); uiSchema(ctx.storage.sql); tg20Schema(ctx.storage.sql); omSchema(ctx.storage.sql); v24Schema(ctx.storage.sql); const cl = this.kv('calls', []); if (cl.length) this.calls = new Map(cl.map(([c, s]) => [c, new Set(s)]));
+      schema(ctx.storage.sql); tgSchema(ctx.storage.sql); v15Schema(ctx.storage.sql); v16Schema(ctx.storage.sql); tggSchema(ctx.storage.sql); v17Schema(ctx.storage.sql); v20Schema(ctx.storage.sql); v21Schema(ctx.storage.sql); v22Schema(ctx.storage.sql); v25Schema(ctx.storage.sql); otaSchema(ctx.storage.sql); uiSchema(ctx.storage.sql); tg20Schema(ctx.storage.sql); omSchema(ctx.storage.sql); v24Schema(ctx.storage.sql); v26Schema(ctx.storage.sql); v27Schema(ctx.storage.sql); v28Schema(ctx.storage.sql); const cl = this.kv('calls', []); if (cl.length) this.calls = new Map(cl.map(([c, s]) => [c, new Set(s)]));
       const r = await ctx.storage.get('rooms'); if (r) this.rooms = new Map(r);
       if (!await ctx.storage.getAlarm()) await ctx.storage.setAlarm(Date.now() + 6 * 36e5);
     });
@@ -68,7 +71,7 @@ export class Hub extends DurableObject {
   limit(k, n, ms) { const t = Date.now(); let a = this.rate.get(k); if (!a || a.t < t) { if (this.rate.size > 20000) this.rate.clear(); a = { n: 0, t: t + ms }; this.rate.set(k, a); } if (++a.n > n) E('slow'); }
   async alarm() {
     const t = Date.now(); if (this.one('SELECT 1 x FROM pq LIMIT 1')) await this.drain();
-    this.purge(); await this.omTick().catch(e => console.error('ombor', String(e?.err || e?.message || e).slice(0, 200))); const tx = Math.min(this.uiTick(), this.exTours(), this.cTick(), await this.tgRemind().catch(() => t + 36e5)); if (t - this.kv('clean', 0) > 6 * 36e5) { this.setkv('clean', t); this.q('DELETE FROM media WHERE keep=0 AND t<?', t - 30 * DAY); this.q("DELETE FROM media WHERE uid='dalil' AND t<?", t - 180 * DAY); this.q('DELETE FROM rep WHERE t<?', t - 180 * DAY); this.q('DELETE FROM sess WHERE t<?', t - SESS); this.q("DELETE FROM tours WHERE t<? AND st='done'", t - 14 * DAY); this.q('DELETE FROM audit WHERE t<?', t - 365 * DAY); await this.playSync().catch(e => console.error('play', e)); await this.tgUp().catch(e => console.error('tg', e)); this.q('DELETE FROM tgc WHERE t<?', t - 36e5); }
+    this.purge(); await this.omTick().catch(e => console.error('ombor', String(e?.err || e?.message || e).slice(0, 200))); const tx = Math.min(this.uiTick(), this.exTours(), this.cTick(), await this.tgRemind().catch(() => t + 36e5)); if (t - this.kv('clean', 0) > 6 * 36e5) { this.setkv('clean', t); this.q('DELETE FROM media WHERE keep=0 AND t<?', t - 30 * DAY); this.q("DELETE FROM media WHERE uid='dalil' AND t<?", t - 180 * DAY); this.q('DELETE FROM rep WHERE t<?', t - 180 * DAY); this.q('DELETE FROM sess WHERE t<?', t - SESS); this.q("DELETE FROM tours WHERE t<? AND st='done'", t - 14 * DAY); await this.playSync().catch(e => console.error('play', e)); await this.tgUp().catch(e => console.error('tg', e)); this.q('DELETE FROM tgc WHERE t<?', t - 36e5); }
     await this.ctx.storage.setAlarm(t + (this.one('SELECT 1 x FROM pq LIMIT 1') ? 1500 : Math.max(1000, Math.min(6 * 36e5, tx - t))));
   }
   /* muddati oʻtgan turnirlar: pul qaytadi */
@@ -80,13 +83,13 @@ export class Hub extends DurableObject {
   /* ---- push-bildirishnoma (Firebase) ---- */
   async fcm(rows) {                              // rows: {tok,title,body,go,hi}
     if (!this.env.FCM_SA || !rows.length) return; const sa = JSON.parse(this.env.FCM_SA), k = await gToken(sa, 'firebase.messaging', this.env);
-    await Promise.all(rows.map(async m => { const r = await fetch(`${this.env.G_FCM || 'https://fcm.googleapis.com'}/v1/projects/${sa.project_id}/messages:send`, { method: 'POST', headers: { authorization: 'Bearer ' + k, 'content-type': 'application/json' }, body: JSON.stringify({ message: { token: m.tok, notification: { title: m.title, body: m.body }, data: { go: m.go || '' }, android: { priority: 'HIGH', ttl: m.hi ? '40s' : '86400s', notification: { channel_id: m.hi ? 'call' : 'go108', tag: m.go || undefined } } } }) }); if (r.status === 404 || r.status === 400) { const b = await r.text(); if (/UNREGISTERED|INVALID_ARGUMENT|NOT_FOUND/.test(b)) this.q('DELETE FROM push WHERE tok=?', m.tok); } }));
+    await Promise.all(rows.map(async m => { const r = await fetch(`${this.env.G_FCM || 'https://fcm.googleapis.com'}/v1/projects/${sa.project_id}/messages:send`, { method: 'POST', headers: { authorization: 'Bearer ' + k, 'content-type': 'application/json' }, body: JSON.stringify({ message: { token: m.tok, notification: { title: m.title, body: m.body }, data: { go: m.go || '', ...(m.c ? { c: String(m.c) } : {}) }, android: { priority: 'HIGH', ttl: m.hi ? '40s' : '86400s', notification: { channel_id: m.hi ? 'call' : 'go108', tag: m.go || undefined } } } }) }); this.campAdd(m.c, r.ok ? 'ok' : 'bad'); if (r.status === 404 || r.status === 400) { const b = await r.text(); if (/UNREGISTERED|INVALID_ARGUMENT|NOT_FOUND/.test(b)) this.q('DELETE FROM push WHERE tok=?', m.tok); } }));
   }
   push(uid, key, name, go, body) {               // faqat ilovasi yopiq odamga
     if (!this.pushOn || this.online(uid)) return; const T = this.env.FCM_SA ? this.q('SELECT tok FROM push WHERE uid=?', uid) : [], l = Math.max(0, LN.indexOf(this.user(uid)?.lang)), hi = key === 'ring' || key === 'inv' || key === 'match';
     const title = key ? PX[key][l].replace('{n}', name) : name; if (!T.length) return void this.ctx.waitUntil(this.tgNote(uid, title, body ? (PX[body]?.[l] || body) : '', go || '', hi).catch(e => console.error('tg', e))); this.ctx.waitUntil(this.fcm(T.map(x => ({ tok: x.tok, title, body: body ? (PX[body]?.[l] || body) : '108 (101) Card club', go, hi }))).catch(e => console.error('fcm', e)));
   }
-  async drain() { const L = this.q('SELECT * FROM pq ORDER BY id LIMIT 40'), out = [], tn = []; for (const m of L) if (!this.env.FCM_SA || !this.one('SELECT 1 x FROM push WHERE uid=?', m.uid)) { if (!this.online(m.uid)) tn.push(this.tgNote(m.uid, m.title, m.body, m.go || '')); } else for (const x of this.q('SELECT tok FROM push WHERE uid=?', m.uid)) out.push({ tok: x.tok, title: m.title, body: m.body, go: m.go }); if (L.length) this.q('DELETE FROM pq WHERE id<=?', L.at(-1).id); await Promise.all([this.fcm(out.slice(0, 45)), ...tn]).catch(e => console.error('push', e)); }
+  async drain() { const L = this.q('SELECT * FROM pq ORDER BY id LIMIT 40'), out = [], tn = []; for (const m of L) if (!this.env.FCM_SA || !this.one('SELECT 1 x FROM push WHERE uid=?', m.uid)) { if (!this.online(m.uid)) { tn.push(this.tgNote(m.uid, m.title, m.body, m.go || '')); this.campAdd(m.c, 'tg'); } } else for (const x of this.q('SELECT tok FROM push WHERE uid=?', m.uid)) out.push({ tok: x.tok, title: m.title, body: m.body, go: m.go, c: m.c }); if (L.length) this.q('DELETE FROM pq WHERE id<=?', L.at(-1).id); await Promise.all([this.fcm(out.slice(0, 45)), ...tn]).catch(e => console.error('push', e)); }
   async blast(title, body, go) { this.q(`INSERT INTO pq(uid,title,body,go) SELECT DISTINCT uid,?,?,? FROM ${PU}`, title, body, go); await this.ctx.storage.setAlarm(Date.now() + 500); }
   /* ---- Google Play: obunani yangilash, qaytarilgan xaridni ayirish ---- */
   async play(path) { const k = await gToken(JSON.parse(this.env.PLAY_SA), 'androidpublisher', this.env), r = await fetch(`${this.env.G_PLAY || 'https://androidpublisher.googleapis.com'}/androidpublisher/v3/applications/${this.env.ANDROID_PACKAGE}/purchases/${path}`, { headers: { authorization: 'Bearer ' + k } }); if (!r.ok) throw Error('play ' + r.status); return r.json(); }
@@ -143,7 +146,7 @@ export class Hub extends DurableObject {
     if (u.pathname === '/api/stt' || u.pathname === '/api/korish') return this.robHttp(req, u.pathname.slice(5));
     if (u.pathname === '/api/media') {
       const cors = { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: cors }), tok = (req.headers.get('authorization') || '').replace('Bearer ', '');
-      const w = await this.who(tok), st = w ? null : await this.sessOf(tok); if (!w && !st) return J({ err: 'auth' }, 401); try { this.limit('med' + (w?.id || st.login), 40, 6e5); } catch { return J({ err: 'slow' }, 429); }
+      const w = await this.who(tok), st = w ? null : await this.sessOf(tok); if (!w && !st) return J({ err: 'auth' }, 401); if (st && (st.ro || st.off)) return J({ err: 'ruxsat' }, 403); try { this.limit('med' + (w?.id || st.login), 40, 6e5); } catch { return J({ err: 'slow' }, 429); }
       if (w && this.muted(w.id)) return J({ err: 'mute' }, 403); const b = await req.arrayBuffer(); if (!b.byteLength || b.byteLength > 8e6) return J({ err: 'big' }, 413);
       if (w && this.one('SELECT COALESCE(SUM(LENGTH(data)),0) s FROM media WHERE uid=? AND t>?', w.id, Date.now() - DAY).s > 6e7) return J({ err: 'quota' }, 413);
       const id = rid(12), type = str(req.headers.get('content-type'), 60).split(';')[0]; let nm = 'fayl'; try { nm = str(decodeURIComponent(req.headers.get('x-name') || 'fayl'), 80); } catch { }
@@ -153,7 +156,7 @@ export class Hub extends DurableObject {
     if (req.headers.get('upgrade') !== 'websocket') return new Response('ws', { status: 426 });
     const w = await this.who(u.searchParams.get('k')), [c, s] = Object.values(new WebSocketPair());
     if (!w) { s.accept(); s.send('{"e":"bye","r":"auth"}'); s.close(4003, 'auth'); return new Response(null, { status: 101, webSocket: c }); }
-    const was = this.online(w.id); this.ctx.acceptWebSocket(s, [w.id]); s.serializeAttachment({ uid: w.id }); this.q('UPDATE users SET seen=? WHERE id=?', Date.now(), w.id); this.visit(w.id);
+    const was = this.online(w.id); this.ctx.acceptWebSocket(s, [w.id]); s.serializeAttachment({ uid: w.id }); this.q('UPDATE users SET seen=? WHERE id=?', Date.now(), w.id); this.visit(w.id); try { this.platIn(w.id, u.searchParams.get('p') || '', req.headers.get('user-agent')); } catch (e) { console.error('platforma', e); }
     s.send(JSON.stringify({ e: 'hi', req: this.q('SELECT u.* FROM friends f JOIN users u ON u.id=f.a WHERE f.b=? AND f.st=0 LIMIT 20', w.id).map(x => this.pub(x)), sup: this.one("SELECT COUNT(*) n FROM sup WHERE uid=? AND adm<>'' AND seen=0", w.id).n, me: this.pub(this.user(w.id), true), conf: this.cconf(w.id), unread: this.unread(w.id), warns: this.q('SELECT id,x,t FROM warns WHERE uid=? AND seen=0', w.id) })); if (!was) this.presence(w.id, true);
     return new Response(null, { status: 101, webSocket: c });
   }
@@ -480,4 +483,4 @@ const ADM = {
   audit: { p: 'own', f(d) { return { list: this.q('SELECT * FROM audit ORDER BY id DESC LIMIT 100 OFFSET ?', int(d.off, 0, 1e6)) }; } }
 };
 install(Hub, API, ADM);
-v15Install(Hub, API); v16Install(Hub, API, ADM); tgInstall(Hub, API, ADM); tggInstall(Hub, API, ADM); v17Install(Hub, API, ADM); v18Install(Hub, API, ADM); v20Install(Hub, API, ADM); otaInstall(Hub, API, ADM); uiInstall(Hub, API, ADM); tg20Install(Hub, API, ADM); omInstall(Hub, API, ADM); v21Install(Hub, API, ADM); v22Install(Hub, API, ADM); v23Install(Hub, API, ADM); v24Install(Hub, API, ADM); v25Install(Hub, API, ADM);
+v15Install(Hub, API); v16Install(Hub, API, ADM); tgInstall(Hub, API, ADM); tggInstall(Hub, API, ADM); v17Install(Hub, API, ADM); v18Install(Hub, API, ADM); v20Install(Hub, API, ADM); otaInstall(Hub, API, ADM); uiInstall(Hub, API, ADM); tg20Install(Hub, API, ADM); omInstall(Hub, API, ADM); v21Install(Hub, API, ADM); v22Install(Hub, API, ADM); v23Install(Hub, API, ADM); v24Install(Hub, API, ADM); v25Install(Hub, API, ADM); v26Install(Hub, API, ADM); v27Install(Hub, API, ADM); v28Install(Hub, API, ADM);
