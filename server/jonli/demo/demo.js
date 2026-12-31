@@ -4,7 +4,7 @@
 'use strict';
 const q = new URLSearchParams(location.search), L = q.get('l') || 'uz', mem = seed => { const m = new Map(Object.entries(seed)); return { getItem: k => m.has(String(k)) ? m.get(String(k)) : null, setItem: (k, v) => { m.set(String(k), String(v)); }, removeItem: k => { m.delete(String(k)); }, clear: () => m.clear(), key: i => [...m.keys()][i] ?? null, get length() { return m.size; } }; };
 const put = (o, k, v) => { try { Object.defineProperty(o, k, { value: v, configurable: true, writable: true }); } catch (e) { console.warn('demo', k); } };
-const S = { 'go108.me': JSON.stringify({ ok: true, nick: 'Robot admin', gender: 'm', age: '', region: '', av: 105, bit: 2500000, star: 640, skill: .7, iq: 148 }), 'go108.set': JSON.stringify({ lang: L, sound: q.get('s') === '1', vibr: false, notif: false, speed: 2, botvox: false, idle: false }), 'go108.token': '"oquv"' };
+const S = { 'go108.me': JSON.stringify({ ok: true, nick: 'Robot admin', gender: 'm', age: '', region: '', av: 'oadm', bit: 2500000, star: 640, skill: .7, iq: 148 }), 'go108.set': JSON.stringify({ lang: L, sound: q.get('s') === '1', vibr: false, notif: false, speed: 2, botvox: false, idle: false }), 'go108.token': '"oquv"', 'go108.inx': '99999999999999' };
 for (const k of ['gd20', 'shr1', 'eyeok', 'hz1', 'tur1']) S['go108.' + k] = '1'; S['go108.tz1'] = JSON.stringify({ p: 2, deal: 5, lv: 60, packs: 1, m: 'bot' });
 put(self, 'localStorage', mem(S)); put(self, 'sessionStorage', mem({ 'go108.tgs': '1' })); put(self, 'Capacitor', undefined); put(self, 'Telegram', undefined); put(navigator, 'serviceWorker', { register: () => new Promise(() => { }), ready: new Promise(() => { }), controller: null, addEventListener() { }, getRegistration: async () => null, getRegistrations: async () => [] });
 put(navigator, 'share', undefined); put(self, 'open', () => null); put(self, 'Notification', undefined);
@@ -26,15 +26,16 @@ async function pos(o) { const e = await el(o, o.ms); if (!e) return null; let r 
 const press = e => e.click();
 /* oʻyinda tashlash mumkin boʻlgan karta */
 const leg = () => { const V = self.TABLE?.V, v = V?.v; if (!v || v.phase !== 'play' || v.turn !== v.i) return null; const top = v.pile.at(-1), su = v.wild ?? E108.suitOf(top), ok = c => v.pend ? (v.pend.k === 7 ? E108.rankOf(c) === 1 : E108.isKS(c)) : E108.rankOf(c) === 6 || E108.rankOf(c) === E108.rankOf(top) && v.wild === null || E108.suitOf(c) === su, c = v.hand.find(ok); return c === undefined ? -1 : c; };
+const chiq = async () => { try { self.APP.dlg?.(); if (self.TABLE?.open) { TABLE.back(); await wait(60); document.querySelector('#dlg [data-a="g"]')?.click(); await wait(120); } STORE.game.save(null); self.APP.dlg?.(); } catch (e) { console.warn('demo chiq', e?.message); } };
 let cur = null; const C = {
   async pos(o) { const p = await pos(o); cur = p?.e || null; return p && { x: p.x, y: p.y, w: p.w, h: p.h }; },
   async press() { if (!cur) return 0; press(cur); return 1; },
   async mark(o) { document.querySelectorAll('.dmh').forEach(e => e.classList.remove('dmh')); if (!o.s && !o.t) return 1; const p = await pos(o); p?.e.classList.add('dmh'); return p && { x: p.x, y: p.y }; },
   async type(o) { const e = await el(o); if (!e) return 0; e.focus?.({ preventScroll: true }); e.value = ''; for (const c of o.x) { e.value += c; e.dispatchEvent(new Event('input', { bubbles: true })); await wait(o.v || 70); } e.dispatchEvent(new Event('change', { bubbles: true })); return 1; },
-  async go(o) { try { self.APP.dlg?.(); } catch { } if (self.TABLE?.open) { TABLE.exit?.(); } self.APP.go(o.p); await wait(350); const v = document.querySelector('#view'); if (v) v.scrollTop = 0; return 1; },
+  async go(o) { await chiq(); self.APP.go(o.p); await wait(350); const v = document.querySelector('#view'); if (v) v.scrollTop = 0; return 1; },
   async scroll(o) { const v = document.querySelector('#view'); v?.scrollTo({ top: o.y, behavior: 'smooth' }); await wait(600); return 1; },
   async back() { self.APP.dlg?.(); return 1; },
-  async game(o) { if (self.TABLE?.open) TABLE.exit?.(); self.APP.dlg?.(); self.APP.begin({ lv: o.lv ?? 30, n: o.n || 2, team: 0, ts: 2, deal: 5, packs: 1, mode: 'single', stake: 0 }); return 1; },
+  async game(o) { await chiq(); self.APP.begin({ lv: o.lv ?? 30, n: o.n || 2, team: 0, ts: 2, deal: 5, packs: 1, mode: 'single', stake: 0 }); return 1; },
   /* navbat kelguncha kutadi, keyin karta (yoki «olish», «pas») joyini beradi */
   async turn(o) { const t0 = Date.now(); while (Date.now() - t0 < (o.ms || 14000)) { const b = document.querySelector('#dlg:not([hidden]) [data-s]'); if (b && vis(b)) { cur = b; const p = await pos({ s: '#dlg [data-s]' }); cur = p?.e; return { x: p.x, y: p.y, k: 'suit' }; } const c = leg(); if (c !== null) { const s = c >= 0 ? `[data-c="${c}"]` : document.querySelector('#ps')?.disabled === false ? '#ps' : '#ac', p = await pos({ s, ms: 1500 }); if (p) { cur = p.e; return { x: p.x, y: p.y, k: c >= 0 ? 'card' : s === '#ps' ? 'pas' : 'ol', r: c >= 0 ? E108.rankOf(c) : 0 }; } } if (self.TABLE?.V?.v?.phase === 'over') return { k: 'over' }; await wait(150); } return null; },
   async set(o) { if (o.l && self.STORE) { STORE.set.lang = o.l; } return 1; }

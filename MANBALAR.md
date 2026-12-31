@@ -25,3 +25,8 @@
 - 2.2: 100 ta bot odami va robot admin: Microsoft Rocketbox (MIT) modellari, qayta rang berilgan va siqilgan (`server/jonli/o/`), suratlari shu modellardan olingan (`www/img/od/`)
 - 2.2: 3D harakatli belgilar (`www/img/i3/`) shu loyiha uchun three.js (MIT) da chizilgan
 - Telefon raqamini tanlash oynasi: Google Play services Auth 21.4.0 (Android SDK shartlari), faqat APK da
+- 2.3 idora: xona, stol, kompyuter va shahar manzarasi shu loyiha uchun Blender 5.3 (`bpy`) da yasalgan, yorugʻligi Cycles da oldindan hisoblangan, Intel Open Image Denoise (Apache 2.0) bilan tozalangan (`server/jonli/ofis/`)
+- 2.3 robot admin va 12 xodim: Microsoft Rocketbox (MIT), chakka sochi oqartirilgan va siqilgan (`server/jonli/adm.glb`, `server/jonli/x/`), harakatlari ham shundan (`ofis.bin`)
+- 2.3 darslar ovozi: Microsoft neural ovozlari (edge-tts), `scripts/dars_ovoz.py`. Play Market uchun litsenziyasi alohida hal qilinadi
+- 2.3 oʻquv telefonidagi Messenjer, Video, Qisqa video, Surat ilovalari shu loyihada chizilgan umumiy koʻrinish, hech bir brend nusxasi emas
+- 2.3 eshitish: telefonning oʻz tanigichi yoki Cloudflare Workers AI dagi Whisper large v3 turbo (MIT)
