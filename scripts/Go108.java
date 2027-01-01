@@ -41,6 +41,16 @@ public class Go108 extends Plugin {
     private View full;
     private WebChromeClient.CustomViewCallback fullCb;
 
+    /* ---- native qoʻngʻiroq ekranidan «Koʻtarish» bosilsa, oʻyin shu qoʻngʻiroqqa kiradi ---- */
+    public static String PEND_CHAT = null;
+    public static boolean PEND_VIDEO = false;
+    @PluginMethod
+    public void takeCall(PluginCall call) {
+        JSObject o = new JSObject();
+        if (PEND_CHAT != null) { o.put("chat", PEND_CHAT); o.put("video", PEND_VIDEO); PEND_CHAT = null; }
+        call.resolve(o);
+    }
+
     /* ---- qulf: barmoq izi, yuz yoki PIN (telefonning oʻz oynasi) ---- */
     /* oʻchadigan surat ochiq paytda ekranni suratga olib boʻlmaydi */
     @PluginMethod
