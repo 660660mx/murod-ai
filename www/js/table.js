@@ -173,7 +173,7 @@ function tap(c) {
   act('play', { c, m: 1 });
 }
 /* kim gapiryapti */
-setInterval(async () => { if (!rtc?.levels || !open() || document.hidden || big0) return; const l = await rtc.levels(); V?.seats.forEach((x, i) => $('#p' + i + ' .av')?.classList.toggle('sp', !!x.uid && (l[x.uid] || 0) > .02)); }, 500);
+setInterval(async () => { if (!rtc?.levels || !open() || document.hidden || big0) return; const l = await rtc.levels(); V?.seats.forEach((x, i) => $('#p' + i + ' .av')?.classList.toggle('sp', !!x.uid && (l[x.uid] || 0) > .02)); if (Object.values(l).some(v => v > .02)) MUSIC.past('stol', 1); else MUSIC.past('stol', 0); }, 500);
 const rdT = () => { const e = $('#rds'); if (e && V?.rd) { const n = Math.max(0, Math.ceil((V.rd - (Date.now() - V.at)) / 1000)); e.textContent = n; e.parentElement.style.setProperty('--k', n / 30); } }; setInterval(rdT, 250);
 setInterval(() => { const e = $('#q15'); if (e && V?.fill) { const n = Math.max(0, Math.ceil((V.fill - (Date.now() - V.at)) / 1000)); e.textContent = n; $('#q15s').textContent = t('q15S', { n }); } }, 250);
 /* Lobbi */
