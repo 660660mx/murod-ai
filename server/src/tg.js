@@ -238,6 +238,15 @@ export function tgInstall(Hub, API, ADM) {
   };
 
   /* ---- admin ---- */
+  ADM.botadd = { p: 'own', async f(d, s) {
+    const tok = str(d.tok, 80).trim(); if (!/^\d{5,}:[A-Za-z0-9_-]{25,}$/.test(tok)) E('tgtok'); const R = this.root();
+    let m; try { m = await (await fetch(`${this.env.TG_API || 'https://api.telegram.org'}/bot${tok}/getMe`, { method: 'POST' })).json(); } catch { m = { ok: false }; }
+    if (!m.ok || !m.result?.id) E('tgtok'); const id = String(m.result.id), u = str(m.result.username, 40), old = R.one('SELECT * FROM bots WHERE id=?', id);
+    if (!old && R.one('SELECT COUNT(*) n FROM bots WHERE off=0').n >= 500) E('big');
+    R.q('INSERT INTO bots(id,u,tok,own,t,off) VALUES(?,?,?,?,?,0) ON CONFLICT(id) DO UPDATE SET u=excluded.u,tok=excluded.tok,own=excluded.own,off=0', id, u, await lock(R, tok), s.login, Date.now()); R.bv?.delete(id);
+    const h = await R.bot(id), x = h && await h.tgSet(); if (!x || x.err) { R.q('UPDATE bots SET off=1 WHERE id=?', id); R.bv?.delete(id); E('tgweb'); }
+    this.log(s.login, 'mavjud bot token bilan ulandi', { u, id }); return { u };
+  } };
   ADM.tg = { p: 'money', async f() {
     const b = info(this), n = (q, ...a) => this.one(q, ...a).n; let bal = null, wh = null; if (this.tok) { const [x, y] = await Promise.all([this.tgApi('getMyStarBalance'), this.tgApi('getWebhookInfo')]); if (x.ok) bal = x.result.amount; if (y.ok) wh = { ok: !!y.result.url, wait: y.result.pending_update_count, err: Date.now() / 1000 - (y.result.last_error_date || 0) < 3600 ? str(y.result.last_error_message, 200) : '' }; }
     const c = this.conf(); return { on: !!this.tok, bot: b, bal, wh, off: !!c.tgoff, pr: this.tgPrice(), users: n("SELECT COUNT(*) n FROM tg WHERE uid<>''"), chat: n('SELECT COUNT(*) n FROM tg WHERE chat=1'), sum: n("SELECT COALESCE(SUM(amt),0) n FROM tgp WHERE st='ok' AND t>?", Date.now() - 30 * DAY), bots: this.q('SELECT b.id,b.u,b.own,b.t,b.off,g.name,(SELECT COUNT(*) FROM tg WHERE bid=b.id) n FROM bots b LEFT JOIN tg g ON g.tid=b.own ORDER BY b.t DESC LIMIT 200'), rem: !c.norem, list: this.q('SELECT p.*,u.nick FROM tgp p LEFT JOIN users u ON u.id=p.uid ORDER BY p.t DESC LIMIT 200') };
