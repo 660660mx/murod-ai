@@ -37,7 +37,7 @@ export function v22Install(Hub, API, ADM) {
   const P = Hub.prototype, me = (h, id) => ({ me: h.pub(h.user(id), true) }), tell = (h, id) => h.send(id, { e: 'me', ...me(h, id) }), bg = (h, p) => h.ctx.waitUntil(p.catch(e => console.error('v22', String(e?.err || e?.stack || e).slice(0, 300)))), pj = (s, d) => { try { return JSON.parse(s) || d; } catch { return d; } };
   roboInstall(Hub);
   const say = (h, tid, text, kb, x) => h.tgApi('sendMessage', { chat_id: +tid, text, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, ...(kb ? { reply_markup: { inline_keyboard: kb } } : {}), ...x });
-  P.c22 = function () { const c = this.conf().v22 || {}; return { bcd: 1, ai: 1, aiu: 40, pul: 1, pulapk: 1, ...c, dq: { on: this.env.DQ_OFF ? 0 : 1, b: 10000, mx: 100000, bm: 3, ntf: 1, ms: 30000, ...(c.dq || {}) } }; };
+  P.c22 = function () { const c = this.conf().v22 || {}; return { bcd: 5, ai: 1, aiu: 40, pul: 1, pulapk: 1, ...c, dq: { on: this.env.DQ_OFF ? 0 : 1, b: 10000, mx: 100000, bm: 3, ntf: 1, ms: 30000, ...(c.dq || {}) } }; };
   const cc = P.cconf; P.cconf = function (uid) { const c = cc.call(this, uid), q = this.c22(); delete c.v22; delete c.svp; c.dq = q.dq; c.pul = q.pul ? { a: q.pulapk, s: this.c20().share, h: this.c20().hold, m: this.c20().min } : 0; if (this.conf().svp?.h) c.svk = this.conf().svp.h; return c; };
   const pub = P.pub; P.pub = function (u, full) { const r = pub.call(this, u, full); if (full) { r.lgn = u.lgn || ''; r.ph = u.phh ? u.phv ? 2 : 1 : 0; } return r; };
 
