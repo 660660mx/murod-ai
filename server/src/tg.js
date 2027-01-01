@@ -243,7 +243,7 @@ export function tgInstall(Hub, API, ADM) {
     let m; try { m = await (await fetch(`${this.env.TG_API || 'https://api.telegram.org'}/bot${tok}/getMe`, { method: 'POST' })).json(); } catch { m = { ok: false }; }
     if (!m.ok || !m.result?.id) E('tgtok'); const id = String(m.result.id), u = str(m.result.username, 40), old = R.one('SELECT * FROM bots WHERE id=?', id);
     if (!old && R.one('SELECT COUNT(*) n FROM bots WHERE off=0').n >= 500) E('big');
-    R.q('INSERT INTO bots(id,u,tok,own,t,off) VALUES(?,?,?,?,?,0) ON CONFLICT(id) DO UPDATE SET u=excluded.u,tok=excluded.tok,own=excluded.own,off=0', id, u, await lock(R, tok), s.login, Date.now()); R.bv?.delete(id);
+    const own = /^\d{5,}$/.test(String(d.own || '')) ? String(d.own) : s.login; R.q('INSERT INTO bots(id,u,tok,own,t,off) VALUES(?,?,?,?,?,0) ON CONFLICT(id) DO UPDATE SET u=excluded.u,tok=excluded.tok,own=excluded.own,off=0', id, u, await lock(R, tok), own, Date.now()); R.bv?.delete(id);
     const h = await R.bot(id), x = h && await h.tgSet(); if (!x || x.err) { R.q('UPDATE bots SET off=1 WHERE id=?', id); R.bv?.delete(id); E('tgweb'); }
     this.log(s.login, 'mavjud bot token bilan ulandi', { u, id }); return { u };
   } };
