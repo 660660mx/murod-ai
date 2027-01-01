@@ -5,7 +5,7 @@ import { tgFiles, FX } from './tgf.js';
 import { LL, LNM, N5, KD } from './tgx.js';
 import { G5, GCMD } from './tgg.js';
 import { enc, hex, rid, code, sha, str, int, day } from './util.js';
-const DAY = 864e5, MIN = 6e4, VER = 12, KB = 10, E = e => { throw { err: e }; }, C = globalThis.CAT, SUB = 2592000;
+const DAY = 864e5, MIN = 6e4, VER = 12, KB = 11, E = e => { throw { err: e }; }, C = globalThis.CAT, SUB = 2592000;
 /* Boshlangʻich narx, Telegram yulduzida. Admin paneldan oʻzgaradi */
 export const TGP = { /* 1 ilova yulduzi = 1 Telegram yulduzi */ stars_55: 55, stars_165: 165, stars_560: 560, stars_1900: 1900, stars_6800: 6800, stars_20000: 20000, stars_34000: 34000, vip_month: 250 };
 const LN = LL, li = l => { const k = LN.indexOf(String(l || 'uz').slice(0, 2)); return k < 0 ? 2 : k; }, OWN = 3, NAME = '108 (101) Card club';
