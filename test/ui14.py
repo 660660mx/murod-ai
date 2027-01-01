@@ -38,7 +38,7 @@ with sync_playwright() as p:
     # admin kuzatuvi
     adm('watch',id=gid); ok(wait(A,"document.querySelector('.modx')"),'qizil chet yondi'); sh(A,'e_watch'); adm('watchoff',id=gid); ok(wait(A,"!document.querySelector('.modx')"),'chiqqach oʻchdi')
     # qoʻngʻiroq, kichik oyna
-    A.evaluate(f"SOC.startCall('{gid}',true)"); wait(B,"document.querySelector('.rng')"); B.click('#dlg [data-a=y]'); wait(C_,"document.querySelector('.rng')"); C_.click('#dlg [data-a=y]')
+    A.evaluate(f"SOC.startCall('{gid}',true)"); wait(B,"document.querySelector('#rng')"); B.click('#rng [data-a=y]'); wait(C_,"document.querySelector('#rng')"); C_.click('#rng [data-a=y]')
     ok(wait(A,"self.R0&&R0.p.size===2&&[...R0.p.values()].every(x=>x.pc.connectionState==='connected')",20000),'3 kishilik qoʻngʻiroq'); A.wait_for_timeout(1500); sh(A,'e_call'); ok(':' in A.inner_text('#cto'),'1 soatlik hisob',A.inner_text('#cto'))
     A.click('#call [data-k=mic]'); A.wait_for_timeout(400); ok(A.evaluate("!R0.tr.audio&&!!document.querySelector('#call [data-k=mic].off')"),'mikrofon oʻchdi, chiziq chiqdi'); A.click('#call [data-k=mic]'); A.wait_for_timeout(500)
     A.click('#call [data-k=min]'); A.wait_for_timeout(500); r0=A.evaluate("(()=>{const r=document.querySelector('#call').getBoundingClientRect();return [r.x,r.y,r.width,r.height,document.querySelectorAll('#call .cb').length]})()"); ok(r0[2]<=100 and r0[4]==0,'kichik oyna, tugmasiz',r0)

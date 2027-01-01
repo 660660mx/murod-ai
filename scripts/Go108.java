@@ -188,10 +188,33 @@ public class Go108 extends Plugin {
     @PluginMethod
     public void call(PluginCall call) {
         Context c = getContext(); Intent i = new Intent(c, CallService.class).putExtra("t", call.getString("title", ""));
+        final boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        if (!on && getActivity() instanceof MainActivity) getActivity().runOnUiThread(() -> ((MainActivity) getActivity()).overLock(false));
+        // Android 14: mikrofon ruxsati berilmagan boʻlsa, bu xizmatni ishga tushirish ilovani yiqitadi
+        if (on && c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) { call.resolve(); return; }
         try {
-            if (Boolean.TRUE.equals(call.getBoolean("on", false))) { if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i); } else c.stopService(i);
+            if (on) { if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i); } else c.stopService(i);
             call.resolve();
         } catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+    }
+
+    /* ilova ochildi: yopiq holatdagi jiringlash oʻrnini ilovaning oʻz ekrani egallaydi */
+    @PluginMethod
+    public void ringStop(PluginCall call) { FcmService.endRing(getContext()); call.resolve(); }
+
+    /* ---- yopiq holatda qoʻngʻiroq chiqishi uchun ikki ruxsat: toʻliq ekran (Android 14+) va batareya cheklovi yoʻqligi ---- */
+    @PluginMethod
+    public void callPerms(PluginCall call) {
+        Context c = getContext(); NotificationManager n = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE); android.os.PowerManager p = (android.os.PowerManager) c.getSystemService(Context.POWER_SERVICE);
+        call.resolve(new JSObject().put("fs", Build.VERSION.SDK_INT < 34 || n.canUseFullScreenIntent()).put("bt", p.isIgnoringBatteryOptimizations(c.getPackageName())));
+    }
+
+    @PluginMethod
+    public void callAsk(PluginCall call) {
+        Uri u = Uri.parse("package:" + getContext().getPackageName()); Intent app = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, u);
+        Intent i = "fs".equals(call.getString("k")) && Build.VERSION.SDK_INT >= 34 ? new Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, u) : app;
+        try { getActivity().startActivity(i); } catch (Exception e) { try { getActivity().startActivity(app); } catch (Exception z) { } }
+        call.resolve();
     }
 
     /* ---- ilova fonda ochiq turganda bildirishnoma ---- */

@@ -1,95 +1,99 @@
 package PACKAGE;
 
+import android.animation.ObjectAnimator;
+import android.animation.PropertyValuesHolder;
+import android.animation.ValueAnimator;
 import android.app.Activity;
-import android.app.NotificationManager;
-import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.content.res.ColorStateList;
 import android.os.Build;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
 import android.view.WindowManager;
-import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** Yopiq/qulflangan telefonga qoʻngʻiroq kelganda toʻliq ekran: ism, «Koʻtarish» (yashil) / «Rad etish» (qizil). */
+/** Qulflangan yoki yopiq telefonda toʻliq ekranli qoʻngʻiroq: ism, yumaloq yashil va qizil tugma.
+ *  Orqaga tugmasi rad etmaydi: telefon jiringlayveradi, bildirishnoma qoladi. */
 public class IncomingCallActivity extends Activity {
-    private String chat; private boolean video;
+    private float d;
 
     @Override
     protected void onCreate(Bundle s) {
         super.onCreate(s);
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-                | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
-                | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
-                | WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD);
-        Intent in = getIntent();
-        String name = in.getStringExtra("call_name"); if (name == null || name.isEmpty()) name = "108 (101) Card club";
-        video = in.getBooleanExtra("call_video", false);
-        chat = in.getStringExtra("call_chat");
-        int d = (int) getResources().getDisplayMetrics().density;
+        else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        d = getResources().getDisplayMetrics().density;
+        draw();
+    }
 
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setGravity(Gravity.CENTER_HORIZONTAL);
-        root.setBackgroundColor(Color.parseColor("#082c2a"));
-        root.setPadding(24 * d, 70 * d, 24 * d, 48 * d);
+    @Override
+    protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); draw(); }
 
-        TextView top = new TextView(this); top.setText(video ? "\uD83D\uDCF9 Video qoʻngʻiroq" : "\uD83D\uDCDE Qoʻngʻiroq");
-        top.setTextColor(Color.parseColor("#cfe8e3")); top.setTextSize(16); top.setGravity(Gravity.CENTER);
-        root.addView(top);
+    private int dp(float v) { return Math.round(v * d); }
+    private String x(String k) { String s = getIntent().getStringExtra(k); return s == null ? "" : s; }
 
-        TextView circle = new TextView(this); circle.setText(name.substring(0, 1).toUpperCase());
-        circle.setTextColor(Color.WHITE); circle.setTextSize(52); circle.setGravity(Gravity.CENTER);
-        GradientDrawable g = new GradientDrawable(); g.setShape(GradientDrawable.OVAL); g.setColor(Color.parseColor("#b3202e"));
-        circle.setBackground(g);
-        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(130 * d, 130 * d); cp.topMargin = 48 * d; cp.bottomMargin = 24 * d;
-        circle.setLayoutParams(cp); root.addView(circle);
+    private void draw() {
+        if (!FcmService.show(this, x("call_chat"))) { finish(); return; }
+        String name = x("call_name"), l = x("lang"); if (name.isEmpty()) name = "108 (101) Card club"; boolean video = getIntent().getBooleanExtra("call_video", false);
+        LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setGravity(Gravity.CENTER_HORIZONTAL);
+        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] { 0xff17635a, 0xff0a3733, 0xff051d1b }));
+        root.setPadding(dp(24), dp(88), dp(24), dp(64));
 
-        TextView nm = new TextView(this); nm.setText(name); nm.setTextColor(Color.WHITE); nm.setTextSize(28);
-        nm.setTypeface(Typeface.DEFAULT_BOLD); nm.setGravity(Gravity.CENTER); root.addView(nm);
+        TextView av = text(name.substring(0, name.offsetByCodePoints(0, 1)).toUpperCase(), 54, Color.WHITE, true); av.setGravity(Gravity.CENTER);
+        GradientDrawable o = new GradientDrawable(); o.setShape(GradientDrawable.OVAL); o.setColor(0xff1d7f73); o.setStroke(dp(3), 0x55ffffff); av.setBackground(o);
+        root.addView(av, new LinearLayout.LayoutParams(dp(136), dp(136)));
+        TextView nm = text(name, 31, Color.WHITE, true); nm.setMaxLines(2); nm.setEllipsize(TextUtils.TruncateAt.END); LinearLayout.LayoutParams np = wrap(); np.topMargin = dp(24); root.addView(nm, np);
+        LinearLayout.LayoutParams kp = wrap(); kp.topMargin = dp(8); root.addView(text(FcmService.tx(l, video ? 1 : 0), 17, 0xffd3e9e5, false), kp);
+        root.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
 
-        View sp = new View(this); sp.setLayoutParams(new LinearLayout.LayoutParams(0, 0, 1f)); root.addView(sp);
-
-        LinearLayout btns = new LinearLayout(this); btns.setOrientation(LinearLayout.HORIZONTAL);
-        btns.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        btns.setWeightSum(2f);
-        btns.addView(bigBtn("\u2715  Rad etish", "#e23b3b", true, d));
-        btns.addView(bigBtn("\u260E  Koʻtarish", "#1f9d57", false, d));
-        root.addView(btns);
-
+        LinearLayout row = new LinearLayout(this); row.setGravity(Gravity.CENTER);
+        row.addView(btn(FcmService.tx(l, 2), 0xffe0342f, true), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(btn(FcmService.tx(l, 3), 0xff1faa59, false), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        root.addView(row, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         setContentView(root);
     }
 
-    private Button bigBtn(String text, String color, boolean decline, int d) {
-        Button b = new Button(this); b.setText(text); b.setTextColor(Color.WHITE); b.setAllCaps(false); b.setTextSize(16);
-        GradientDrawable g = new GradientDrawable(); g.setColor(Color.parseColor(color)); g.setCornerRadius(40 * d); b.setBackground(g);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, 56 * d, 1f); p.setMargins(8 * d, 0, 8 * d, 0); b.setLayoutParams(p);
-        b.setOnClickListener(v -> { if (decline) decline(); else accept(); });
+    private LinearLayout.LayoutParams wrap() { return new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT); }
+
+    private TextView text(String s, int sp, int color, boolean bold) {
+        TextView t = new TextView(this); t.setText(s); t.setTextSize(sp); t.setTextColor(color); t.setGravity(Gravity.CENTER); if (bold) t.setTypeface(Typeface.DEFAULT_BOLD); return t;
+    }
+
+    private View btn(String label, int color, final boolean no) {
+        LinearLayout b = new LinearLayout(this); b.setOrientation(LinearLayout.VERTICAL); b.setGravity(Gravity.CENTER_HORIZONTAL); b.setClipChildren(false); b.setClipToPadding(false);
+        ImageView c = new ImageView(this); GradientDrawable g = new GradientDrawable(); g.setShape(GradientDrawable.OVAL); g.setColor(color);
+        c.setBackground(new RippleDrawable(ColorStateList.valueOf(0x55ffffff), g, null)); c.setImageResource(android.R.drawable.sym_action_call); c.setColorFilter(Color.WHITE);
+        c.setScaleType(ImageView.ScaleType.FIT_CENTER); int p = dp(20); c.setPadding(p, p, p, p); c.setContentDescription(label); c.setElevation(dp(6)); if (no) c.setRotation(135);
+        c.setOnClickListener(v -> { if (no) decline(); else accept(); });
+        b.addView(c, new LinearLayout.LayoutParams(dp(76), dp(76)));
+        LinearLayout.LayoutParams lp = wrap(); lp.topMargin = dp(12); b.addView(text(label, 15, Color.WHITE, false), lp); b.setPadding(0, dp(10), 0, 0);
+        if (!no) {
+            ObjectAnimator a = ObjectAnimator.ofPropertyValuesHolder(c, PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.09f), PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.09f));
+            a.setDuration(600); a.setRepeatCount(ValueAnimator.INFINITE); a.setRepeatMode(ValueAnimator.REVERSE); a.start();
+        }
         return b;
     }
 
-    private void clear() {
-        FcmService.stopRing();
-        NotificationManager n = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        if (n != null) n.cancel(9);
-    }
-
     private void accept() {
-        clear();
-        startActivity(new Intent(this, MainActivity.class)
-                .setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK)
-                .putExtra("call_chat", chat).putExtra("call_video", video).putExtra("call_answer", true));
-        finish();
+        final Intent i = FcmService.answer(this, x("call_chat"), getIntent().getBooleanExtra("call_video", false));
+        FcmService.stopRing(); startActivity(i); FcmService.endRing(this); finish();
     }
 
-    private void decline() { clear(); finish(); }
+    private void decline() { sendBroadcast(FcmService.decline(this, x("call_chat"), x("u"), x("k"), x("url"))); finish(); }
 
-    @Override public void onBackPressed() { decline(); }
+    /* ovoz balandligi tugmasi: jiringlash jim boʻladi, qoʻngʻiroq qoladi (telefondagidek) */
+    @Override
+    public boolean onKeyDown(int k, android.view.KeyEvent e) {
+        if (k == android.view.KeyEvent.KEYCODE_VOLUME_DOWN || k == android.view.KeyEvent.KEYCODE_VOLUME_UP) { FcmService.stopRing(); return true; }
+        return super.onKeyDown(k, e);
+    }
 }

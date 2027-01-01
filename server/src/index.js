@@ -35,6 +35,7 @@ export default {
       if (p.startsWith('/api/') && req.method === 'POST') {
         const len = +req.headers.get('content-length') || 0; if (len > (p === '/api/admin' ? 5e6 : 200000)) return J({ err: 'big' }, 413);
         const ip = req.headers.get('cf-connecting-ip') || 'local', body = await req.json().catch(() => ({})), tok = (req.headers.get('authorization') || '').replace('Bearer ', '');
+        if (p === '/api/calldec') return J(await hub.callDec(body));
         if (p === '/api/auth') return J(await hub.auth(body, ip));
         if (p === '/api/admin') return J(await hub.admin(tok, body, ip, (req.headers.get('user-agent') || '').slice(0, 200)));
         return J({ err: 'yoʻq' }, 404);

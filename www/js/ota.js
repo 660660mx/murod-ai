@@ -2,14 +2,14 @@
 (function () {
 'use strict';
 const S = STORE, N = NET, G = GO108, nat = !!self.Capacitor?.isNativePlatform?.(), U = () => OTA.mock || (nat ? self.Capacitor.Plugins.CapacitorUpdater : null); let busy = false, note = '';
-const lsd = k => { try { localStorage.removeItem(k); } catch { } }, busyNow = () => TABLE.open || SOC.inCall;
+const lsd = k => { try { localStorage.removeItem(k); } catch { } }, busyNow = () => TABLE.open || !!SOC.call || SOC.ringing;
 /* yangi versiya tayyor: oʻyin paytida soʻralmaydi */
 /* jimgina yangilanish: odam band boʻlmaganda oʻzi almashadi, hech narsa soʻralmaydi. Sinov versiyasidagina soʻraladi */
 let calm = 0; for (const k of ['pointerdown', 'keydown', 'touchmove']) addEventListener(k, () => { calm = Date.now(); }, { capture: true, passive: true });
 const free = () => !busyNow() && document.querySelector('#dlg')?.hidden !== false && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '') && !document.querySelector('#gdv') && !MUSIC.on; let quietT = 0;
 function silent(v, f) { if (note === v) return; note = v; const L = S.get('otaR', {}); if (L.v === v && Date.now() - L.t < 36e5) return; clearInterval(quietT); const go = () => { if (!free()) return; if (!document.hidden && !(['home', 'hello'].includes(APP.page) && Date.now() - calm > (self.OTA_MS || 12000))) return; clearInterval(quietT); S.put('otaR', { v, t: Date.now() }); if (!document.hidden) S.put('pgk', APP.page); f(); }; quietT = setInterval(go, 1000); document.addEventListener('visibilitychange', () => { if (document.hidden) go(); }); }
 /* yangi versiya: bitta tugma, bosilsa oʻzi yangilanadi. Yangilanmaguncha oʻynab boʻlmaydi; oʻyin ketayotgan boʻlsa tugashini kutadi (uzoq oʻyinda darrov) */
-let gate = 0; const playing = () => { const V = TABLE.open && TABLE.V; return !!V && !(V.cfg?.long || V.wt) || SOC.inCall; };
+let gate = 0; const playing = () => { const V = TABLE.open && TABLE.V; return !!V && !(V.cfg?.long || V.wt) || !!SOC.call || SOC.ringing; };
 function must(v, f) { if (note === v) return; note = v; clearInterval(gate); const show = () => { if (playing() || document.querySelector('#upg')) return; clearInterval(gate); const e = document.createElement('div'); e.id = 'upg'; e.setAttribute('role', 'alertdialog'); e.innerHTML = `<div class="bx"><div class="pf"><span class="gfb">🚀</span><h2>${t('upT')}</h2><p>${t('upS')}</p></div><button class="btn go">${t('upB')}</button></div>`; document.querySelector('#app').append(e); e.querySelector('button').onclick = z => { z.target.disabled = true; z.target.innerHTML = '<i class="spin sm"></i>'; S.put('pgk', APP.page); setTimeout(f, 60); setTimeout(() => { e.remove(); note = ''; }, 15000); }; }; gate = setInterval(show, 1200); show(); }
 function offer(v, f, test) { if (!test) return self.OTA_MS ? silent(v, f) : must(v, f); if (note === v) return; if (busyNow()) return void setTimeout(() => offer(v, f, test), 15000); note = v; APP.dlg(`<div class="pf"><h2>${t(test ? 'otT' : 'otR')}</h2><p>${t(test ? 'otTs' : 'otRs')}</p></div><button class="btn go" data-y>${t('otY')}</button><button class="btn gh" data-x>${t('otL')}</button>`, e => { const b = e.target.closest('button'); if (!b) return; APP.dlg(); if ('y' in b.dataset) f(); }); }
 /* ilova ochildi va ishlayapti */

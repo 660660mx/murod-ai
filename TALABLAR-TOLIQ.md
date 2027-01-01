@@ -88,3 +88,6 @@
 - **T-b:** Qoʻngʻiroq tugmalari — ilova **ochiq** holatda yumaloq qizil(rad)/yashil(javob).
 - **T-c:** Qoʻngʻiroq ilova **yopiq** holatda — bildirishnoma + toʻliq ekran. Server endi push'ni har doim yuboradi; lekin Xiaomi(MIUI)/Samsung'da **Autostart + batareya «cheklovsiz»** yoqilishi shart (telefon sozlamasi, kod emas).
 - **T-d:** Suhbat (in-call) ekrani — telefondek professional koʻrinish.
+
+## 25-toʻplam (2027-01-01)
+Qoʻngʻiroq qayta yozildi, T-a, T-b, T-d yopildi. T-c uchun yangi APK kerak. Har raqamning holati va dalili: `TALABLAR25.md`. Qoʻngʻiroq qoidalari: `server/src/v34.js`, sinovi: `test/v34.js`.

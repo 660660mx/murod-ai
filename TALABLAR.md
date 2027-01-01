@@ -13,12 +13,12 @@ Murodjon bergan 8 talab. Qoida: bajarildi / qisman / bajarilmadi.
 - [x] Oddiy surat: 24 soatga 7 yulduz — 2.4.165
 - [x] Gif: 24 soatga 10 yulduz, muddati oʻtsa asl rasmga qaytadi — 2.4.165
 
-## T3 — Menyu tartibi
-- [ ] «Qoʻllanma» + «Haqiqiy pul ishlash» setka ichiga, studiya uslubidagi ikonka bilan
+## T3 — Menyu tartibi (kodda bor; yozuvi 25-toʻplamda yangilandi)
+- [x] «Qoʻllanma» + «Haqiqiy pul ishlash» setka ichiga, studiya uslubidagi ikonka bilan
 
-## T4 — Bosqichma-bosqich (kampaniya)
-- [ ] 1 ta davlat + davlatdagi eng mashhur joylar = bosqichlar (sonsiz, xarita uslubida)
-- [ ] Yuqori grafika, aqli oʻsib boradigan botlar, turli sonli raqiblar
+## T4 — Bosqichma-bosqich (kampaniya; kodda bor, 25-toʻplamda yozuvi yangilandi)
+- [x] 1 ta davlat + davlatdagi eng mashhur joylar = bosqichlar (sonsiz, xarita uslubida)
+- [x] Yuqori grafika, aqli oʻsib boradigan botlar, turli sonli raqiblar
 
 ## T5 — 1 bosishda oʻyin (tezkor)
 - [x] «Yana oʻynash» tugmasi — oxirgi oʻyinni bir bosishda — 2.4.166
@@ -42,4 +42,4 @@ Murodjon bergan 8 talab. Qoida: bajarildi / qisman / bajarilmadi.
 2. [ ] T6 (guruh video + SFU)
 3. [ ] T2 + T3 + T5
 4. [ ] T1 native ekran + Telegram-VIP
-5. [ ] T4 (kampaniya)
+5. [x] T4 (kampaniya)

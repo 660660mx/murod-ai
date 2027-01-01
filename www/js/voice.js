@@ -72,7 +72,7 @@ const NO = '[data-act="buy"],[data-act="iap"],[data-act="boost"],[data-act="rank
 const plain = s => s.toLowerCase().replace(/[ʻʼ‘’'`´]/g, "'").replace(/ё/g, 'ё').replace(/[^\p{L}\p{N}' ]+/gu, ' ').replace(/\s+/g, ' ').trim(), box = () => $('#dlg').hidden ? TABLE.open ? $('#game') : $('#app') : $('#dlg');
 const seen = e => { const r = e.getBoundingClientRect(); return r.width > 4 && r.height > 4 && !e.disabled; };
 function labels() { const o = new Map(); for (const e of box().querySelectorAll('button,a.btn')) { if (e.matches(NO) || e.closest('#hd') || !seen(e) || $('#dlg').hidden && e.closest('#dlg')) continue; const w = e.querySelector('.rt b,.ds'), L = [e.getAttribute('aria-label'), w?.textContent, e.textContent]; for (const s of L) { const p = s && plain(s); if (!p || p.length > 34 || p.split(' ').length > 4 || /^\d+$/.test(p) || p.length < 3) continue; if (!o.has(p)) o.set(p, []); if (!o.get(p).includes(e)) o.get(p).push(e); } } return o; }
-const mode = () => NM ? 'pick' : $('#dlg .rng') ? 'ring' : !$('#dlg').hidden ? $('#dlg .su4') ? 'suit' : $('#dlg input') ? 'code' : 'dlg' : TABLE.open ? 'table' : /^(priv|tours)$/.test(APP.page) ? 'code' : 'menu';
+const mode = () => NM ? 'pick' : SOC.ringing ? 'ring' : !$('#dlg').hidden ? $('#dlg .su4') ? 'suit' : $('#dlg input') ? 'code' : 'dlg' : TABLE.open ? 'table' : /^(priv|tours)$/.test(APP.page) ? 'code' : 'menu';
 const FILL = { uz: ['tashlayman', 'yuraman', "qo'yaman", 'yur', 'tashla'], ru: ['хожу', 'кладу', 'ставлю', 'моя'], en: ['of', 'i', 'play', 'the', 'put', 'my', 'card'] };
 /* ketma-ket yurish: «8 qora, 8 chir, dama, qora boʻlsin». WILD – dama aytgan rangni bildiradigan soʻzlar */
 const WILD = { uz: ["bo'lsin", "bo'ladi"], ru: ['будет', 'пусть', 'масть', 'заказываю'], en: ['suit', 'make', 'it', 'be', 'let'] }, SEP = { uz: ['keyin', 'va', 'yana', 'ustiga'], ru: ['потом', 'затем', 'и'], en: ['then', 'and'] };
@@ -140,7 +140,7 @@ function run(c) {
   switch (c.a) {
     case 'nums': numsOn(!NM); return true; case 'dict': return dictOn();
     case 'flow': case 'flowu': { const e = scr(); clearInterval(flow.t); flow.t = setInterval(() => { const y = e.scrollTop; e.scrollTop += c.a === 'flow' ? 2 : -2; if (e.scrollTop === y || !document.contains(e)) clearInterval(flow.t); }, 33); return true; } case 'hold': clearInterval(flow.t); return true;
-    case 'cy': return click(dq('[data-a="y"]')); case 'cn': return click(dq('[data-a="n"]'));
+    case 'cy': return click($('#rng [data-a="y"]')); case 'cn': return click($('#rng [data-a="n"]'));
     case 'card': {
       if (m === 'suit') return click(dq(`[data-s="${c.s[0]}"]`)); const v = T.V?.v; if (!v || !T.mine()) return t('vcTurn'); const A = [...new Set(v.hand.filter(x => rankOf(x) === c.r).map(x => x % 36))]; let k = c.s.length ? A.find(x => suitOf(x) === c.s[0]) : A.length === 1 ? A[0] : undefined, w2 = c.s[1];
       const pg = T.pg(), lg = x => pg.legal(x), LG = A.filter(lg); if (k === undefined && !c.s.length && LG.length === 1) k = LG[0]; if (k === undefined && !c.s.length) return A.length ? t('vcWhich') : t('vcNo'); if (k === undefined && c.r === 6 && c.s.length === 1 && A.length === 1) { k = A[0]; w2 = c.s[0]; } if (k === undefined) return t('vcNo'); const id = v.hand.find(x => x % 36 === k);
@@ -163,7 +163,7 @@ function run(c) {
     case 'one': return click($('#o1')); case 'surrender': if (!T.open) return false; T.back(); return true;
     case 'tip': return T.open ? (H14.toggle(), true) : go('home'); case 'dotip': return click($('#hp [data-do]'));
     case 'mic': case 'cam': { if (SOC.inCall) return click($(`#call [data-k="${c.a}"]`)); if (!T.open || !T.D.on) return false; T.media(c.a === 'mic' ? 'audio' : 'video'); return true; }
-    case 'hang': if (SOC.inCall) { SOC.endCall(); return true; } if (T.open && T.cl) { T.hang(); return true; } return false;
+    case 'hang': if (SOC.call) { SOC.endCall(); return true; } if (T.open && T.cl) { T.hang(); return true; } return false;
     case 'chat': return T.open ? click($('[data-t="chat"]')) : (SOC.G.fr('chat'), go('friends')); case 'music': MUSIC.toggle(); return true; case 'stickers': return click($('#rfs')); case 'sort': S.set.sortV = !S.set.sortV; S.save(); if (T.open) T.redraw?.(); return true;
     case 'invite': PLAY.invite(); return true; case 'ready': return click($('#rdb')) || click(dq('.go'));
     case 'yes': return click(dq('.btn.go') || dq('.btn.gold') || $('#rdb')); case 'no': if (NM) { numsOn(false); return true; } return click(dq('[data-x]') || dq('.btn.gh') || dq('[data-a="n"]') || dq('[data-a="x"]')) || (APP.goBack(), true);

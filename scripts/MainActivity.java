@@ -1,7 +1,5 @@
 package PACKAGE;
 
-import android.app.NotificationManager;
-import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
@@ -25,11 +23,15 @@ public class MainActivity extends BridgeActivity {
         Go108.PEND_CHAT = i.getStringExtra("call_chat");
         Go108.PEND_VIDEO = i.getBooleanExtra("call_video", false);
         i.removeExtra("call_answer");
-        FcmService.stopRing();
-        NotificationManager n = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        if (n != null) n.cancel(9);
-        if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true); }
-        else getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+        FcmService.endRing(this);
+        overLock(true);
+    }
+
+    /** Ilova qulf ustida faqat javob berilgan qoʻngʻiroq davomida koʻrinadi, tugashi bilan qulf qaytadi */
+    void overLock(boolean on) {
+        if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(on); setTurnScreenOn(on); return; }
+        int f = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON;
+        if (on) getWindow().addFlags(f); else getWindow().clearFlags(f);
     }
 
     @Override

@@ -94,14 +94,8 @@ export function install(Hub, API, ADM) {
       } else if (r.t <= t) near(t + 6e4);
     }
     const m = day(now()).slice(0, 7), lm = this.kv('invm', m); if (lm !== m) { const b = this.one('SELECT * FROM invm WHERE m=? ORDER BY n DESC LIMIT 1', lm); if (b) { this.money(b.uid, 0, 5, 'oyning eng faol taklifchisi'); this.send(b.uid, { e: 'cprize', i: 1, s: 5, id: 'inv' }); tellMe(this, b.uid); } this.q('DELETE FROM invm WHERE m<?', lm); } this.setkv('invm', m); near(at(eom(day(now())), 24, 1));
-    for (const [k, v] of Object.entries(this.kv('ctime', {}))) { if (v <= Date.now()) this.callCut(k); else near(v); } this.q('DELETE FROM arch WHERE t<?', t - 90 * DAY); return nx - SH;
+    for (const [k, v] of Object.entries(this.kv('ctime', {}))) { if (v <= Date.now()) this.callCut(k); else near(v); } near(this.callTick()); this.q('DELETE FROM arch WHERE t<?', t - 90 * DAY); return nx - SH;
   };
-
-  /* ---- qoʻngʻiroq: doʻst boʻlmaganga faqat VIP, VIP boʻlmaganga 1 soat ---- */
-  P.callOk = function (u, ch) { if (ch.k === 'dm') { const o = ch.id.split(':').find(x => x !== u.id); if (this.blk(u.id, o)) E('blok'); const ow = this.user(o), cw = ow ? (JSON.parse(ow.d || '{}').callw || 0) : 0; if (cw === 2) E('nocallu'); if (cw === 1 && !this.fr(u.id, o)) E('fronly'); } const c = this.conf(); if (c.nocall) E('nocall'); if (JSON.parse(u.lim || '{}').call > Date.now()) E('nocall'); };
-  P.callT = function (c, id, off) { const T = this.kv('ctime', {}), k = c + '|' + id; if (off) { if (!(k in T)) return; delete T[k]; } else { if (this.user(id).vip > Date.now()) return 0; const lim = Date.now() + (this.conf().callmin || 10) * 6e4; T[k] = T[k] > Date.now() ? T[k] : lim; this.wake(T[k] + 300); } this.setkv('ctime', T); return T[k]; };
-  P.callCut = function (k, r = 'hour') { const [c, id] = k.split('|'); this.callT(c, id, 1); const s = this.calls?.get(c); this.send(id, { e: 'callcut', chat: c, r }); if (s?.delete(id)) { if (!s.size) this.calls.delete(c); this.keepCalls(); for (const x of s) this.send(x, { e: 'callout', chat: c, id }); this.calln(this.one('SELECT * FROM chats WHERE id=?', c)); } };
-  P.keepCalls = function () { this.setkv('calls', [...this.calls || []].map(([c, s]) => [c, [...s]])); };
 
   /* ---- guruh: rasm, @havola, ruxsatlar, odam qoʻshish ---- */
   const role = (h, c, u) => h.one("SELECT c.*,m.role FROM chats c JOIN mem m ON m.chat=c.id AND m.uid=? WHERE c.id=? AND c.k<>'dm' AND m.role>=0", u, String(c));

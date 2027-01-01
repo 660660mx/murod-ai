@@ -2,8 +2,9 @@
 (function () {
 'use strict';
 const S = STORE, LIM = 50000, GAP = 5 * 60000; let last = Date.now(), said = 0, au = null, el = null, armed = true;
+setInterval(() => document.body.classList.toggle('tinch', Date.now() - last > 15000 || TABLE.open || !!SOC.call || SOC.ringing), 2500);
 const hide = () => { el?.remove(); el = null; }, hush = () => { if (au) { au.pause(); au = null; } };
-const busy = () => document.hidden || !document.hasFocus() || TABLE.open || SOC.inCall || S.set.idle === false || !S.me.ok || !$('#dlg').hidden || MUSIC.on || ['hello'].includes(APP.page) || APP.page.startsWith('chat-') || /INPUT|TEXTAREA/.test(document.activeElement?.tagName || '') || [...document.querySelectorAll('audio,video')].some(x => !x.paused);
+const busy = () => document.hidden || !document.hasFocus() || TABLE.open || SOC.call || SOC.ringing || S.set.idle === false || !S.me.ok || !$('#dlg').hidden || MUSIC.on || ['hello'].includes(APP.page) || APP.page.startsWith('chat-') || /INPUT|TEXTAREA/.test(document.activeElement?.tagName || '') || [...document.querySelectorAll('audio,video')].some(x => !x.paused);
 const $ = s => document.querySelector(s), act = e => { last = Date.now(); armed = true; if (el && !el.contains(e.target)) hide(); hush(); };
 for (const k of ['pointerdown', 'keydown', 'wheel', 'touchmove']) addEventListener(k, act, { capture: true, passive: true });
 document.addEventListener('visibilitychange', () => { last = Date.now(); if (document.hidden) { hush(); hide(); } });
