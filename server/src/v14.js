@@ -98,7 +98,7 @@ export function install(Hub, API, ADM) {
   };
 
   /* ---- qoʻngʻiroq: doʻst boʻlmaganga faqat VIP, VIP boʻlmaganga 1 soat ---- */
-  P.callOk = function (u, ch) { if (ch.k === 'dm') { const o = ch.id.split(':').find(x => x !== u.id); if (this.blk(u.id, o)) E('blok'); } const c = this.conf(); if (c.nocall) E('nocall'); if (JSON.parse(u.lim || '{}').call > Date.now()) E('nocall'); };
+  P.callOk = function (u, ch) { if (ch.k === 'dm') { const o = ch.id.split(':').find(x => x !== u.id); if (this.blk(u.id, o)) E('blok'); const ow = this.user(o), cw = ow ? (JSON.parse(ow.d || '{}').callw || 0) : 0; if (cw === 2) E('nocallu'); if (cw === 1 && !this.fr(u.id, o)) E('fronly'); } const c = this.conf(); if (c.nocall) E('nocall'); if (JSON.parse(u.lim || '{}').call > Date.now()) E('nocall'); };
   P.callT = function (c, id, off) { const T = this.kv('ctime', {}), k = c + '|' + id; if (off) { if (!(k in T)) return; delete T[k]; } else { if (this.user(id).vip > Date.now()) return 0; const lim = Date.now() + (this.conf().callmin || 10) * 6e4; T[k] = T[k] > Date.now() ? T[k] : lim; this.wake(T[k] + 300); } this.setkv('ctime', T); return T[k]; };
   P.callCut = function (k, r = 'hour') { const [c, id] = k.split('|'); this.callT(c, id, 1); const s = this.calls?.get(c); this.send(id, { e: 'callcut', chat: c, r }); if (s?.delete(id)) { if (!s.size) this.calls.delete(c); this.keepCalls(); for (const x of s) this.send(x, { e: 'callout', chat: c, id }); this.calln(this.one('SELECT * FROM chats WHERE id=?', c)); } };
   P.keepCalls = function () { this.setkv('calls', [...this.calls || []].map(([c, s]) => [c, [...s]])); };

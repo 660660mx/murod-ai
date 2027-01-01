@@ -49,11 +49,13 @@ public class FcmService extends com.capacitorjs.plugins.pushnotifications.Messag
         int fl = PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT;
         PendingIntent answerPI = PendingIntent.getActivity(c, 101, ai, fl);
         PendingIntent declinePI = PendingIntent.getBroadcast(c, 102, new Intent(c, CallDecline.class), fl);
+        Intent fi = new Intent(c, IncomingCallActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("call_chat", chat).putExtra("call_video", video).putExtra("call_name", name);
+        PendingIntent fsPI = PendingIntent.getActivity(c, 103, fi, fl);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, "incall") : new Notification.Builder(c);
         b.setSmallIcon(getApplicationInfo().icon).setContentTitle(name)
                 .setContentText(video ? "\uD83D\uDCF9 Video qoʻngʻiroq" : "\uD83D\uDCDE Qoʻngʻiroq")
                 .setCategory(Notification.CATEGORY_CALL).setOngoing(true).setAutoCancel(false)
-                .setVisibility(Notification.VISIBILITY_PUBLIC).setFullScreenIntent(answerPI, true);
+                .setVisibility(Notification.VISIBILITY_PUBLIC).setFullScreenIntent(fsPI, true);
         if (Build.VERSION.SDK_INT >= 31) {
             android.app.Person p = new android.app.Person.Builder().setName(name).build();
             b.setStyle(Notification.CallStyle.forIncomingCall(p, declinePI, answerPI));
