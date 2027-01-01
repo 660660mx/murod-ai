@@ -359,3 +359,6 @@ article img{width:100%;border-radius:14px}article{border-bottom:1px solid var(--
 #bc .bcs{flex-wrap:nowrap!important}#bc.adm .bct{max-height:34%}#bc.adm .bcq{top:calc(var(--sat) + 62px)}
 .t3 .lvd{position:absolute;left:7px;top:7px;height:22px;padding:0 7px;font-size:11px;gap:4px;border-radius:11px;background:#d2202f;color:#fff;box-shadow:none!important}.t3 .lvd:not(.on){display:none}.t3 .lvd i{width:7px;height:7px;background:#fff!important}
 @media(max-width:400px){.qk2>span{margin-left:8px}}
+
+/* majburiy anketa */
+#anq{position:fixed;inset:0;z-index:190;background:#04201ff2;display:grid;place-items:safe center;padding:calc(var(--sat) + 12px) 14px 14px;overflow:auto}#anq .bx{max-height:none;margin:auto}#anq label,#anq .lb{display:grid;gap:6px;font-weight:600;font-size:15px;text-align:left}#anq select{width:100%;min-height:50px;font-size:17px}#anq .seg button{min-height:48px}#anq #aqe{color:#a3141f;font-weight:600;min-height:20px;margin:0}

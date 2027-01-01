@@ -43,3 +43,8 @@
 | SortableJS/Sortable | 1.15.7 | MIT | bloklarni surish |
 | kazuhikoarase/qrcode-generator | 2.0.4 | MIT | 2-bosqich QR kodi |
 | catamphetamine/write-excel-file | 4.1.24 | MIT | Excel fayl |
+
+## 2.5 (xarita, tahlil markazi, ovozli yordamchi)
+- Natural Earth, admin-1 va davlat chegaralari (public domain): `www/js/geo.js`, `admin/lib/uz.json`. Dunyo chegarasi: world-atlas (ISC), manbasi Natural Earth: `admin/lib/world.json`.
+- Prognoz usullari (Holt, Holt-Winters), bogʻliqlik va oraliq hisobi oʻzimiz yozgan: `server/src/bimath.js`.
+- Nutqni tanish: telefon yoki brauzer tanigichi, Cloudflare Workers AI `whisper-large-v3-turbo` (MIT), ixtiyoriy TinyASR; ovoz: telefon ovozi yoki Gapiring (litsenziyalari `server/jonli/ai/`).

@@ -27,7 +27,7 @@ export default {
       if (p.startsWith('/t/')) return env.TABLE.get(env.TABLE.idFromName(p.slice(3))).fetch(req);
       if (p === '/tg/hook') { const k = env.TELEGRAM_BOT_TOKEN; if (req.method !== 'POST' || !k || !same(req.headers.get('x-telegram-bot-api-secret-token') || '', await hookKey(k))) return J({ err: 'yoʻq' }, 404); return J(await hub.tgHook(await req.json())); }
       if (p.startsWith('/tg/hook/')) { if (req.method !== 'POST') return J({ err: 'yoʻq' }, 404); const r = await hub.tgHookB(p.slice(9).slice(0, 20), req.headers.get('x-telegram-bot-api-secret-token') || '', await req.json()); return r ? J(r) : J({ err: 'yoʻq' }, 404); }
-      if (p === '/api/media' || p === '/api/store' || p === '/api/stt' && req.method === 'POST' || p === '/api/korish' && req.method === 'POST') return hub.fetch(req);
+      if (p === '/api/media' || p === '/api/store' || p === '/api/stt' && req.method === 'POST' || p === '/api/vxstt' && req.method === 'POST' || p === '/api/korish' && req.method === 'POST') return hub.fetch(req);
       if (p === '/api/ota') return J(await hub.otaMan((u.searchParams.get('v') || '').slice(0, 20), parseInt(u.searchParams.get('b'), 10) || 0, u.searchParams.get('p') === '1' ? 1 : 0));
       if (p.startsWith('/o/')) { const q = decodeURIComponent(p.slice(3)); try { return await otaServe(hub, q, u.origin); } catch { await new Promise(r => setTimeout(r, 300)); return await otaServe(env.HUB.get(env.HUB.idFromName('hub')), q, u.origin); } }
       if (p === '/api/health') return J({ ok: 1 });
@@ -39,6 +39,8 @@ export default {
         if (p === '/api/admin') return J(await hub.admin(tok, body, ip, (req.headers.get('user-agent') || '').slice(0, 200)));
         return J({ err: 'yoʻq' }, 404);
       }
+      if (p.startsWith('/s/')) { const c = await hub.smClick(decodeURIComponent(p.slice(3)).slice(0, 12), req.headers.get('cf-connecting-ip') || 'local', (req.headers.get('user-agent') || '').slice(0, 200)); return new Response(null, { status: 302, headers: { location: `${u.origin}/${c ? '?ref=s-' + c : ''}`, 'cache-control': 'no-store' } }); }
+      if (p === '/api/smm/cb' && req.method === 'GET') { const m = await hub.smmCb({ code: (u.searchParams.get('code') || '').slice(0, 2000), state: (u.searchParams.get('state') || '').slice(0, 60) }); return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>108</title><body style="font:18px/1.5 system-ui;background:#0b0e22;color:#eef;display:grid;place-items:center;min-height:90vh;padding:20px;text-align:center"><p>${m.replace(/[&<>]/g, x => '&#' + x.charCodeAt(0) + ';')}</p>`, { headers: { 'content-type': 'text/html;charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } }); }
       if (p.startsWith('/j/')) return Response.redirect(`${u.origin}/?j=${encodeURIComponent(p.slice(3))}${u.searchParams.get('ref') ? '&ref=' + encodeURIComponent(u.searchParams.get('ref')) : ''}`, 302);
       if (p === '/js/config.js' && env.TELEGRAM_BOT_TOKEN && Date.now() - tgT > 6e5) { tgT = Date.now(); ctx.waitUntil(hub.tgUp().catch(() => { })); }
       if (p === '/js/config.js' && (!cf || Date.now() - cf.t > 15000)) cf = { t: Date.now(), v: await hub.otaWeb().catch(() => ({ v: '', ov: {} })) };

@@ -1,7 +1,7 @@
 /* Server bilan aloqa: bitta doimiy ulanish, soʻrov-javob va xabarlar */
 (function () {
 'use strict';
-const S = STORE, on = {}, q = new Map(); let ws, k = 0, wait = 0, tm, pg, dead = false;
+const S = STORE, on = {}, q = new Map(); const RT = { n: 0, ms: 0, x: 0 }; let pt = 0, rt0 = 0, ws, k = 0, wait = 0, tm, pg, dead = false;
 const web = /^https?:$/.test(location.protocol) && !self.Capacitor?.isNativePlatform?.() && !/claude|anthropic/.test(location.hostname);
 const N = self.NET = {
   base: (GO108.server || (web ? location.origin : '')).replace(/\/$/, ''), ok: false, me: null, conf: {}, unread: 0, get has() { return !!N.base; }, get token() { return S.get('token', ''); },
@@ -19,10 +19,12 @@ const N = self.NET = {
   async upload(f, name) { if (f.size > 8e6) { APP.toast(t('tooBig')); return null; } try { const r = await (await fetch(N.base + '/api/media', { method: 'POST', headers: { authorization: 'Bearer ' + N.token, 'content-type': (f.type || 'application/octet-stream').split(';')[0], 'x-name': encodeURIComponent(name || f.name || 'fayl') }, body: f })).json(); if (r.err) { APP.toast(N.why(r.err)); return null; } return r; } catch { APP.toast(t('offl')); return null; } },
   table: (id, q = '') => new WebSocket(`${N.base.replace(/^http/, 'ws')}/t/${id}?k=${N.token}${q}`), link: id => `${N.base}/j/${id}${N.me ? '?ref=' + N.me.id : ''}`, off() { dead = true; ws?.close(); }
 };
+/* javob vaqti va uzilishlar soni: 5 daqiqada bir serverga yuboriladi */
+function rtt() { if (!N.ok || Date.now() - rt0 < 3e5 || !RT.n) return; rt0 = Date.now(); N.do('rtt', { n: RT.n, ms: Math.round(RT.ms / RT.n), x: RT.x }); RT.n = RT.ms = RT.x = 0; }
 function open() {
   clearTimeout(tm); if (ws) { ws.onclose = null; ws.close(); } ws = new WebSocket(`${N.base.replace(/^http/, 'ws')}/ws?k=${N.token}&p=${self.TGW?.on ? 'tg' : self.Capacitor?.isNativePlatform?.() ? 'apk' : matchMedia('(display-mode:standalone)').matches || navigator.standalone ? 'pwa' : 'web'}`);
-  ws.onmessage = e => { const d = JSON.parse(e.data); if (d.r && !d.e) { const f = q.get(d.r); q.delete(d.r); return f?.(d); } if (d.e === 'p') return; if (d.e === 'hi') { N.ok = true; wait = 0; N.conf = d.conf; N.unread = d.unread; N.setMe(d.me); N.fire('up'); if (d.warns?.length) N.fire('warns', { list: d.warns }); if (d.req?.length) N.fire('reqs', { list: d.req }); if (d.sup) N.fire('sup', { n: d.sup }); clearInterval(pg); pg = setInterval(() => { try { ws.send('p'); } catch { } }, 40000); return; } if (d.e === 'bye') { S.put('token', ''); return; } if (d.e === 'me') return N.setMe(d.me); N.fire(d.e, d); };
-  ws.onclose = e => { const was = N.ok; N.ok = false; clearInterval(pg); for (const f of q.values()) f({ err: 'net' }); q.clear(); if (was) N.fire('down'); if (e.code === 4003 || dead) return; retry(); };
+  ws.onmessage = e => { const d = JSON.parse(e.data); if (d.r && !d.e) { const f = q.get(d.r); q.delete(d.r); return f?.(d); } if (d.e === 'p') { if (pt) { const z = performance.now() - pt; pt = 0; if (z < 20000) { RT.n++; RT.ms += z; } rtt(); } return; } if (d.e === 'hi') { N.ok = true; wait = 0; N.conf = d.conf; N.unread = d.unread; N.setMe(d.me); N.fire('up'); if (d.warns?.length) N.fire('warns', { list: d.warns }); if (d.req?.length) N.fire('reqs', { list: d.req }); if (d.sup) N.fire('sup', { n: d.sup }); clearInterval(pg); pg = setInterval(() => { try { pt = performance.now(); ws.send('p'); } catch { } }, 40000); return; } if (d.e === 'bye') { S.put('token', ''); return; } if (d.e === 'me') return N.setMe(d.me); N.fire(d.e, d); };
+  ws.onclose = e => { const was = N.ok; N.ok = false; clearInterval(pg); for (const f of q.values()) f({ err: 'net' }); q.clear(); if (was) { N.fire('down'); if (!document.hidden && !dead && navigator.onLine) RT.x++; } if (e.code === 4003 || dead) return; retry(); };
 }
 function retry() { clearTimeout(tm); wait = Math.min(30000, (wait || 700) * 1.7); tm = setTimeout(() => N.token ? open() : N.start(), wait); }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && N.has && S.me.ok && !N.ok && !dead) { wait = 0; retry(); } });

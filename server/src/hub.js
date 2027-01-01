@@ -22,6 +22,10 @@ import { v26Install, v26Schema } from './v26.js';
 import { v27Install, v27Schema } from './v27.js';
 import { v28Install, v28Schema } from './v28.js';
 import { v29Install } from './v29.js';
+import { v30Install, v30Schema } from './v30.js';
+import { v31Install, v31Schema } from './v31.js';
+import { v32Install, v32Schema } from './v32.js';
+import { v33Install, v33Schema } from './v33.js';
 import { otaInstall, otaSchema } from './ota.js';
 import { uiInstall, uiSchema } from './ui.js';
 import { omInstall, omSchema } from './ombor.js';
@@ -62,7 +66,7 @@ export class Hub extends DurableObject {
       CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);`);
       for (const x of ["users ADD COLUMN mis INT DEFAULT 0", "users ADD COLUMN lim TEXT DEFAULT '{}'", 'msgs ADD COLUMN ex INT DEFAULT 0', "msgs ADD COLUMN re TEXT DEFAULT ''", "rep ADD COLUMN med TEXT DEFAULT ''", "rep ADD COLUMN ctx TEXT DEFAULT ''", 'users ADD COLUMN refp INT DEFAULT 0', 'users ADD COLUMN avn INT DEFAULT 0', 'users ADD COLUMN refj INT DEFAULT 0']) try { ctx.storage.sql.exec('ALTER TABLE ' + x); } catch { }
       ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS warns(id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT, x TEXT, by TEXT, t INT, seen INT DEFAULT 0); CREATE INDEX IF NOT EXISTS ms2 ON msgs(ex) WHERE ex>0;');
-      schema(ctx.storage.sql); tgSchema(ctx.storage.sql); v15Schema(ctx.storage.sql); v16Schema(ctx.storage.sql); tggSchema(ctx.storage.sql); v17Schema(ctx.storage.sql); v20Schema(ctx.storage.sql); v21Schema(ctx.storage.sql); v22Schema(ctx.storage.sql); v25Schema(ctx.storage.sql); otaSchema(ctx.storage.sql); uiSchema(ctx.storage.sql); tg20Schema(ctx.storage.sql); omSchema(ctx.storage.sql); v24Schema(ctx.storage.sql); v26Schema(ctx.storage.sql); v27Schema(ctx.storage.sql); v28Schema(ctx.storage.sql); const cl = this.kv('calls', []); if (cl.length) this.calls = new Map(cl.map(([c, s]) => [c, new Set(s)]));
+      schema(ctx.storage.sql); tgSchema(ctx.storage.sql); v15Schema(ctx.storage.sql); v16Schema(ctx.storage.sql); tggSchema(ctx.storage.sql); v17Schema(ctx.storage.sql); v20Schema(ctx.storage.sql); v21Schema(ctx.storage.sql); v22Schema(ctx.storage.sql); v25Schema(ctx.storage.sql); otaSchema(ctx.storage.sql); uiSchema(ctx.storage.sql); tg20Schema(ctx.storage.sql); omSchema(ctx.storage.sql); v24Schema(ctx.storage.sql); v26Schema(ctx.storage.sql); v27Schema(ctx.storage.sql); v28Schema(ctx.storage.sql); v30Schema(ctx.storage.sql); v31Schema(ctx.storage.sql); v32Schema(ctx.storage.sql); v33Schema(ctx.storage.sql); const cl = this.kv('calls', []); if (cl.length) this.calls = new Map(cl.map(([c, s]) => [c, new Set(s)]));
       const r = await ctx.storage.get('rooms'); if (r) this.rooms = new Map(r); await this.ulLoad().catch(e => console.error('ulanish', String(e?.message || e).slice(0, 120)));
       if (!await ctx.storage.getAlarm()) await ctx.storage.setAlarm(Date.now() + 6 * 36e5);
     });
@@ -144,11 +148,12 @@ export class Hub extends DurableObject {
       return new Response(o, { headers: h });
     }
     if (u.pathname === '/api/store') return this.omFetch(req, u);
+    if (u.pathname === '/api/vxstt') return this.vxStt(req);
     if (u.pathname === '/api/stt' || u.pathname === '/api/korish') return this.robHttp(req, u.pathname.slice(5));
     if (u.pathname === '/api/media') {
       const cors = { 'access-control-allow-origin': '*', 'content-type': 'application/json' }, J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: cors }), tok = (req.headers.get('authorization') || '').replace('Bearer ', '');
       const w = await this.who(tok), st = w ? null : await this.sessOf(tok); if (!w && !st) return J({ err: 'auth' }, 401); if (st && (st.ro || st.off)) return J({ err: 'ruxsat' }, 403); try { this.limit('med' + (w?.id || st.login), 40, 6e5); } catch { return J({ err: 'slow' }, 429); }
-      if (w && this.muted(w.id)) return J({ err: 'mute' }, 403); const b = await req.arrayBuffer(); if (!b.byteLength || b.byteLength > 8e6) return J({ err: 'big' }, 413);
+      if (w && this.muted(w.id)) return J({ err: 'mute' }, 403); const b = await req.arrayBuffer(); if (!b.byteLength || b.byteLength > (st ? 4e7 : 8e6)) return J({ err: 'big' }, 413);
       if (w && this.one('SELECT COALESCE(SUM(LENGTH(data)),0) s FROM media WHERE uid=? AND t>?', w.id, Date.now() - DAY).s > 6e7) return J({ err: 'quota' }, 413);
       const id = rid(12), type = str(req.headers.get('content-type'), 60).split(';')[0]; let nm = 'fayl'; try { nm = str(decodeURIComponent(req.headers.get('x-name') || 'fayl'), 80); } catch { }
       for (let i = 0, k = 0; i < b.byteLength; i += 1e6, k++) this.q('INSERT INTO media(id,part,type,name,size,uid,keep,t,data) VALUES(?,?,?,?,?,?,?,?,?)', id, k, type, nm, b.byteLength, w?.id || 'admin', w ? 0 : 1, Date.now(), b.slice(i, i + 1e6));
@@ -484,4 +489,4 @@ const ADM = {
   audit: { p: 'own', f(d) { return { list: this.q('SELECT * FROM audit ORDER BY id DESC LIMIT 100 OFFSET ?', int(d.off, 0, 1e6)) }; } }
 };
 install(Hub, API, ADM);
-v15Install(Hub, API); v16Install(Hub, API, ADM); tgInstall(Hub, API, ADM); tggInstall(Hub, API, ADM); v17Install(Hub, API, ADM); v18Install(Hub, API, ADM); v20Install(Hub, API, ADM); otaInstall(Hub, API, ADM); uiInstall(Hub, API, ADM); tg20Install(Hub, API, ADM); omInstall(Hub, API, ADM); v21Install(Hub, API, ADM); v22Install(Hub, API, ADM); v23Install(Hub, API, ADM); v24Install(Hub, API, ADM); v25Install(Hub, API, ADM); v26Install(Hub, API, ADM); v27Install(Hub, API, ADM); v28Install(Hub, API, ADM); v29Install(Hub, API, ADM);
+v15Install(Hub, API); v16Install(Hub, API, ADM); tgInstall(Hub, API, ADM); tggInstall(Hub, API, ADM); v17Install(Hub, API, ADM); v18Install(Hub, API, ADM); v20Install(Hub, API, ADM); otaInstall(Hub, API, ADM); uiInstall(Hub, API, ADM); tg20Install(Hub, API, ADM); omInstall(Hub, API, ADM); v21Install(Hub, API, ADM); v22Install(Hub, API, ADM); v23Install(Hub, API, ADM); v24Install(Hub, API, ADM); v25Install(Hub, API, ADM); v26Install(Hub, API, ADM); v27Install(Hub, API, ADM); v28Install(Hub, API, ADM); v29Install(Hub, API, ADM); v30Install(Hub, API, ADM); v31Install(Hub, API, ADM); v32Install(Hub, API, ADM, pw); v33Install(Hub, API, ADM);
