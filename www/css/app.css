@@ -380,10 +380,23 @@ article img{width:100%;border-radius:14px}article{border-bottom:1px solid var(--
 .kamp-ban .kb-go{flex:none;font-size:22px;color:var(--gold)}
 /* Qoʻllanma + Haqiqiy pul — 2 qismli banner */
 .pul2.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 10px 8px}
-.pul2.two .pulb{margin:0;width:100%;min-height:0;padding:7px 9px;column-gap:7px;border-radius:12px;grid-template-columns:auto minmax(0,1fr) auto}
-.pul2.two .pulb span{font-size:16px}
+.pul2.two .pulb{display:flex;align-items:center;gap:8px;margin:0;width:100%;min-height:0;padding:8px 10px;border-radius:12px}
+.pul2.two .pulb span{font-size:0;line-height:0;flex:none}
 .pul2.two .pulb .i3{width:22px;height:22px}
-.pul2.two .pulb b{font-size:12px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.pul2.two .pulb small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10px;line-height:1.15;min-width:0}
-.pul2.two .pulb b,.pul2.two .pulb small{grid-column:2;min-width:0}
+.pul2.two .pulb b{flex:1;min-width:0;font-size:12.5px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pul2.two .pulb small{display:none}
+.pul2.two .pulb i{flex:none;width:24px;height:24px;font:11px/24px Onest}
 .pul2.two .pulb i{width:22px;height:22px;font:10px/22px Onest}
+/* Qoʻngʻiroq: koʻtarish/rad etish — yumaloq qizil/yashil (telefondek) */
+.callbtns{display:flex;justify-content:center;gap:48px;margin-top:16px}
+.cbtn{display:flex;flex-direction:column;align-items:center;gap:8px;background:none;border:0;padding:0}
+.cbtn .ci{width:70px;height:70px;border-radius:50%;display:grid;place-items:center;color:#fff;box-shadow:0 6px 18px #0005}
+.cbtn .ci .i3,.cbtn .ci svg{width:32px;height:32px}
+.cbtn.acc .ci{background:#25c066;animation:cbpulse 1.1s infinite}
+.cbtn.dec .ci{background:#e53935}.cbtn.dec .ci .i3,.cbtn.dec .ci svg{transform:rotate(135deg)}
+.cbtn small{font-size:13px;color:var(--soft);font-weight:600}
+@keyframes cbpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.09)}}
+/* Suhbat (in-call) tugmalari — kattaroq yumaloq */
+#call .cb{gap:14px;flex-wrap:wrap;justify-content:center}
+#call .cb .ib{width:54px;height:54px;border-radius:50%}
+#call .cb .ib.end{background:#e53935;color:#fff}
