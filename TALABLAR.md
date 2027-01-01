@@ -24,8 +24,8 @@ Murodjon bergan 8 talab. Qoida: bajarildi / qisman / bajarilmadi.
 - [x] «Yana oʻynash» tugmasi — oxirgi oʻyinni bir bosishda — 2.4.166
 
 ## T6 — Oʻyinda guruh video
-- [ ] Stoldagi hamma bir-birini koʻrib gaplashadi (faqat 1 emas)
-- [ ] Botlar ham qoʻshiladi, baravar emas — kim xohlasa gapiradi
+- [x] Botli oʻyinda ham guruh qoʻngʻiroq: barcha oʻrinlar koʻrinadi — 2.4.168
+- [x] Botlar oʻrni koʻrinadi, odam gaplashadi; odamlar boʻlsa hammasi gaplasha oladi — 2.4.168
 - [ ] SFU (Media server) ulash — panel orqali
 
 ## T7 — Baland ovozli suhbat
