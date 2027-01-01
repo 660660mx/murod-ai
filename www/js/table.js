@@ -87,7 +87,7 @@ function stage() { const g = $('#game'); if (!g || !V?.v) return; let e = $('#vb
 const on2 = () => D?.on && inCl(), video = u => $(`#vbg video[data-u="${u}"]`) || V.seats.map((x, i) => x.uid === u && $('#p' + i + ' .av video')).find(Boolean) || null;
 
 /* ---- 3. Ekran ---- */
-function start(c) { if (D) D.stop(); say = []; unread = 0; D = new Local({ ...c }); framed = ''; up = null; busy = false; $('#game').hidden = false; D.go(); }
+function start(c) { if (D) D.stop(); say = []; unread = 0; if (!c.mis && !c.tour && !c.rw) S.put('lastg', { ...c }); D = new Local({ ...c }); framed = ''; up = null; busy = false; $('#game').hidden = false; D.go(); }
 function resume(sv) { say = []; unread = 0; D = new Local(sv.cfg, sv); framed = ''; $('#game').hidden = false; D.go(); }
 function enter(id, eye) { if (id !== 'bt' && !NET.ok && !NET.has) return APP.toast(t('noServer')); if (D) D.stop(); APP.dlg(); D = new Online(id); D.eye = eye; V = null; framed = ''; up = null; busy = false; $('#game').hidden = false; $('#game').innerHTML = '<div class="spin"></div>'; D.go(); }
 function hide() { clearTimeout(endT); greeted = ''; const d = D; D = null; d?.stop(); V = null; framed = ''; $('#game').hidden = true; $('#game').innerHTML = ''; $('#app').classList.remove('modx'); H14.off(); APP.dlg(); APP.home(); }

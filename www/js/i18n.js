@@ -249,7 +249,7 @@ const D = {
   open: ['Ochiq', 'Открытые', 'Open', '공개', 'Offen'],
   priv: ['Xususiy', 'Закрытые', 'Private', '비공개', 'Privat'],
   create: ['Oʻyin yaratish', 'Создать игру', 'Create game', '게임 만들기', 'Spiel erstellen'],
-  quick: ['Tezkor oʻyin', 'Быстрая игра', 'Quick game', '빠른 게임', 'Schnelles Spiel'],
+  quick: ['Tezkor oʻyin', 'Быстрая игра', 'Quick game', '빠른 게임', 'Schnelles Spiel'], again1: ['Yana oʻynash', 'Играть снова', 'Play again', '다시 하기', 'Nochmal'], again1S: ['Oxirgi oʻyin kabi, bir bosishda', 'Как прошлая игра, одним нажатием', 'Same as last game, one tap', '지난 게임처럼, 한 번에', 'Wie zuletzt, ein Tipp'],
   quickSub: ['1 ga 1, ochiq takliflar yoki bot bilan', 'Онлайн или с ботом', 'Online or with a bot', '온라인 또는 봇과', 'Online oder mit Bot'],
   cont: ['Oʻyinni davom ettirish', 'Продолжить игру', 'Resume game', '이어서 하기', 'Spiel fortsetzen'],
   tour: ['Turnirlar', 'Турниры', 'Tournaments', '토너먼트', 'Turniere'],
