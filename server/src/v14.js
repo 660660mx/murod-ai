@@ -119,7 +119,7 @@ export function install(Hub, API, ADM) {
   /* ---- murojaat: shikoyat, taklif, suhbat (surat va video bilan) ---- */
   const KS = ['shikoyat', 'taklif', 'murojaat'];
   API.sup = function (u) { this.q("UPDATE sup SET seen=1 WHERE uid=? AND adm<>''", u.id); return { list: this.q('SELECT id,adm,k,x,m,t,seen FROM sup WHERE uid=? ORDER BY id DESC LIMIT 100', u.id).reverse().map(x => ({ ...x, adm: !!x.adm, m: x.m && JSON.parse(x.m) })) }; };
-  API.supsay = function (u, d) { this.limit('sup' + u.id, 30, HOUR); const x = str(d.x, 2000); let m = null; if (d.med) { const f = this.one('SELECT id,type,name,size FROM media WHERE id=? AND uid=? AND part=0', String(d.med), u.id); if (!f) E('fayl'); this.q('UPDATE media SET keep=1 WHERE id=?', f.id); m = JSON.stringify(f); } if (!x && !m) E('boʻsh'); this.q('INSERT INTO sup(uid,k,x,m,t) VALUES(?,?,?,?,?)', u.id, KS.includes(d.k) ? d.k : 'murojaat', x, m, Date.now()); return API.sup.call(this, u); };
+  API.supsay = function (u, d) { this.limit('sup' + u.id, 30, HOUR); const x = str(d.x, 2000); let m = null; if (d.med) { const f = this.one('SELECT id,type,name,size FROM media WHERE id=? AND uid=? AND part=0', String(d.med), u.id); if (!f) E('fayl'); this.q('UPDATE media SET keep=1 WHERE id=?', f.id); m = JSON.stringify(f); } if (!x && !m) E('boʻsh'); this.q('INSERT INTO sup(uid,k,x,m,t) VALUES(?,?,?,?,?)', u.id, KS.includes(d.k) ? d.k : 'murojaat', x, m, Date.now()); this.admDM('🆘 Yangi murojaat: ' + str(x || '-', 80), 'msgs', 'sup'); return API.sup.call(this, u); };
 
   /* ---- arxiv: kamida 2 odam qatnashgan har bir oʻyin ---- */
   P.arch = function (id, n, who, z) { const t = Date.now(); this.q('INSERT OR REPLACE INTO arch VALUES(?,?,?,?,?,?)', id + ':' + t, t, wkOf(t), n, who, z); };

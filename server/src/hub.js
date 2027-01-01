@@ -75,7 +75,7 @@ export class Hub extends DurableObject {
   setkv(k, v) { this.q('INSERT INTO kv VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v', k, JSON.stringify(v)); }
   limit(k, n, ms) { const t = Date.now(); let a = this.rate.get(k); if (!a || a.t < t) { if (this.rate.size > 20000) this.rate.clear(); a = { n: 0, t: t + ms }; this.rate.set(k, a); } if (++a.n > n) E('slow'); }
   async alarm() {
-    const t = Date.now(); if (this.one('SELECT 1 x FROM pq LIMIT 1')) await this.drain();
+    const t = Date.now(); if (this.one('SELECT 1 x FROM pq LIMIT 1')) await this.drain(); if (this.tok && day() !== this.kv('admday', '')) { this.setkv('admday', day()); try { this.admDaily(); } catch (e) { } }
     this.purge(); await this.omTick().catch(e => console.error('ombor', String(e?.err || e?.message || e).slice(0, 200))); const tx = Math.min(this.uiTick(), this.exTours(), this.cTick(), await this.tgRemind().catch(() => t + 36e5)); if (t - this.kv('clean', 0) > 6 * 36e5) { this.setkv('clean', t); this.q('DELETE FROM media WHERE keep=0 AND t<?', t - 30 * DAY); this.q("DELETE FROM media WHERE uid='dalil' AND t<?", t - 180 * DAY); this.q('DELETE FROM rep WHERE t<?', t - 180 * DAY); this.q('DELETE FROM sess WHERE t<?', t - SESS); this.q("DELETE FROM tours WHERE t<? AND st='done'", t - 14 * DAY); await this.playSync().catch(e => console.error('play', e)); await this.tgUp().catch(e => console.error('tg', e)); this.q('DELETE FROM tgc WHERE t<?', t - 36e5); }
     await this.ctx.storage.setAlarm(t + (this.one('SELECT 1 x FROM pq LIMIT 1') ? 1500 : Math.max(1000, Math.min(6 * 36e5, tx - t))));
   }
@@ -187,7 +187,7 @@ export class Hub extends DurableObject {
   chatOk(uid, st) { const u = this.user(uid); if (!u || u.mute > Date.now()) return false; return !st || C.stOk(st) && C.stOwn(st, JSON.parse(u.inv)); }
   react(uid, to, a, id) { try { const u = this.user(uid); if (!u || u.mute > Date.now()) E('mute'); if (a === 'gift') { if (!to) E('kimga'); API.buy.call(this, u, { id, to }); this.send(uid, { e: 'me', me: this.pub(this.user(uid), true) }); return { ok: 1 }; } if (!C.RX.some(x => x[0] === id)) E('yoʻq'); if (u.bit < C.RXP) E('money'); this.money(uid, -C.RXP, 0, 'reaksiya'); this.send(uid, { e: 'me', me: this.pub(this.user(uid), true) }); return { ok: 1 }; } catch (e) { if (e.err) return e; throw e; } }
   treport(by, uid, why, med, ctx) { try { this.limit('rep' + by, 20, 36e5); } catch { return; } this.evid(by, uid, 0, why, med, ctx); }
-  evid(by, uid, msg, why, med, ctx) { if (med) { const m = this.one('SELECT id FROM media WHERE id=? AND uid=? AND part=0', med, by); if (m) this.q("UPDATE media SET keep=1,uid='dalil' WHERE id=?", med); else med = ''; } this.q('INSERT INTO rep(by,uid,msg,why,t,med,ctx) VALUES(?,?,?,?,?,?,?)', by, uid, msg, why, Date.now(), med || '', ctx ? JSON.stringify(ctx).slice(0, 12000) : ''); }
+  evid(by, uid, msg, why, med, ctx) { if (med) { const m = this.one('SELECT id FROM media WHERE id=? AND uid=? AND part=0', med, by); if (m) this.q("UPDATE media SET keep=1,uid='dalil' WHERE id=?", med); else med = ''; } this.q('INSERT INTO rep(by,uid,msg,why,t,med,ctx) VALUES(?,?,?,?,?,?,?)', by, uid, msg, why, Date.now(), med || '', ctx ? JSON.stringify(ctx).slice(0, 12000) : ''); this.admDM('⚠️ Yangi shikoyat: ' + (why ? String(why).slice(0, 80) : '-'), 'reps', 'rep'); }
   finish(f) {
     const pay = {}, now = Date.now(), td = day();
     for (const x of f.res) {

@@ -49,6 +49,19 @@ export function v26Install(Hub, API, ADM) {
   P.pol = function () { const p = this.conf().pol || {}; return { ...POL0, ...p, ret: { ...POL0.ret, ...(p.ret || {}) } }; };
   P.sec = function (k, w, x = '', lv = 0) { const c = ALS.getStore() || {}; this.q('INSERT INTO secl(t,k,who,ip,x,lv) VALUES(?,?,?,?,?,?)', Date.now(), k, str(w, 40), c.ip || '', typeof x === 'string' ? str(x, 300) : JSON.stringify(x).slice(0, 300), lv); };
   P.ntfy = function (x, lv = 0, go = '', p = 'own') { this.q('INSERT INTO ntf(t,lv,x,go,p) VALUES(?,?,?,?,?)', Date.now(), lv, str(x, 300), go, p); this.q('DELETE FROM ntf WHERE id<=(SELECT MAX(id) FROM ntf)-500'); };
+  /* admin bildirishnomasi: panel qoʻngʻirogʻi (ntfy) + tgown adminlarga Telegram DM (2 daqiqa throttle, oqim boʻlmasin) */
+  P.admDM = function (x, go = '', key = '') {
+    try { this.ntfy(x, 1, go, 'own'); } catch { }
+    const R = this.root(); if (!R.tok) return; const own = R.conf().tgown || []; if (!own.length) return;
+    if (key) { R.admT ||= new Map(); const n = Date.now(); if (n - (R.admT.get(key) || 0) < 12e4) return; R.admT.set(key, n); }
+    R.ctx.waitUntil((async () => { for (const t of own) { try { await R.tgApi('sendMessage', { chat_id: +t, text: String(x).slice(0, 1000), disable_web_page_preview: true }); } catch { } } })());
+  };
+  P.admDaily = function () {
+    const D = day(), t0 = Date.parse(D + 'T00:00:00Z') - 5 * 36e5;
+    const nu = this.one('SELECT COUNT(*) n FROM users WHERE created>=?', t0).n, g = this.one('SELECT COALESCE(SUM(games),0) n FROM days WHERE day=?', D).n;
+    const sup = this.one("SELECT COUNT(*) n FROM sup WHERE t>=? AND adm=''", t0).n, rep = this.one('SELECT COUNT(*) n FROM rep WHERE t>=?', t0).n;
+    this.admDM(`📊 Kunlik xulosa (${D})\n➕ Yangi oʻyinchi: ${nu}\n🃏 Bugungi oʻyin: ${g}\n🆘 Yangi murojaat: ${sup}\n⚠️ Yangi shikoyat: ${rep}`, 'csum');
+  };
   /* ---- hisoblagichlar: soatlik, xotirada yigʻilib, daqiqada bir yoziladi ---- */
   P.cnt = function (k, n = 1) { const m = this.opm ||= new Map(); m.set(k, (m.get(k) || 0) + n); if (Date.now() - (this.opT || 0) > MIN) this.opFlush(); };
   P.opFlush = function () {

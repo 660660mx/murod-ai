@@ -137,7 +137,7 @@ export function tgInstall(Hub, API, ADM) {
     const { sku, uid, s } = parse(p.invoice_payload), ch = str(p.telegram_payment_charge_id, 300); if (!ch || this.one('SELECT 1 x FROM tgp WHERE ch=?', ch)) return; const u = this.user(uid), now = Date.now();
     if (!u || !s || p.currency !== 'XTR') { this.q("INSERT INTO tgp(ch,tid,uid,sku,amt,t,st) VALUES(?,?,?,?,?,?,'kutmoqda')", ch, tid, uid, sku, int(p.total_amount, 0, 1e9), now); const r = await this.tgApi('refundStarPayment', { user_id: +tid, telegram_payment_charge_id: ch }); if (r.ok) this.q("UPDATE tgp SET st='qaytgan' WHERE ch=?", ch); return; }
     const ex = s.sub ? Math.max(now, (+p.subscription_expiration_date || 0) * 1000 || now + SUB * 1000) : 0;
-    this.q("INSERT INTO tgp(ch,tid,uid,sku,amt,t,st,ex) VALUES(?,?,?,?,?,?,'ok',?)", ch, tid, uid, sku, int(p.total_amount, 0, 1e9), now, ex); if (s.vip) this.q('UPDATE users SET vip=MAX(vip,?) WHERE id=?', ex, uid); else this.money(uid, 0, s.s, 'Telegram Stars ' + sku);
+    this.q("INSERT INTO tgp(ch,tid,uid,sku,amt,t,st,ex) VALUES(?,?,?,?,?,?,'ok',?)", ch, tid, uid, sku, int(p.total_amount, 0, 1e9), now, ex); this.admDM('💰 Yangi xarid: ' + sku + ' (' + int(p.total_amount, 0, 1e9) + ' ⭐)', 'ceco', 'buy'); if (s.vip) this.q('UPDATE users SET vip=MAX(vip,?) WHERE id=?', ex, uid); else this.money(uid, 0, s.s, 'Telegram Stars ' + sku);
     const g0 = this.one('SELECT * FROM tg WHERE tid=?', tid), h0 = await this.bot(g0?.bid) || this; l = lgOf(g0, l); this.send(uid, { e: 'me', ...mine(this, uid) }); this.send(uid, { e: 'tgpaid', sku }); if (!p.is_recurring || p.is_first_recurring) await say(h0, tid, T('thx', l, { n: nameOf(sku, l) }), appB(h0, l, 'open'));
   };
   /* pul qaytdi: narsa ham ayiriladi */
@@ -190,7 +190,7 @@ export function tgInstall(Hub, API, ADM) {
     const who = u ? u.id : 'tg' + tid; try { this.limit('sup' + who, 30, 36e5); } catch { await R('slow'); return {}; }
     const f = m.photo?.at(-1) || m.video || m.voice || m.video_note || m.audio || m.document || m.animation; let med = null; if (!tx && !f) { await R('text'); return {}; }
     if (f) { if (f.file_size > 8e6) { await R('big'); return {}; } med = await this.tgSave(f, m.photo ? 'image/jpeg' : m.video || m.video_note || m.animation ? 'video/mp4' : m.voice ? 'audio/ogg' : f.mime_type, who); if (!med) { await R('big'); return {}; } }
-    const pay = Date.now() - (this.tgPay?.get(tid) || 0) < 15 * MIN; this.tgPay?.delete(tid); this.q('INSERT INTO sup(uid,k,x,m,t) VALUES(?,?,?,?,?)', who, pay ? 'toʻlov' : 'murojaat', str(tx || m.caption, 2000), med, Date.now()); await R('sent'); return {};
+    const pay = Date.now() - (this.tgPay?.get(tid) || 0) < 15 * MIN; this.tgPay?.delete(tid); this.q('INSERT INTO sup(uid,k,x,m,t) VALUES(?,?,?,?,?)', who, pay ? 'toʻlov' : 'murojaat', str(tx || m.caption, 2000), med, Date.now()); this.admDM('🆘 Yangi murojaat: ' + str(tx || m.caption || '-', 80), 'msgs', 'sup'); await R('sent'); return {};
   };
   P.tgSave = async function (f, type, who) {
     const r = await this.tgApi('getFile', { file_id: f.file_id }); if (!r.ok) return null; const x = await fetch(`${this.env.TG_API || 'https://api.telegram.org'}/file/bot${this.tok}/${r.result.file_path}`); if (!x.ok) return null; const b = await x.arrayBuffer(); if (!b.byteLength || b.byteLength > 8e6) return null;
