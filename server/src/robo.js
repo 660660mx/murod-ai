@@ -51,7 +51,7 @@ export const facts = (h, u) => { const c = h.c20(), q = h.c22(); return { b: nb(
 export const HUMAN = new Set(['odam', 'qaytar', 'kelish', 'kirol']);
 const MD = 'xotirjam|xursand|kulib|gam|jahl|hayrat|jiddiy|shubha', KM = { salom: 'xursand', pulolish: 'jiddiy', yechish: 'jiddiy', qora: 'gam', qaytar: 'gam', kirol: 'gam', maslahat: 'kulib', dost: 'xursand', missiya: 'xursand' };
 export const moodOf = id => KM[id] || 'xotirjam';
-export const pull = r => { let h = 0; const x0 = String(r).replace(/\[\s*ADMIN\s*\]/gi, () => { h = 1; return ''; }), m = new RegExp(`\\[?\\b(${MD})\\b\\]?\\s*$`, 'i').exec(x0.trim()); return { x: str((m ? x0.trim().slice(0, m.index) : x0).replace(/[*_#`]/g, '').replace(/\[[^\]]*\]?$/g, ''), 900), m: m ? m[1].toLowerCase() : 'xotirjam', h }; };
+export const pull = r => { let h = 0; const x0 = String(r).replace(/\[\s*ADMIN\s*\]/gi, () => { h = 1; return ''; }), m = new RegExp(`\\[?\\b(${MD})\\b\\]?\\s*$`, 'i').exec(x0.trim()); return { x: str((m ? x0.trim().slice(0, m.index) : x0).replace(/[*_#`]/g, '').replace(/\[[^\]]*\]?$/g, ''), 1500), m: m ? m[1].toLowerCase() : 'xotirjam', h }; };
 /* ---- bepul Workers AI ---- */
 const MODELS = ['@cf/google/gemma-4-26b-a4b-it', '@cf/zai-org/glm-4.7-flash', '@cf/meta/llama-3.3-70b-instruct-fp8-fast'];
 export function roboInstall(Hub) {

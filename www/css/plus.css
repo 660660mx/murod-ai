@@ -52,3 +52,8 @@
 /* 2.6: admin sahnasi — iliq kinematik rang (qora-tilla hashamat) + devorda 108 oltin logo */
 #bc.adm .grade{position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(180deg,#05060cb0 0,transparent 15%,transparent 62%,#05060cd9 100%)}
 #bc.adm .grade{z-index:0}#bc.adm .bch,#bc.adm .bcb,#bc.adm .bct,#bc.adm video{z-index:3}#bc.adm.min .grade{display:none}#bc.adm .bcq{display:grid;grid-template-columns:1fr 1fr;gap:8px;bottom:calc(var(--sab,0px) + 214px)}#bc.adm .bcq .btn{margin:0;min-height:48px}#bc.adm .bcq .mut{grid-column:1/-1;margin:0;padding:10px 12px;border-radius:14px;background:#05060ccc;color:#fff;font-size:15px}
+/* suhbat yozilmoqda belgisi */
+.yoz{position:absolute;left:12px;top:calc(var(--sat) + 62px);z-index:7;display:flex;align-items:center;gap:7px;padding:7px 12px;min-height:34px;border:0;border-radius:20px;background:#000a;color:#fff;font:600 13px/1 inherit;font-family:inherit}.yoz i{width:9px;height:9px;border-radius:50%;background:#ff4242;animation:yoz 1.4s infinite}@keyframes yoz{50%{opacity:.25}}#bc.min .yoz{left:4px;top:4px;padding:5px;min-height:0;font-size:0}
+/* reklama joylari */
+.ad0.rk-page,.ad0.rk-chat{margin:0 0 10px}.ad0.rk-after{margin:10px 0;text-align:left}.ad0 .btn.sm{width:auto;flex:none}.rkp{text-align:center}.rkp .rkm{width:100%;max-height:46vh;object-fit:cover;border-radius:18px}.rkp p{white-space:pre-line}
+#bc:has(.yozq) .bct{display:none}

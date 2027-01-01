@@ -13,5 +13,5 @@ async function mk(nick,x={}){const a=await post('/api/auth',{nick,adult:true,...
  {const P=new Set();for(const c of['p12','p88','p50','jasur','karim']){const r=await a.do('suh',{ev:'smile',c,l:'uz',kf:'smiling'});A(r.x,JSON.stringify(r));P.add(last.messages[0].content.slice(0,300));A(/started smiling/.test(last.messages.at(-1).content))}A.equal(P.size,5);ok('botlar: kulganga javob, har birining xarakteri boshqa')}
  {A((await a.do('suh',{ev:'__proto__',c:'p1',l:'uz'})).err);A((await a.do('suh',{x:'',c:'p1',l:'uz'})).err);ok('notoʻgʻri hodisa rad etiladi')}
  {const f=(c,k)=>fetch(U+'/api/korish?l=uz&k=iltifot&x=Aziza',{method:'POST',headers:{authorization:'Bearer '+c.tok},body:new Uint8Array(5000)}).then(r=>r.json());A((await f(b)).no);A((await f(a)).no);ok('iltifot: kichik yoshga yoʻq; AI boʻlmasa jim')}
- for(const p of['/jonli/adm_k.glb','/jonli/ofis/kabinet.js','/jonli/ofis/shahar.webp','/jonli/ofis/xarita.webp','/js/tanish.js'])A((await fetch(U+p)).ok,p);ok('kabinet fayllari joyida');
+ for(const p of['/jonli/adm_m.glb','/jonli/ofis/kabinet.js','/jonli/ofis/ofis3d.js','/js/tanish.js'])A((await fetch(U+p)).ok,p);ok('kabinet fayllari joyida');
  console.log('HAMMASI OʻTDI:',n);process.exit(0)})().catch(e=>{console.error('XATO',e);process.exit(1)});
