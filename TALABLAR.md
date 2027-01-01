@@ -5,7 +5,7 @@ Murodjon bergan 8 talab. Qoida: bajarildi / qisman / bajarilmadi.
 ## T1 — Qoʻngʻiroq bildirishnomasi
 - [x] Ring koʻrinishi: kim + «📹 Video»/«📞 Oddiy» (social.js)
 - [x] ~7 sekund uzoq jiringlash, koʻtarish/rad etish (social.js)
-- [ ] Ilova YOPIQ holatda toʻliq NATIVE qoʻngʻiroq ekrani (Android plagin) — KERAK
+- [x] Ilova YOPIQ holatda toʻliq NATIVE qoʻngʻiroq ekrani (FcmService, CallStyle, lockscreen, Koʻtarish/Rad etish) — 2.4.164
 - [ ] Taklif/SMS uchun alohida qisqa (~2s) bildirishnoma kanali
 - [ ] Baland «call» bildirishnoma kanali (native)
 
