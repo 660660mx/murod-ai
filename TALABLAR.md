@@ -10,8 +10,8 @@ Murodjon bergan 8 talab. Qoida: bajarildi / qisman / bajarilmadi.
 - [ ] Baland «call» bildirishnoma kanali (native)
 
 ## T2 — Surat qoʻyish pullik
-- [ ] Oddiy surat: 24 soatga 7 yulduz
-- [ ] Gif (qimirlaydigan): 24 soatga 10 yulduz
+- [x] Oddiy surat: 24 soatga 7 yulduz — 2.4.165
+- [x] Gif: 24 soatga 10 yulduz, muddati oʻtsa asl rasmga qaytadi — 2.4.165
 
 ## T3 — Menyu tartibi
 - [ ] «Qoʻllanma» + «Haqiqiy pul ishlash» setka ichiga, studiya uslubidagi ikonka bilan
