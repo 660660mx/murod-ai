@@ -21,7 +21,7 @@ Murodjon bergan 8 talab. Qoida: bajarildi / qisman / bajarilmadi.
 - [ ] Yuqori grafika, aqli oʻsib boradigan botlar, turli sonli raqiblar
 
 ## T5 — 1 bosishda oʻyin (tezkor)
-- [ ] Oxirgi oʻynagan rejimni (bosqich/bot/2x2...) darrov qayta boshlash
+- [x] «Yana oʻynash» tugmasi — oxirgi oʻyinni bir bosishda — 2.4.166
 
 ## T6 — Oʻyinda guruh video
 - [ ] Stoldagi hamma bir-birini koʻrib gaplashadi (faqat 1 emas)
