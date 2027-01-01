@@ -30,6 +30,12 @@ public class FcmService extends com.capacitorjs.plugins.pushnotifications.Messag
     }
 
     private void showCall(Map<String, String> d) {
+        // Ilova ochiq (foreground) boʻlsa — ichki WS qoʻngʻiroq ekranini oʻzi koʻrsatadi, ikki marta chiqmasin
+        try {
+            android.app.ActivityManager.RunningAppProcessInfo in = new android.app.ActivityManager.RunningAppProcessInfo();
+            android.app.ActivityManager.getMyMemoryState(in);
+            if (in.importance == android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND) return;
+        } catch (Exception e) { }
         Context c = this;
         String name = d.get("name"); if (name == null || name.isEmpty()) name = "108 (101) Card club";
         String chat = d.get("chat"); if (chat == null) chat = "";
