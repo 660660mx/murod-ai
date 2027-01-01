@@ -31,8 +31,8 @@ async function ovoz() {
 }
 const KAY = { xursand: 'cheerful', kulib: 'cheerful', gam: 'empathetic', jiddiy: 'serious', jahl: 'serious', hayrat: 'cheerful', shubha: 'calm', xotirjam: 'warm' };
 /* gapiradi: yetarli zaxira yigʻilgach boshlanadi, shuning uchun oʻrtada uzilmaydi. boshlandi(soat) – lab harakati uchun */
-async function gapir(x, { c, g = 'm', kay = 'xotirjam', vol = 1, boshlandi } = {}) {
-  if (S.set.lang !== 'uz' || !bor('aG') || !await ovoz()) return false; jim(); const id = ++gid, T = ogz(x); if (!T) return false; const est = T.length / 14.5, gn = c.createGain(); gn.gain.value = vol; gn.connect(c.destination);
+async function gapir(x, { c, g = 'm', kay = 'xotirjam', vol = 1, boshlandi, chiq } = {}) {
+  if (S.set.lang !== 'uz' || !bor('aG') || !await ovoz()) return false; jim(); const id = ++gid, T = ogz(x); if (!T) return false; const est = T.length / 14.5, gn = c.createGain(); gn.gain.value = vol; gn.connect(chiq || c.destination);
   return new Promise(r => { let at = 0, t0 = 0, sec = 0, done = false, q = [], n0 = performance.now(); const L = [], fin = v => { if (cur?.id !== id) return; cur = null; clearInterval(tm); r(v); }, qoy = a => { const b = c.createBuffer(1, a.length, 24000); b.copyToChannel(a, 0); const s = c.createBufferSource(); s.buffer = b; s.connect(gn); if (at < c.currentTime + .02) at = c.currentTime + .05; s.start(at); at += b.duration; L.push(s); }, bosh = () => { t0 = at = c.currentTime + .06; boshlandi?.(() => Math.max(0, c.currentTime - t0)); for (const a of q) qoy(a); q = []; };
     const kerak = () => { const p = Math.max(st.pace || 1, (performance.now() - n0) / 1000 / Math.max(.3, sec)), qol = Math.max(0, est - sec); return Math.min(4, .45 + Math.max(0, qol * (p * 1.12 - 1))); };
     const tm = setInterval(() => { if (t0 && done && c.currentTime >= at - .02) fin(true); if (performance.now() - n0 > 9000 && !sec) { gw?.postMessage({ t: 'jim' }); fin(false); } }, 60);

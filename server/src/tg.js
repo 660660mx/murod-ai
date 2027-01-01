@@ -7,7 +7,7 @@ import { G5, GCMD } from './tgg.js';
 import { enc, hex, rid, code, sha, str, int, day } from './util.js';
 const DAY = 864e5, MIN = 6e4, VER = 12, KB = 11, E = e => { throw { err: e }; }, C = globalThis.CAT, SUB = 2592000;
 /* Boshlangʻich narx, Telegram yulduzida. Admin paneldan oʻzgaradi */
-export const TGP = { /* 1 ilova yulduzi = 1 Telegram yulduzi */ stars_55: 55, stars_165: 165, stars_560: 560, stars_1900: 1900, stars_6800: 6800, stars_20000: 20000, stars_34000: 34000, vip_month: 250 };
+export const TGP = { /* 1 ilova yulduzi = 1 Telegram yulduzi */ stars_55: 55, stars_165: 165, stars_560: 560, stars_1900: 1900, stars_6800: 6800, stars_20000: 20000, stars_34000: 34000, vip_month: 279 };
 const LN = LL, li = l => { const k = LN.indexOf(String(l || 'uz').slice(0, 2)); return k < 0 ? 2 : k; }, OWN = 3, NAME = '108 (101) Card club';
 const X = {
   hi: ['Assalomu alaykum, {n}!\n\n108 (101) Card club – onlayn karta oʻyini. Doʻstlaringiz bilan yoki kompyuterga qarshi oʻynang.\n\nPastdagi tugmani bosing. Oʻyin 18 yoshdan kattalar uchun. Oʻyindagi soʻm(bit) va yulduz pulga almashtirilmaydi.', 'Здравствуйте, {n}!\n\n108 (101) Card club – карточная игра онлайн. Играйте с друзьями или против компьютера.\n\nНажмите кнопку ниже. Игра для лиц старше 18 лет. Игровые сум(bit) и звёзды не обмениваются на деньги.', 'Hello, {n}!\n\n108 (101) Card club is an online card game. Play with friends or against the computer.\n\nTap the button below. The game is for people over 18. In-game soʻm(bit) and stars cannot be exchanged for money.'],

@@ -2,6 +2,7 @@
 (function () {
 'use strict';
 const $ = s => document.querySelector(s), C = CARDS, S = STORE, N = NET, { esc, fmt, short } = TABLE, go = p => APP.go(p);
+const VIPN = { d1: 39, m1: 279, y1: 1988 }; /* server/src/hub.js buyvip bilan bir xil boʻlsin */
 const seg = (id, a, v) => `<div class="seg" data-g="${id}">${a.map(([k, n]) => `<button data-v="${k}" aria-pressed="${String(k) === String(v)}">${n}</button>`).join('')}</div>`;
 const st = { fr: 'list', fg: '', fq: '', fo: false, tp: 'day', tb: 'ball', it: 'ava', gq: '', tour: { max: 8, prize: 10000, team: 0, ts: 2, deal: 5, mode: 'single', open: 1, name: '' } };
 const gone = ms => { const m = Math.round((Date.now() - ms) / 6e4), x = m < 60 ? Math.max(1, m) + ' ' + t('min') : m < 1440 ? Math.floor(m / 60) + ' ' + t('hr') : t('days', { n: Math.floor(m / 1440) }); return t('ago', { n: x }); };
@@ -51,7 +52,7 @@ const P = {
   },
   async sponsors() {
     if (!N.ok) return need(); const m = N.me, vip = m.vipT > Date.now(), pr = x => APP.pay.price(x) || t('buyB');
-    return `<div class="pg">${wal()}<div class="vipc"><h2>${t('vipT')}</h2><ul><li>${t('vip0')}</li><li>${t('vip1')}</li><li>${t('vip2')}</li><li>${t('vip3')}</li></ul>${vip ? `<p><b>${t('vipOn', { n: hm(m.vipT).slice(0, 5) })}</b></p>` : ''}<div class="rw">${[['d1', 5, t('vipD')], ['m1', 10, t('vipM')], ['y1', 980, t('vipY')]].map(([p, s, n]) => `<button class="btn gold" data-act="buyvip" data-p="${p}">${n} · ${C.icon('star')} ${fmt(s)}</button>`).join('')}</div>${TGW.on ? `<p class="mut">${t('tgVp')}</p>` : ''}</div>
+    return `<div class="pg">${wal()}<div class="vipc"><h2>${t('vipT')}</h2><ul><li>${t('vip0')}</li><li>${t('vip1')}</li><li>${t('vip2')}</li><li>${t('vip3')}</li></ul>${vip ? `<p><b>${t('vipOn', { n: hm(m.vipT).slice(0, 5) })}</b></p>` : ''}<div class="rw">${[['d1', VIPN.d1, t('vipD')], ['m1', VIPN.m1, t('vipM')], ['y1', VIPN.y1, t('vipY')]].map(([p, s, n]) => `<button class="btn gold" data-act="buyvip" data-p="${p}"><small>${n}</small><b>${C.icon('star', 'dks')} ${fmt(s)}</b></button>`).join('')}</div>${TGW.on ? `<p class="mut">${t('tgVp')}</p>` : ''}</div>
     <h2>${t('starsT')}</h2>${TGW.on ? `<p class="mut">${t('tgSt')}</p>` : ''}<div>${Object.entries(CAT.SKU).filter(x => x[1].s && (!TGW.on || !N.conf.tgpr || N.conf.tgpr[x[0]] > 0)).map(([k, x]) => `<div class="row"><span class="stn">${C.icon('star')}</span><span class="rt"><b>${fmt(x.s)}</b></span><button class="btn sm gold" data-act="iap" data-id="${k}">${pr(k)}</button></div>`).join('')}</div>
     <h2>${t('rankT')}</h2><div>${CAT.RANKS.map((r, i) => i < 11 ? '' : `<div class="row">${C.pagon(i)}<span class="rt"><b>${I18N.rank(i)}</b><small>${m.rank === i ? hm(m.rkt).slice(0, 5) : ''}</small></span><button class="btn sm gold" data-act="rank" data-i="${i}">${t('buyB')}</button></div>`).join('')}</div>
     <h2>${t('byBall')}</h2><div class="row"><span class="rt"><b>${t('boostT')}</b><small>${t('boostN')}</small></span><button class="btn sm gold" data-act="boost">${C.icon('star', 'dks')} ${CAT.BOOST.s}</button></div><p class="mut">${t('noCash')}</p></div>`;
@@ -147,13 +148,13 @@ const vipAsk = x => APP.dlg(`<div class="pf"><span class="gfb">👑</span><h2>VI
 const dm = async id => { const r = await N.run('dm', { id }); if (r) openChat(r.id, r.u.nick); };
 const playWith = async id => { const r = await N.run('mk', { n: 2, deal: 5, packs: 1, mode: 'single', stake: 0, open: 0, level: 50 }); if (r) { TABLE.enter(r.id); await N.do('invite', { id: r.id, ids: [id] }); APP.toast(t('sent')); } };
 /* ---- qoʻngʻiroq. Holatlar: terish → jiringlash → ulanish → suhbat → tugadi. Kim jiringlashi va qachon tugashini server hal qiladi (v34.js) ---- */
-let call = null, fl = null, rg = null, busy0 = false; const G8 = self.Capacitor?.isNativePlatform?.() ? self.Capacitor.Plugins.Go108 : null, mins = ms => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return `${h ? h + ':' + String(m).padStart(2, 0) : m}:${String(s % 60).padStart(2, 0)}`; };
+let call = null, fl = null, rg = null, busy0 = false, stop0 = 0; const G8 = self.Capacitor?.isNativePlatform?.() ? self.Capacitor.Plugins.Go108 : null, mins = ms => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return `${h ? h + ':' + String(m).padStart(2, 0) : m}:${String(s % 60).padStart(2, 0)}`; };
 const pushed = () => !!(G8 && S.set.notif && S.get('ptok', 0));   // yopiq holatda telefonning oʻzi jiringlaydimi
 function mkRtc(c) { const r = c.big ? new SFU(N.me.id, sfu => N.do('callsfu', { chat: c.chat, sfu }), drawCall) : new RTC(N.me.id, (to, d) => N.do('rtc', { chat: c.chat, to, d }), drawCall); r.hd = c.dm ? 2 : 1; r.fail = () => call === c && N.do('callsfu', { chat: c.chat, fail: 1 }).then(x => { if (x.err && !c.warn) { c.warn = 1; APP.toast(t('callBad')); } }); return r; }
 const peersIn = (c, r) => { for (const [k, v] of Object.entries(r.peers || {})) { c.names[k] = v.n; c.avs[k] = v.a; if (v.s) c.inf[k] = v.s; } };
 async function startCall(chat, video, soft, ans) {
-  if (call) { if (call.chat === chat) { call.min = false; drawCall(); } else APP.toast(t('callIn')); return; } if (busy0) return; busy0 = true; if (rg) { if (rg.chat === chat) ans = 1; ringDone(); }
-  const r = await N.do('call', { chat, video, soft, ...(ans ? { ans: 1 } : {}) }); busy0 = false;
+  if (call) { if (call.chat === chat) { call.min = false; drawCall(); } else APP.toast(t('callIn')); return; } if (busy0) return; busy0 = true; stop0 = 0; if (rg) { if (rg.chat === chat) ans = 1; ringDone(); }
+  const r = await N.do('call', { chat, video, soft, ...(ans ? { ans: 1 } : {}) }); busy0 = false; if (stop0) { if (!r.err) N.do('call', { chat, off: 1 }); return; }
   if (r.err) { APP.fgs?.(false); if (ans && r.err !== 'callend') N.do('call', { chat, no: 1 }); if (r.err === 'busy') { TONE.busy(); return callAfter(chat, video, t('callBusy')); } return r.err === 'calllim' ? vipAsk(t('callLim', { n: r.n || 30 })) : APP.toast(N.why(r.err)); }
   const c = call = { chat, dm: !!r.dm, big: r.sfu, video: !!video, out: !r.others.length, to: r.to || {}, rg: r.rg, max: r.max, names: {}, avs: {}, inf: {}, t0: r.t0 && r.others.length ? Date.now() - (r.now - r.t0) : 0, till: r.till ? Date.now() + r.till - r.now : 0 }; if (c.dm && c.to.id) { c.names[c.to.id] = c.to.n; c.avs[c.to.id] = c.to.a; } peersIn(c, r);
   if (TABLE.open && ans) c.min = true; c.rtc = mkRtc(c); drawCall(); if (c.dm && c.out) { TONE.back(); c.noAns = setTimeout(() => { if (call === c && !c.t0) { endCall(); TONE.busy(); callAfter(chat, video, t('callNo')); } }, 45000); }
@@ -165,7 +166,7 @@ function callAfter(chat, video, x) { if (TABLE.open) return APP.toast(x); APP.dl
 function hear() { if (!call?.big) return; let v = 0; call.rtc.want(Object.entries(call.inf).slice(-30).map(([id, sfu], i, a) => ({ id, sfu, a: i >= a.length - 10, v: !!sfu.v && v++ < 8 }))); }
 N.on('callsfu', d => { if (call?.chat !== d.chat) return; call.names[d.id] = d.nick; call.inf[d.id] = d.sfu; hear(); drawCall(); });
 /* srv: serverning oʻzi tugatgan, unga xabar berish shart emas */
-function endCall(srv) { if (!call) return; const c = call; call = null; clearTimeout(c.noAns); TONE.stop(); c.rtc.close(); if (!srv) N.do('call', { chat: c.chat, off: 1 }); fl?.free(); fl = null; $('#call')?.remove(); APP.fgs?.(false); $('#app').classList.remove('modx'); if (c.t0) TONE.end(); return c; }
+function endCall(srv) { if (!call) { stop0 = 1; return; } const c = call; call = null; clearTimeout(c.noAns); TONE.stop(); c.rtc.close(); if (!srv) N.do('call', { chat: c.chat, off: 1 }); fl?.free(); fl = null; $('#call')?.remove(); APP.fgs?.(false); $('#app').classList.remove('modx'); if (c.t0) TONE.end(); return c; }
 const live = c => c.big ? [...c.rtc.st.values()].some(s => s.getTracks().length) : [...c.rtc.p.keys()].some(i => i !== 'adm' && c.rtc.live(i));
 function callSt() { const c = call; if (!c) return ''; if (c.t0) { const l = live(c); if (l) c.was = 1; return l || !c.dm ? mins(Date.now() - c.t0) : t(c.was ? 'callRe' : 'callConn'); } return c.dm ? t(c.rg ? 'callRing' : 'callDial') : t('call'); }
 /* Toʻliq oyna: telefondagidek. Kichik oyna: faqat tasvir, suriladi va kattalashtiriladi; bosilsa toʻliq ochiladi */
@@ -247,7 +248,7 @@ const ACT = {
   async jcode(b) { const r = await N.run('joinchat', { code: b.dataset.id }); if (r?.wait) return APP.toast(t('gsWait')); if (r) openChat(r.id, b.dataset.n); },
   async use(b) { const id = b.dataset.id; if (id[0] === 'a') { S.me.av = +id.slice(1); S.save(); await N.run('save', { av: id.slice(1) }); } else if (id[0] === 'b') { S.set.back = +id[1] - 1; S.save(); } else await N.run('save', { frame: N.me.frame === id ? '' : id }); APP.load(); APP.look(); },
   async emo(b) { if (await N.run('save', { emo: b.dataset.e })) APP.load(); }, iap: b => APP.pay.buy(b.dataset.id), async boost() { if (await N.run('boost')) { S.sfx('win'); APP.load(); } },
-  async buyvip(b) { const s = { d1: 5, m1: 10, y1: 980 }[b.dataset.p]; if (s > N.me.star) return noStar(s - N.me.star); if (await N.run('buyvip', { p: b.dataset.p })) { S.sfx('win'); APP.toast(t('vipGot')); APP.load(); } },
+  async buyvip(b) { const s = VIPN[b.dataset.p]; if (s > N.me.star) return noStar(s - N.me.star); if (await N.run('buyvip', { p: b.dataset.p })) { S.sfx('win'); APP.toast(t('vipGot')); APP.load(); } },
   rank(b) { const i = +b.dataset.i; APP.dlg(`${C.pagon(i)}<h2>${I18N.rank(i)}</h2>${CAT.RENT.map(([d, k]) => `<button class="btn" data-d="${d}">${t('days', { n: d })} · ${C.icon('star')} ${fmt(Math.ceil(CAT.RANKS[i][2] * k))}</button>`).join('')}<button class="btn gh" data-x>${t('cancel')}</button>`, async e => { if (e.target.closest('[data-x]')) return APP.dlg(); const d = e.target.closest('[data-d]'); if (!d) return; APP.dlg(); if (await N.run('rank', { i, days: +d.dataset.d })) { S.sfx('win'); APP.load(); } }); },
   async gift(b) { b.disabled = true; const r = await N.run('gift', { k: b.dataset.id }); if (r) { S.sfx('win'); APP.toast(`+${fmt(r.bit)} ${t('bit')}`); } APP.load(); }, ref: () => APP.share(`${N.base}/?ref=${N.me.id}`, t('shareT')),
   csend: () => { const x = $('#cx').value.trim(); if (x) { $('#cx').value = ''; send({ x }); } }, rec: record, vn: round, ttl, unre() { cur.re = null; reBar(); },

@@ -24,7 +24,7 @@
 | Q18 | Ikki karta 1 qatorda, matni toʻliq | Bajarildi | brauzerda 38 px |
 | U1 | «1 soat» va eskirgan VIP matnlari | Bajarildi | 5 tilda tekshirildi |
 | U2 | Maxfiylik sahifasida kontaktlar haqida rost matn | Bajarildi | kod bilan solishtirildi (v22.js phfind) |
-| U3 | VIP narxi: oyi 10⭐, yili 980⭐ | Yangi | Narxni ega belgilaydi |
+| U3 | VIP narxi: oyi 10⭐, yili 980⭐ | Bajarildi | Ega belgiladi: 39 / 279 / 1988. TALABLAR26.md V1 |
 | U4 | Bayroq kesilmaydi; tinch turganda harakatlar toʻxtaydi | Bajarildi | 29 tadan 0 taga, tegilgach qaytadi |
 | U5 | Keraksiz kod | Qisman | giveStar0 oʻchirildi. ~340 matn qoldirildi: baʼzisi dinamik chaqirilishi mumkin |
 | U6 | v14 testi yangi qoidada | Bajarildi | test/v14.js toʻliq oʻtdi |

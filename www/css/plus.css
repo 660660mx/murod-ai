@@ -3,7 +3,7 @@
 /* 2.3: robot admin idorasi, oʻquv telefoni */
 .rbv{width:calc(100% - 24px);margin:10px 12px 2px}
 .bcj{position:absolute;inset:0;z-index:9;display:grid;place-items:center;background:#0009}.bcj .btn{width:auto;padding:18px 34px;border-radius:40px;font-size:20px;animation:adp 1.6s infinite}
-#bc.adm{background:#cfd8da}#bc.adm .bch small{font-size:14px;opacity:.9}#bc.adm.esh .bcb [data-b=mic]{box-shadow:0 0 0 5px #2d9a6866;animation:esh 1.5s ease-in-out infinite}@keyframes esh{50%{box-shadow:0 0 0 10px #2d9a6833}}
+#bc.adm{background:#0b0c14}#bc.adm .bch small{font-size:14px;opacity:.9}#bc.adm.esh .bcb [data-b=mic]{box-shadow:0 0 0 5px #2d9a6866;animation:esh 1.5s ease-in-out infinite}@keyframes esh{50%{box-shadow:0 0 0 10px #2d9a6833}}
 #bc.adm .bcs .gd{background:#f0b43a;color:#2a1a00;border-color:#f0b43a;font-weight:700}#bc.adm.ogoh::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 90px #d2202f}
 #bc.vtel canvas{height:calc(100% - var(--sab))}.vt{position:absolute;left:50%;bottom:calc(var(--sab) + 146px);transform:translateX(-50%);z-index:3;animation:vtu .55s cubic-bezier(.2,.9,.25,1)}@keyframes vtu{from{transform:translate(-50%,40%) scale(.5);opacity:0}}
 .vtb{box-sizing:content-box;position:absolute;left:0;top:0;width:360px;height:720px;transform-origin:0 0;border:8px solid #14181b;border-radius:40px;background:#000;overflow:hidden;box-shadow:0 18px 44px #000a,inset 0 0 0 1px #555;font-family:Onest,sans-serif;color:#17262b}
@@ -50,7 +50,5 @@
 #bc.adm .bkb .in{background:#000c;border:1px solid #ffffff55;border-radius:22px;padding:12px 16px;font-size:15px}
 #bc.adm.vtel .bkb{bottom:calc(var(--sab) + 92px)}
 /* 2.6: admin sahnasi — iliq kinematik rang (qora-tilla hashamat) + devorda 108 oltin logo */
-#bc.adm canvas{filter:contrast(1.08) saturate(1.05) brightness(.9) sepia(.13) hue-rotate(-6deg)}
-#bc.adm .grade{position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(120% 90% at 50% 38%,transparent 42%,#000a 100%),linear-gradient(180deg,#1a1203aa 0%,transparent 22%,transparent 70%,#1a0f02cc 100%)}
-#bc.adm .logo108{position:absolute;top:calc(var(--sat) + 60px);left:14px;width:33%;max-width:150px;aspect-ratio:1.03;z-index:3;background-size:contain;background-repeat:no-repeat;background-position:left top;filter:drop-shadow(0 4px 10px #000a);opacity:.96;pointer-events:none}
-#bc.adm.min .grade,#bc.adm.min .logo108,#bc.adm.vtel .logo108,#bc.adm.brauz .logo108{display:none}
+#bc.adm .grade{position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(180deg,#05060cb0 0,transparent 15%,transparent 62%,#05060cd9 100%)}
+#bc.adm .grade{z-index:0}#bc.adm .bch,#bc.adm .bcb,#bc.adm .bct,#bc.adm video{z-index:3}#bc.adm.min .grade{display:none}#bc.adm .bcq{display:grid;grid-template-columns:1fr 1fr;gap:8px;bottom:calc(var(--sab,0px) + 214px)}#bc.adm .bcq .btn{margin:0;min-height:48px}#bc.adm .bcq .mut{grid-column:1/-1;margin:0;padding:10px 12px;border-radius:14px;background:#05060ccc;color:#fff;font-size:15px}
