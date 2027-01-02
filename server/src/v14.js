@@ -72,11 +72,11 @@ export function install(Hub, API, ADM) {
   API.cplay = function (u, d) {
     const c = this.cGet(String(d.id)), t = now(), p = c && this.one('SELECT * FROM chp WHERE cid=? AND uid=?', c.id, u.id); if (!p || c.k === 'y' || t < c.a || t > c.b) E('erta'); if (p.out) E('chiqdi'); if (p.tb) { if (this.rooms.has(p.tb) || t - p.t < 9e4) return { id: p.tb }; this.q("UPDATE chp SET tb='' WHERE cid=? AND uid=?", c.id, u.id); }
     if (d.off) { this.q('DELETE FROM cwait WHERE cid=? AND uid=?', c.id, u.id); return {}; }
-    this.q('DELETE FROM cwait WHERE uid=?', u.id); const L = this.q('SELECT * FROM cwait WHERE cid=? ORDER BY ABS(w-?),t', c.id, p.w).filter(x => this.online(x.uid) || (this.q('DELETE FROM cwait WHERE cid=? AND uid=?', c.id, x.uid), false)), o = L.find(x => x.w === p.w || t - x.t > 12e4);
+    this.q('DELETE FROM cwait WHERE uid=?', u.id); const L = this.q('SELECT * FROM cwait WHERE cid=? ORDER BY ABS(w-?),t', c.id, p.w).filter(x => this.online(x.uid) || this.chAv(c.id, x.uid) || (this.q('DELETE FROM cwait WHERE cid=? AND uid=?', c.id, x.uid), false)), o = L.find(x => x.w === p.w || t - x.t > 12e4);
     if (o) { this.q('DELETE FROM cwait WHERE cid=? AND uid=?', c.id, o.uid); return { id: this.cOpen(c, [u.id, o.uid]) }; } this.q('INSERT INTO cwait VALUES(?,?,?,?)', c.id, u.id, p.w, t); this.wake(t + WAIT + 200 - SH); return { wait: t };
   };
   P.cOpen = function (c, ids) {
-    const T = code(12), nm = c.k === 'x' ? c.nm : { d: 'Kunlik', w: 'Haftalik', m: 'Oylik' }[c.k] + ' chempionat', seats = ids.map(x => this.seatOf({ id: x })); if (seats.length < 2) seats.push(C.bot(Math.floor(Math.random() * 100), 50, Math.random)); for (const x of ids) this.q('UPDATE chp SET tb=?,t=? WHERE cid=? AND uid=?', T, now(), c.id, x);
+    const T = code(12), nm = c.k === 'x' ? c.nm : { d: 'Kunlik', w: 'Haftalik', m: 'Oylik' }[c.k] + ' chempionat', seats = ids.map(x => this.seatOf({ id: x, as: this.chAv(c.id, x) })); if (seats.length < 2) seats.push(C.bot(Math.floor(Math.random() * 100), 50, Math.random)); for (const x of ids) this.q('UPDATE chp SET tb=?,t=? WHERE cid=? AND uid=?', T, now(), c.id, x);
     this.ctx.waitUntil(this.env.TABLE.get(this.env.TABLE.idFromName(T)).open(T, { n: 2, ts: 1, team: 0, deal: 6, packs: minPacks(2, 6), mode: 'single', stake: 0, open: 0, cash: 1, name: nm, tour: { c: c.id } }, null, seats).catch(e => console.error('stol', e))); for (const x of ids) if (!this.send(x, { e: 'match', t: T, name: nm, rd: 0 })) this.push(x, 'match', nm, 'j:' + T); return T;
   };
   P.cEnd = function (cid, res) { for (const x of res) { this.q('UPDATE chp SET g=g+1, w=w+?, out=?, tb=\'\', t=? WHERE cid=? AND uid=?', x.w, x.w ? 0 : 1, now(), cid, x.uid); this.send(x.uid, { e: 'champ', id: cid, w: x.w }); } };
@@ -84,7 +84,9 @@ export function install(Hub, API, ADM) {
   /* budilnik: kutayotganlarga bot, tugagan chempionatlarga mukofot, boshlanganiga xabar */
   P.cTick = function () {
     const t = now(); let nx = t + 6 * HOUR; const near = x => { if (x > t) nx = Math.min(nx, x + 300); };
-    for (const x of this.q('SELECT * FROM cwait')) { if (t - x.t < WAIT) { near(x.t + WAIT); continue; } this.q('DELETE FROM cwait WHERE cid=? AND uid=?', x.cid, x.uid); const c = this.cGet(x.cid); if (c && t < c.b && this.online(x.uid)) this.cOpen(c, [x.uid]); }
+    for (const x of this.q('SELECT * FROM cwait')) { if (t - x.t < WAIT) { near(x.t + WAIT); continue; } this.q('DELETE FROM cwait WHERE cid=? AND uid=?', x.cid, x.uid); const c = this.cGet(x.cid); if (c && t < c.b && (this.online(x.uid) || this.chAv(x.cid, x.uid))) this.cOpen(c, [x.uid]); }
+    /* avatari oʻynayotganlar: keyingi oʻyinini oʻzi boshlaydi */
+    for (const x of this.chAvs()) { const c = this.cGet(x.cid); if (!c || c.k === 'y' || t < c.a || t >= c.b) { if (c && t < c.a) near(c.a); continue; } near(t + 3e4); if (x.out || x.tb && t - x.t < 9e4 || this.one('SELECT 1 x FROM cwait WHERE cid=? AND uid=?', x.cid, x.uid)) continue; const u = this.user(x.uid); if (!u || u.ban > Date.now()) continue; try { const r = API.cplay.call(this, u, { id: x.cid }); if (r.wait) this.q('UPDATE cwait SET t=? WHERE cid=? AND uid=?', t - WAIT + 2e4, x.cid, x.uid); } catch { } }
     for (const r of this.q("SELECT * FROM champ WHERE st<>'done'")) {
       if (r.t > t) near(r.t); const c = this.cGet(r.id);
       if (c && r.st === 'reg') { if (t >= c.a) { this.q("UPDATE champ SET st='live' WHERE id=?", r.id); const go = 'champs'; for (const p of this.q('SELECT uid FROM chp WHERE cid=?', r.id)) this.send(p.uid, { e: 'cstart', id: r.id }); if (this.pushOn) { this.q("INSERT INTO pq(uid,title,body,go) SELECT DISTINCT p.uid,'108 (101) Card club',?,? FROM (SELECT uid FROM push UNION SELECT uid FROM tg WHERE chat=1 AND ntf=1 AND uid<>'') p JOIN chp c ON c.uid=p.uid WHERE c.cid=?", '🏆 Chempionat boshlandi', go, r.id); } } else near(c.a); }

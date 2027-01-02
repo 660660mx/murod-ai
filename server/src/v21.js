@@ -54,8 +54,8 @@ export function v21Install(Hub, API, ADM) {
     while (t.pl.length < t.max) t.pl.push({ ...C.bot(t.t % 100 + t.pl.length * 37, Math.max(10, Math.min(95, avg + (Math.random() - .5) * 16)), Math.random) }); this.seatT(t); this.saveT(t); this.tourStart(t);
   };
   const te = P.tourEnd; P.tourEnd = function (t, place) {
-    if (t.fast && place[0] != null && t.en?.[place[0]]?.every(p => p.bot)) {      // bot yutdi: tikilgan pul egalariga qaytadi
-      t.st = 'done'; t.place = place; t.won = []; t.back = 1; for (const p of t.pl) if (p.id && t.fee) { this.tpay(t, p.id, t.fee, 'turnir: bot yutdi, qaytdi'); this.send(p.id, { e: 'tback', name: t.name, bit: t.fee }); tell(this, p.id); } if (t.own) { this.tpay(t, t.owner, t.own, 'turnir sovrini qaytdi'); tell(this, t.owner); } this.saveT(t); this.tell(t, {}); return;
+    if (t.fast && place[0] != null && t.en?.[place[0]]?.every(p => p.bot && !p.mine)) {      // bot yutdi: tikilgan pul egalariga qaytadi
+      t.st = 'done'; t.place = place; t.won = []; t.back = 1; for (const p of t.pl) if ((p.id || p.mine) && t.fee) { const ow = p.id || p.mine; this.tpay(t, ow, t.fee, 'turnir: bot yutdi, qaytdi'); this.send(ow, { e: 'tback', name: t.name, bit: t.fee }); tell(this, ow); } if (t.own) { this.tpay(t, t.owner, t.own, 'turnir sovrini qaytdi'); tell(this, t.owner); } this.saveT(t); this.tell(t, {}); return;
     } return te.call(this, t, place);
   };
 

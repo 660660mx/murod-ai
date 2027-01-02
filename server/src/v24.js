@@ -3,9 +3,10 @@ import '../../www/js/odam.js';
 import '../../www/js/engine.js';
 import '../../www/js/bot.js';
 import '../../www/js/catalog.js';
+import '../../www/js/uslub.js';
 import { str, int, rid, code } from './util.js';
 import { cnow } from './v14.js';
-const C = globalThis.CAT, B = globalThis.BOT108, OD = globalThis.ODAM, { minPacks } = globalThis.E108, DAY = 864e5, E = e => { throw { err: e }; }, day = (t = Date.now()) => new Date(t + 18e6).toISOString().slice(0, 10), pj = (s, d) => { try { return JSON.parse(s) ?? d; } catch { return d; } };
+const US = globalThis.USLUB, C = globalThis.CAT, B = globalThis.BOT108, OD = globalThis.ODAM, { minPacks } = globalThis.E108, DAY = 864e5, E = e => { throw { err: e }; }, day = (t = Date.now()) => new Date(t + 18e6).toISOString().slice(0, 10), pj = (s, d) => { try { return JSON.parse(s) ?? d; } catch { return d; } };
 const tell = (h, id) => { const u = h.user(id); if (u) h.send(id, { e: 'me', me: h.pub(u, true) }); }, me = (h, id) => ({ me: h.pub(h.user(id), true) }), nb = n => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+$)/g, ' ');
 export function v24Schema(sql) {
   sql.exec(`CREATE TABLE IF NOT EXISTS uch(id TEXT PRIMARY KEY, own TEXT, nm TEXT, cur TEXT, stake INT, fee INT DEFAULT 0, mx INT DEFAULT 100, ra INT, a INT, b INT, st TEXT DEFAULT 'on'); CREATE INDEX IF NOT EXISTS uch1 ON uch(st, b);
@@ -17,6 +18,7 @@ export function v24Schema(sql) {
 /* ---- avatar egasidan oʻrgangan uslubda yuradi: kuchi IQ dan, hujum yoki sabr – egasining tanlovlaridan ---- */
 const atk = (g, c) => g.fx(c)[0] > 0;
 export function avStep(g, i, x) {
+  if (x.u?.w || x.sty?.w) return US.step(g, i, x.lv, x.u || x.sty);
   const m = B.level(g, i, x.lv), s = x.sty; let z = m;
   if (s?.n >= 10 && m.a === 'play' && !g.pend) {
     const L = g.legalCards(i), A = L.filter(c => atk(g, c)), Q = L.filter(c => !atk(g, c)); if (A.length && Q.length) { const w = Math.random() < s.a; if (w !== atk(g, m.c) && Math.random() < .5) { const P = w ? A : Q, ok = m.all ? P.filter(c => m.all.some(k => k.a === 'play' && k.c === c && k.v >= m.v - .05)) : P.filter(c => !g.w(c)); if (ok.length) { const c = ok[Math.floor(Math.random() * ok.length)]; z = { a: 'play', c, s: g.w(c) ? m.all?.find(k => k.c === c)?.s ?? 0 : undefined }; } } }
@@ -24,7 +26,7 @@ export function avStep(g, i, x) {
   return B.stepL(g, i, x.lv, z);
 }
 /* odam yurishidan uslub: hujum ham, tinch karta ham bor payt nimani tanladi, qancha oʻyladi */
-export function learn(g, i, x, a, c, dt) { if (a !== 'play' && a !== 'draw') return; const L = g.legalCards(i); if (a === 'play' && !L.includes(c)) return; const y = x.sg ||= [0, 0, 0, 0]; if (dt > 0) { y[2] += Math.min(3e4, dt); y[3]++; } if (a === 'play' && L.some(q => atk(g, q)) && L.some(q => !atk(g, q))) { y[0]++; if (atk(g, c)) y[1]++; } }
+export function learn(g, i, x, a, c, dt) { if (a !== 'play' && a !== 'draw') return; x.u = US.learn(x.u, g, i, a, c); x.ul = 1; const L = g.legalCards(i); if (a === 'play' && !L.includes(c)) return; const y = x.sg ||= [0, 0, 0, 0]; if (dt > 0) { y[2] += Math.min(3e4, dt); y[3]++; } if (a === 'play' && L.some(q => atk(g, q)) && L.some(q => !atk(g, q))) { y[0]++; if (atk(g, c)) y[1]++; } }
 
 export function v24Install(Hub, API, ADM) {
   const P = Hub.prototype;
@@ -65,13 +67,13 @@ export function v24Install(Hub, API, ADM) {
   /* ================= Avatarlar ================= */
   const row = (h, id) => h.one('SELECT * FROM avs WHERE id=?', String(id || '')), mine = (h, u, id) => { const r = row(h, id); if (!r || r.own !== u.id) E('yoʻq'); return r; };
   /* kuchi, xotirasi, strategiyasi – egasining hozirgi koʻrsatkichlaridan */
-  P.avLv = function (o) { const a = this.abil(o), z = k => a.ok && a[k] != null ? (a[k] - 70) / 6 : 0; return Math.round(Math.max(45, Math.min(180, (o.iq ?? 100) + z('mem') + z('strat') + z('move')))); };
+  P.avLv = function (o) { const sA = this.one('SELECT COALESCE(SUM(games),0) g,COALESCE(SUM(wins),0) w FROM avs WHERE own=?', o.id), a = this.abil(o), z = k => a.ok && a[k] != null ? (a[k] - 70) / 6 : 0; return Math.round(Math.max(45, Math.min(180, US.moz((o.iq ?? 100) + z('mem') + z('strat') + z('move'), { g: o.games, w: o.wins }, sA)))); };
   P.avPub = function (r, uid) {
     const o = this.user(r.own), q = this.c24(); if (!o) return null; const p = OD.get(r.pid) || OD.get(50), m = uid && uid !== r.own ? this.one('SELECT g,w FROM avm WHERE av=? AND uid=?', r.id, uid) : null, vip = r.vip > Date.now(); return { id: r.id, name: r.nm + ' 🤖', nm: r.nm, av: r.me ? o.av : 'o' + r.pid, pid: r.pid, g: p.g, fel: r.fel, own: { id: o.id, nick: o.nick, av: o.av }, games: r.games, wins: r.wins, wp: r.games ? Math.round(r.wins / r.games * 100) : 0, iq: this.avLv(o), vip: vip ? 1 : 0, frame: r.fr || undefined, on: r.onn && !r.off ? 1 : 0, mb: Math.min(r.mb, r.pb), ms: Math.min(r.ms, r.ps), vx: pj(r.vx, {}), me: m ? { g: m.g, w: m.w } : null };
   };
   const full = (h, r) => ({ ...h.avPub(r), pb: r.pb, ps: r.ps, lb: r.mb, ls: r.ms, bit: r.bit, star: r.star, me0: r.me, onn: r.onn, off: r.off, vt: r.vip, inv: pj(r.inv, []), days: h.q('SELECT day,g,w,bit,star FROM avd WHERE av=? ORDER BY day DESC LIMIT 7', r.id) });
   const price = (h, n) => { const q = h.c24(); return n === 0 ? { b: 0, s: 0 } : n === 1 ? { b: q.bot2, s: q.star2 } : { b: q.bot3, s: q.star3 }; };
-  API.avs = function (u) { const L = this.q('SELECT * FROM avs WHERE own=? ORDER BY t', u.id), a = this.abil(u), s = pj(u.sty, null); return { list: L.map(r => full(this, r)), pr: price(this, L.length), vip: u.vip > Date.now() ? 1 : 0, mx: this.c24().mxa, avv: this.c24().avv, sty: { a, iq: Math.round(u.iq ?? 100), n: s?.n || 0, at: s?.n ? Math.round(s.a * 100) : null, ms: s?.ms || 0 }, sum: this.one('SELECT COALESCE(SUM(games),0) g,COALESCE(SUM(wins),0) w,COALESCE(SUM(bit),0) b,COALESCE(SUM(star),0) s FROM avs WHERE own=?', u.id) }; };
+  API.avs = function (u) { const L = this.q('SELECT * FROM avs WHERE own=? ORDER BY t', u.id), a = this.abil(u), s = pj(u.sty, null); return { list: L.map(r => full(this, r)), pr: price(this, L.length), vip: u.vip > Date.now() ? 1 : 0, mx: this.c24().mxa, avv: this.c24().avv, sty: { a, iq: Math.round(u.iq ?? 100), n: s?.n || 0, at: s?.n ? Math.round(s.a * 100) : null, ms: s?.ms || 0, od: US.odat(s), un: s?.un || 0, ph: Object.keys(s?.ph || {}).slice(0, 6) }, sum: this.one('SELECT COALESCE(SUM(games),0) g,COALESCE(SUM(wins),0) w,COALESCE(SUM(bit),0) b,COALESCE(SUM(star),0) s FROM avs WHERE own=?', u.id) }; };
   API.avl = function (u, d) { const q = str(d.q, 30), L = this.q(`SELECT a.* FROM avs a JOIN users o ON o.id=a.own WHERE a.onn=1 AND a.off=0 AND o.ban<? ${q ? 'AND (a.nm LIKE ? OR o.nick LIKE ?)' : ''} ORDER BY (a.vip>?) DESC,a.wins DESC,a.t DESC LIMIT 100`, ...(q ? [Date.now(), `%${q}%`, `%${q}%`, Date.now()] : [Date.now(), Date.now()])); return { list: L.filter(r => !this.blk(u.id, r.own)).map(r => this.avPub(r, u.id)).filter(Boolean) }; };
   const look = d => { const pid = int(d.pid, 0, OD.n - 1, 50); return { nm: str(d.name, 20).replace(/🤖/g, '').trim(), pid, me: d.me ? 1 : 0, fel: int(d.fel, 0, 11, 0) }; };
   API.avmk = function (u, d) {
@@ -90,17 +92,22 @@ export function v24Install(Hub, API, ADM) {
     else { const i0 = C.ITEMS.find(x => x.id === d.item && x.k === 'frame'); if (!i0) E('yoʻq'); if (!inv.includes(i0.id)) { const i = this.price(i0); if (u.bit < i.b || u.star < i.s) E('money'); this.money(u.id, -i.b, -i.s, 'avatarga ' + i.id, r.id); inv.push(i0.id); } this.q('UPDATE avs SET inv=?,fr=? WHERE id=?', JSON.stringify(inv), r.fr === i0.id ? '' : i0.id, r.id); } return { a: full(this, row(this, r.id)), ...me(this, u.id) };
   };
   API.avdel = function (u, d) { const r = mine(this, u, d.id); if ([...this.rooms.values()].some(x => x.avt === r.id && x.st === 'play')) E('band'); if (r.pb || r.ps) this.money(u.id, r.pb, r.ps, 'avatar oʻchirildi, hamyoni qaytdi', r.id); for (const t of ['avd', 'avm']) this.q(`DELETE FROM ${t} WHERE av=?`, r.id); this.q('DELETE FROM avs WHERE id=?', r.id); return me(this, u.id); };
+  /* stoldagi oʻrin: avatar (bot) egasining kuchi, uslubi, feʼli va gaplari bilan */
+  P.avSeat = function (r, uid) { const a = this.avPub(r, uid), o = a && this.user(r.own); if (!a) return null; const s = pj(o.sty, null) || {}; return { name: a.name, av: a.av, bot: true, avt: r.id, pid: r.pid, g: a.g, fel: r.fel, frame: a.frame, lv: a.iq, iq: a.iq, pct: a.wp || 50, rank: C.rankOf(o.ball, 0, 0, 0), rich: r.pb, vip: r.vip, vx: a.vx, sty: { w: s.w, n: s.un || 0, a: s.a, ms: s.ms, ph: s.ph }, ag: [a.games, a.wins], mem: a.me, on: a.own.nick }; };
+  P.avAdd = function (uid, id) { const r = row(this, id); if (!r || !r.onn && r.own !== uid || r.off || this.blk(uid, r.own)) return null; return this.avSeat(r, uid); };
+  /* k: bitta raqib, «2x2» – yonimda, «vs2» – qarshimda, n – hamma oʻzi uchun (qolgan joylar boshqa avatarlar va botlar) */
   API.avplay = async function (u, d) {
-    this.limit('avp' + u.id, 60, 36e5); const r = row(this, d.id); if (!r || !r.onn && r.own !== u.id || r.off) E('yoʻq'); if (this.blk(u.id, r.own)) E('blok'); if (this.conf().stop) E('stop'); const own = r.own === u.id, cur = d.cur === 's' ? 's' : 'b', stake = own ? 0 : int(d.stake, 0, 1e9, 0), a = this.avPub(r, u.id); if (!a) E('yoʻq'); if (stake && stake > (cur === 's' ? a.ms : a.mb)) E('avlim'); if (stake && (cur === 's' ? u.star : u.bit) < stake) E('money');
-    const deal = int(d.deal, 5, 10, 5), id = code(12), s = pj(this.user(r.own).sty, null), seat = { name: a.name, av: a.av, bot: true, avt: r.id, pid: r.pid, g: a.g, fel: r.fel, frame: a.frame, lv: a.iq, iq: a.iq, pct: a.wp, rank: C.rankOf(this.user(r.own).ball, 0, 0, 0), rich: r.pb, vip: r.vip, vx: a.vx, sty: s, ag: [a.games, a.wins], mem: a.me, on: a.own.nick };
-    await this.env.TABLE.get(this.env.TABLE.idFromName(id)).open(id, { n: 2, ts: 1, team: 0, deal, packs: minPacks(2, deal), mode: d.mode === '108' ? '108' : 'single', stake, cur: stake ? cur : 'b', open: 0, now: 50, name: a.name, avt: r.id }, u.id, [seat]); return { id };
+    this.limit('avp' + u.id, 60, 36e5); const r = row(this, d.id); if (!r || !r.onn && r.own !== u.id || r.off) E('yoʻq'); if (this.blk(u.id, r.own)) E('blok'); if (this.conf().stop) E('stop'); const k = ['2x2', 'vs2'].includes(d.k) ? d.k : '', n = k ? 4 : int(d.n, 2, 6, 2), own = r.own === u.id, cur = d.cur === 's' ? 's' : 'b', stake = own || n > 2 ? 0 : int(d.stake, 0, 1e9, 0), a = this.avPub(r, u.id); if (!a) E('yoʻq'); if (stake && stake > (cur === 's' ? a.ms : a.mb)) E('avlim'); if (stake && (cur === 's' ? u.star : u.bit) < stake) E('money');
+    const deal = int(d.deal, 5, 10, 5), id = code(12), seat = this.avSeat(r, u.id), F = [], used = new Set([r.id]); if (n > 2) { const L = this.q('SELECT a.* FROM avs a JOIN users o ON o.id=a.own WHERE a.onn=1 AND a.off=0 AND o.ban<? ORDER BY RANDOM() LIMIT 12', Date.now()).filter(x => !used.has(x.id) && !this.blk(u.id, x.own)).map(x => this.avSeat(x, u.id)).filter(Boolean); while (F.length < n - 2) F.push(L.pop() || C.bot(Math.floor(Math.random() * 100) + F.length, Math.max(20, Math.min(95, u.games > 4 ? u.wins / u.games * 100 : 50)), Math.random)); }
+    const seats = k === '2x2' ? [F[0], seat, F[1]] : k === 'vs2' ? [seat, F[0], F[1]] : [seat, ...F];
+    await this.env.TABLE.get(this.env.TABLE.idFromName(id)).open(id, { n, ts: k ? 2 : 1, team: k ? 1 : 0, deal, packs: minPacks(n, deal), mode: d.mode === '108' ? '108' : 'single', stake, cur: stake ? cur : 'b', open: 0, now: 50, name: a.name, avt: r.id }, u.id, seats); return { id };
   };
   P.avTake = function (tid, stake, cur, ids) { const f = cur === 's' ? 'ps' : 'pb'; for (const i of ids) if (!((row(this, i)?.[f] ?? 0) >= stake)) return false; for (const i of ids) this.q(`UPDATE avs SET ${f}=${f}-? WHERE id=?`, stake, i); return true; };
   P.avBack = function (stake, cur, ids) { const f = cur === 's' ? 'ps' : 'pb'; for (const i of ids) this.q(`UPDATE avs SET ${f}=${f}+? WHERE id=?`, stake, i); };
   /* natija: foyda darrov egasining hisobiga, tikilgani hamyonga qaytadi. Oʻyin egasining hisobiga ham, avatar boʻlimiga ham yoziladi */
   const fin = P.finish; P.finish = function (f) {
     const r = fin.call(this, f); if (f.rw) return r;
-    for (const x of f.res) if (x.sg?.[0] + x.sg?.[3] > 0) { const u = this.user(x.uid); if (!u) continue; const s = pj(u.sty, null) || { n: 0, a: .5, ms: 0, k: 0 }, k = Math.min(200, s.n), [n, a, ms, m] = x.sg; if (n) { s.a = (s.a * k + a) / (k + n); s.n += n; } if (m) { const q = Math.min(300, s.k); s.ms = Math.round((s.ms * q + ms) / (q + m)); s.k += m; } s.a = Math.round(s.a * 1000) / 1000; this.q('UPDATE users SET sty=? WHERE id=?', JSON.stringify(s), u.id); }
+    for (const x of f.res) if (x.sg?.[0] + x.sg?.[3] > 0) { const u = this.user(x.uid); if (!u) continue; const s = pj(u.sty, null) || { n: 0, a: .5, ms: 0, k: 0 }, k = Math.min(200, s.n), [n, a, ms, m] = x.sg; if (n) { s.a = (s.a * k + a) / (k + n); s.n += n; } if (m) { const q = Math.min(300, s.k); s.ms = Math.round((s.ms * q + ms) / (q + m)); s.k += m; } if (x.u?.w?.length === US.N) { s.w = x.u.w; s.un = x.u.n; } if (x.ph) s.ph = x.ph; s.a = Math.round(s.a * 1000) / 1000; this.q('UPDATE users SET sty=? WHERE id=?', JSON.stringify(s), u.id); }
     for (const x of f.avs || []) {
       const a = row(this, x.id); if (!a) continue; const H = f.res.find(z => this.user(z.uid)); if (!H || H.uid === a.own) { if (f.stake) this.avBack(f.stake, f.cur, [a.id]); continue; } const D = day(), star = f.cur === 's', g = f.stake ? x.w ? f.each - f.stake : -f.stake : 0, pf = Math.max(0, g); if (f.stake && x.w) this.avBack(f.stake, f.cur, [a.id]);
       this.q('UPDATE avs SET games=games+1,wins=wins+?,bit=bit+?,star=star+? WHERE id=?', x.w, star ? 0 : g, star ? g : 0, a.id); this.q('INSERT INTO avd(av,day,g,w,bit,star) VALUES(?,?,1,?,?,?) ON CONFLICT(av,day) DO UPDATE SET g=g+1,w=w+excluded.w,bit=bit+excluded.bit,star=star+excluded.star', a.id, D, x.w, star ? 0 : g, star ? g : 0); this.q('INSERT INTO avm(av,uid,g,w,t) VALUES(?,?,1,?,?) ON CONFLICT(av,uid) DO UPDATE SET g=g+1,w=w+excluded.w,t=excluded.t', a.id, H.uid, x.w, Date.now());
