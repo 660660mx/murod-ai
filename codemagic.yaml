@@ -61,8 +61,6 @@ workflows:
     max_build_duration: 60
     environment:
       vars:
-        VERSION_OFFSET: 100
-      vars:
         VERSION_OFFSET: "200"
       groups:
       - go108
