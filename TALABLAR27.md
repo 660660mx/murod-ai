@@ -3,7 +3,7 @@
 ## Holat
 - Versiya: go108 branch (oxirgi commit)
 - Tekshirish: `node test/v36.js`, `node test/v35.js`
-- Keyingi qadam: egasi botda /ilova va panel → Bot va toʻlov → «Admin ilovasini Telegramga olish» ni sinaydi
+- Keyingi qadam: egasi yopiq ilovada qoʻngʻiroqni, ovoz bilan yozishni va shovqinda kartani telefonda sinaydi
 
 ## Talablar
 | Raqam | Talab | Tayyor deganda | Holat | Dalil |
@@ -20,7 +20,7 @@
 | T10 | Admin paneldan istalgan reklamani ilovaga chiqarish | Joyi, muddati, kimga chiqishi tanlanadi, hisoboti bor | Bajarildi | v36 va ui9: 5 joy, kimga, qachon, necha marta, hisobot, oʻzgartirish; paneldan chiqarilib ilovada koʻrildi |
 | T11 | Oʻyin APK varianti | SHA-1 ec1aae…b508 bilan imzolangan yangi APK | Bajarildi | Codemagic: 2.4.204, 38,3 MB, SHA-1 ec1aae…b508 tekshirildi, botga qoʻyildi |
 | T12 | Admin panel APK varianti | uz.go108.admin, oʻsha imzo | Bajarildi | Codemagic: 2.4.203, 11,5 MB, SHA-1 oʻsha |
-| T13 | Ikkala APK botga qoʻyiladi | Oʻyin hammaga, admin faqat egasiga boradi | Qisman | v38 6/6: panel havolasi bir marta ishlaydi, begonaga bermaydi, /adminka, huquq qaytariladi; scripts/apkqoy.js begona imzoni rad etdi. Imzolangan fayllar qoʻyildi; /fayl/ tashqaridan yopildi. Haqiqiy Telegramda egasi sinashi kerak |
+| T13 | Ikkala APK botga qoʻyiladi | Oʻyin hammaga, admin faqat egasiga boradi | Bajarildi | v38 6/6: panel havolasi bir marta ishlaydi, begonaga bermaydi, /adminka, huquq qaytariladi; scripts/apkqoy.js begona imzoni rad etdi. Imzolangan fayllar qoʻyildi; /fayl/ tashqaridan yopildi. Egasi haqiqiy Telegramda sinadi (02.01): /ilova toʻgʻri fayl berdi, admin APK keldi va oʻrnatildi |
 
 ## Qarorlar
 - 2027-01-01: GLB dagi odamning qoʻllari choʻntakka yopishgan va skeleti yoʻq. Yuz va bosh GLB dan olinadi, tana va qoʻllar skeletli kostyumli tanadan.
