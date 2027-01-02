@@ -24,3 +24,4 @@
 ## Xatolar
 | Raqam | Belgisi | Asl sababi | Qayta tekshirish |
 |---|---|---|---|
+| X1 | 2027-01-01 dan beri OTA oʻyinchilarga yetmagan (faol versiya fe490e63a247 da qotgan) | Server bir marta eskisiga qaytgach avtomatik chiqarish butunlay oʻchib qolardi | Har push dan keyin tools/jonli_tekshir.py: kod = server = oʻyinchilarga |
