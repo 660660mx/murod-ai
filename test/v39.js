@@ -1,5 +1,5 @@
 /* 29-bosqich server: oʻrinbosar avatar, avatar rejimlari, turnir, chempionat. 8790-server. Bir qismi: node v39.js 1 3 */
-const fs=require('fs'),L0=fs.readFileSync(__dirname+'/v24.js','utf8').split('\n');eval(L0.slice(1,11).join('\n').replace(/\bconst /g,'var ').replace(/\blet n=0/,'var n=0').replace('http://localhost:8787','http://localhost:8790').replace(/require\('\.\.\//g,"require(__dirname+'/../"));
+const fs=require('fs'),L0=fs.readFileSync(__dirname+'/v24.js','utf8').split('\n');eval(L0.slice(1,11).join('\n').replace(/\bconst /g,'var ').replace(/\blet n=0/,'var n=0').replace('http://localhost:8787',process.env.URL108||'http://localhost:8790').replace(/require\('\.\.\//g,"require(__dirname+'/../"));
 const Q=process.argv.slice(2),bor=k=>!Q.length||Q.includes(String(k));
 (async()=>{
  const ad=(await post('/api/admin',{m:'login',login:'egasi',pass:'sinov-parol-108'})).token,AD=(m,o={})=>post('/api/admin',{m,...o},ad),bal=async c=>(await c.do('me')).me,P=[];for(let i=0;i<4;i++)P.push(await mk('A'+i+Date.now().toString(36).slice(-4)));const [a,b,c,d]=P;for(const x of P){await AD('money',{id:x.me.id,bit:2e7,star:2000});await AD('vip',{id:x.me.id,days:30})}

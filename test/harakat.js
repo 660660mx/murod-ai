@@ -1,5 +1,5 @@
 /* Harakat aniqlagichi: sunʼiy sezgich yozuvlari (min-jerk siljish, qoʻl titrashi, qaytish, tebranish). node test/harakat.js */
-global.self=global;global.STORE={set:{lang:'uz'},get:(k,d)=>d,put(){}};global.CARDS={};global.TABLE={};const el={dataset:{},addEventListener(){},setAttribute(){},classList:{toggle(){}},style:{}};global.document={querySelector:q=>q==="#app"?{append(){}}:null,createElement:()=>el,querySelectorAll:()=>[]};Object.defineProperty(global,'navigator',{value:{userAgent:''},configurable:true});global.addEventListener=()=>{};global.setInterval=()=>{};
+global.self=global;global.STORE={set:{lang:'uz'},get:(k,d)=>d,put(){}};global.CARDS={};global.TABLE={};const el={dataset:{},addEventListener(){},setAttribute(){},classList:{toggle(){}},style:{}};global.document={addEventListener(){},querySelector:q=>q==="#app"?{append(){}}:null,createElement:()=>el,querySelectorAll:()=>[]};Object.defineProperty(global,'navigator',{value:{userAgent:''},configurable:true});global.addEventListener=()=>{};global.setInterval=()=>{};
 require('../www/js/harakat.js');const A=HRK.aniq;let sd=3;const rnd=()=>(sd=sd*16807%2147483647)/2147483647,gs=()=>Math.sqrt(-2*Math.log(rnd()+1e-9))*Math.cos(6.283*rnd());
 const jerk=(d,T,t)=>t<0||t>T?0:d/T/T*(60*(t/T)-180*(t/T)**2+120*(t/T)**3);
 /* L: [[boshlanish, oʻq(x|s), masofa m, davomiyligi]], tilt: gradus */

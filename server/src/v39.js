@@ -1,13 +1,15 @@
 /* 29-bosqich: oʻz avatari oʻrnida oʻynaydi (uzilganda, turnirda, chempionatda), turnirga avatar qoʻshish */
 import { str, rid } from './util.js';
 import { cnow } from './v14.js';
-const C = globalThis.CAT, E = e => { throw { err: e }; }, pj = (s, d) => { try { return JSON.parse(s) ?? d; } catch { return d; } };
+const US = globalThis.USLUB, C = globalThis.CAT, E = e => { throw { err: e }; }, pj = (s, d) => { try { return JSON.parse(s) ?? d; } catch { return d; } };
 export function v39Schema(sql) { try { sql.exec('ALTER TABLE chp ADD COLUMN av INT DEFAULT 0'); } catch { } }
 export function v39Install(Hub, API) {
   const P = Hub.prototype, row = (h, id) => h.one('SELECT * FROM avs WHERE id=?', String(id || ''));
   /* oʻrindiqqa beriladigan qism: oʻrgangan uslub, kuch, oʻylash tezligi, avtomatik yoqilishi */
   P.avAu = function (u) { const s = pj(u.sty, null) || {}; return { u: s.w ? { w: s.w, n: s.un || 0 } : undefined, ms: s.ms || 0, lv: this.avLv(u), ph: s.ph, on: pj(u.d, {}).avo === 0 ? 0 : 1 }; };
-  API.avo = function (u, d) { const x = pj(u.d, {}); if ('on' in d) { x.avo = d.on ? 1 : 0; this.q('UPDATE users SET d=? WHERE id=?', JSON.stringify(x), u.id); } return { on: x.avo === 0 ? 0 : 1 }; };
+  API.avo = function (u, d) { const x = pj(u.d, {}); if ('on' in d) { x.avo = d.on ? 1 : 0; this.q('UPDATE users SET d=? WHERE id=?', JSON.stringify(x), u.id); } if (d.w) { /* internetsiz oʻyinlarda oʻrganilgani qoʻshiladi: faqat oʻz avatarining uslubiga taʼsir qiladi */
+      const n = Math.max(0, Math.min(80, d.n | 0)); if (n && Array.isArray(d.w) && d.w.length === US.N && d.w.every(Number.isFinite)) { this.limit('usl' + u.id, 30, 36e5); const s = pj(u.sty, null) || { n: 0, a: .5, ms: 0, k: 0 }, k = Math.min(400, s.un || 0); s.w = d.w.map((v, i) => Math.round(Math.max(-5, Math.min(5, ((s.w?.[i] || 0) * k + Math.max(-5, Math.min(5, v)) * n) / (k + n))) * 1e3) / 1e3); s.un = (s.un || 0) + n; this.q('UPDATE users SET sty=? WHERE id=?', JSON.stringify(s), u.id); } }
+    const s = pj(this.user(u.id).sty, null) || {}; return { on: x.avo === 0 ? 0 : 1, w: s.w, n: s.un || 0, lv: this.avLv(this.user(u.id)) }; };
   P.chAv = function (cid, uid) { return this.one('SELECT av FROM chp WHERE cid=? AND uid=?', cid, uid)?.av ? 1 : 0; };
   P.chAvs = function () { return this.q('SELECT * FROM chp WHERE av=1 AND out=0 LIMIT 300'); };
   const cP = P.cPub; P.cPub = function (c, uid) { const r = cP.call(this, c, uid); if (r.my) r.my.av = this.chAv(c.id, uid); return r; };

@@ -108,3 +108,11 @@
 .joyli #game .msr .mbt{width:38px;height:36px;font-size:18px}.joyli #game .ms{min-height:38px;font-size:14px;gap:3px}.joyli #game .ab{padding:3px 10px 4px}.joyli #game .ab .btn{min-height:40px;font-size:14px;padding:4px 6px}.joyli #game .hd{padding:10px 8px 5px;min-height:calc(var(--w)*1.47 + 15px)}.joyli #game .hr .card.up{transform:translateY(-10px)}.joyli #game .own{padding-top:3px;padding-bottom:calc(var(--sab) + 3px)}.joyli #game .own .av{width:32px}.joyli #game .own #os,.joyli #game .own #oc{display:none}.joyli #game #arw{width:24px;height:24px}
 .joyli #dlg:has(.su4){place-items:end center;background:linear-gradient(#0000 38%,#000a 50%)}
 .joyli #game .bub{display:none}
+/* 2.9: oʻrinbosar avatar */
+.avob{flex:none;width:40px;height:40px;border-radius:50%;border:2px solid #0003;background:#fff8;font-size:20px;line-height:1;padding:0;display:grid;place-items:center;cursor:pointer}.avob[hidden]{display:none}.avob.on{background:linear-gradient(135deg,#18b978,#0a7d55);border-color:#fff;box-shadow:0 0 0 3px #18b97866;animation:avob 1.8s ease-in-out infinite}@keyframes avob{50%{box-shadow:0 0 0 7px #18b97822}}
+.asb .av{position:relative}.asb .av::after{content:"🎭";position:absolute;right:-5px;bottom:-5px;font-size:15px;background:#0a7d55;border-radius:50%;width:22px;height:22px;display:grid;place-items:center;z-index:3}
+.avs9{max-height:50vh;overflow:auto}.egt{flex-wrap:wrap}.egt .btn,.egc{flex:1 1 140px;min-height:44px;white-space:normal}.btn.ac{background:#0a7d55;color:#fff}.egc{width:100%;margin:6px 0}.egr{flex-wrap:wrap}.egr button{flex:1 1 30%}
+.ox9 h3{margin:12px 0 4px;font-size:16px}.oxv video{width:160px;height:160px;border-radius:50%;object-fit:cover;transform:scaleX(-1);display:block;margin:6px auto}.oxg{font-size:16px;line-height:1.4}
+.avs9 small{color:#5d6b66}.ox9 .btn.sm{margin:4px 6px 4px 0}
+/* VIP avatar qatori .vp (video pleyer) qoidasiga tushib, butun sahifani yopib qoʻyardi */
+.row.avr.vp{position:relative;inset:auto;display:flex;flex-direction:row;overflow:visible;background:linear-gradient(90deg,#d9a53b33,transparent)}
