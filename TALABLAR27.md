@@ -3,7 +3,7 @@
 ## Holat
 - Versiya: go108 branch (oxirgi commit)
 - Tekshirish: `node test/v36.js`, `node test/v35.js`
-- Keyingi qadam: Codemagic kaliti (api.codemagic.io, x-auth-token) yoki ikki tayyor APK kelsa: node scripts/apkqoy.js oyin.apk admin.apk, push
+- Keyingi qadam: egasi botda /ilova va panel → Bot va toʻlov → «Admin ilovasini Telegramga olish» ni sinaydi
 
 ## Talablar
 | Raqam | Talab | Tayyor deganda | Holat | Dalil |
@@ -18,9 +18,9 @@
 | T8 | Yuriladigan kartani shovqinda, 30–35% uzilsa ham tushunish | Buzilgan gaplar sinovida toʻgʻri topish foizi oʻlchangan | Qisman | 72 gap, 2 sunʼiy ovoz: 33% uzilganda 93–94% toʻgʻri (oldin 39%), shovqin bilan birga 85–90%; xato yurish 0–1%. Stol sinovi 36 ta: 0 xato yurish. Haqiqiy odam ovozida sinalmagan 02.01: karta nomlarining haqiqiy odam ovozidagi ochiq yozuvlari topilmadi (bori sunʼiy). |
 | T9 | Guruh 0, AI yordamchili guruh 200 (oʻz API), kanal 500 yulduz, Telegramdan keng boshqaruv | Narxlar serverda yechiladi, AI javob beradi, yangi boshqaruvlar ishlaydi | Bajarildi | v37 19/19 va ui37 13/13: narxlar, AI (OpenAI va Claude shaklida, soxta server), himoya, tungi rejim, huquqlar, soʻrovnoma, mavzu, rejali xabar, havola, CSV. Haqiqiy AI kaliti bilan sinalmagan |
 | T10 | Admin paneldan istalgan reklamani ilovaga chiqarish | Joyi, muddati, kimga chiqishi tanlanadi, hisoboti bor | Bajarildi | v36 va ui9: 5 joy, kimga, qachon, necha marta, hisobot, oʻzgartirish; paneldan chiqarilib ilovada koʻrildi |
-| T11 | Oʻyin APK varianti | SHA-1 ec1aae…b508 bilan imzolangan yangi APK | Qisman | 2.4.172 shu yerda xatosiz yigʻildi (38,3 MB), lekin sinov imzosi bilan; asl imzo faqat Codemagic da |
-| T12 | Admin panel APK varianti | uz.go108.admin, oʻsha imzo | Qisman | 2.4.172 xatosiz yigʻildi (11,5 MB), sinov imzosi bilan |
-| T13 | Ikkala APK botga qoʻyiladi | Oʻyin hammaga, admin faqat egasiga boradi | Qisman | v38 6/6: panel havolasi bir marta ishlaydi, begonaga bermaydi, /adminka, huquq qaytariladi; scripts/apkqoy.js begona imzoni rad etdi. Imzolangan fayllar hali qoʻyilmagan |
+| T11 | Oʻyin APK varianti | SHA-1 ec1aae…b508 bilan imzolangan yangi APK | Bajarildi | Codemagic: 2.4.204, 38,3 MB, SHA-1 ec1aae…b508 tekshirildi, botga qoʻyildi |
+| T12 | Admin panel APK varianti | uz.go108.admin, oʻsha imzo | Bajarildi | Codemagic: 2.4.203, 11,5 MB, SHA-1 oʻsha |
+| T13 | Ikkala APK botga qoʻyiladi | Oʻyin hammaga, admin faqat egasiga boradi | Qisman | v38 6/6: panel havolasi bir marta ishlaydi, begonaga bermaydi, /adminka, huquq qaytariladi; scripts/apkqoy.js begona imzoni rad etdi. Imzolangan fayllar qoʻyildi; /fayl/ tashqaridan yopildi. Haqiqiy Telegramda egasi sinashi kerak |
 
 ## Qarorlar
 - 2027-01-01: GLB dagi odamning qoʻllari choʻntakka yopishgan va skeleti yoʻq. Yuz va bosh GLB dan olinadi, tana va qoʻllar skeletli kostyumli tanadan.

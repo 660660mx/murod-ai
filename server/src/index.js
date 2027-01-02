@@ -50,6 +50,7 @@ export default {
       if (p.startsWith('/n/')) return Response.redirect(`${u.origin}/?n=${encodeURIComponent(p.slice(3).slice(0, 400))}`, 302);
       if (p.startsWith('/g/')) return Response.redirect(`${u.origin}/?g=${encodeURIComponent(p.slice(3))}`, 302);
       if (p === '/.well-known/assetlinks.json') return new Response(JSON.stringify((env.CERT_SHA256 || '').split(',').map(x => x.trim()).filter(Boolean).length ? [{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: env.ANDROID_PACKAGE, sha256_cert_fingerprints: env.CERT_SHA256.split(',').map(x => x.trim()) } }] : []), { headers: { 'content-type': 'application/json' } });
+      if (/^\/+fayl(\/|$)/i.test(p)) return J({ err: 'yoʻq' }, 404); /* bot fayllari: faqat bot va /ilova.apk orqali, admin ilovasi tashqaridan olinmaydi */
       if (p === '/ilova.apk' || p === '/ilova.exe') { const a = await apkFile(env, p.slice(7)); if (!a) return J({ err: 'yoʻq' }, 404); ctx.waitUntil(a.go); return a.res; }
       if (p === '/safety' || p === '/privacy' || p === '/delete-account') return new Response(page(p), { headers: { 'content-type': 'text/html;charset=utf-8' } });
       /* toʻliq qoʻllanma videosi: boʻlaklardan yigʻiladi, istagan joyidan koʻrsa boʻladi */
