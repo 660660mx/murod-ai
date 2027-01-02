@@ -74,7 +74,7 @@ let tb = {}; function table(L, V) { const i = V.seats.findIndex(x => x.avt), v =
 N.on('avwin', d => { if (!TABLE.open) { S.sfx('win'); APP.note(`🎭 ${t('avGt', { n: d.n, s: d.star ? '+' + d.star + ' ⭐' : '+' + bitS(d.bit) })}`, () => { tab = 'my'; APP.go('avatars'); }); } });
 /* kuniga bir marta: kechagi foyda */
 N.on('up', () => setTimeout(async () => { const D0 = new Date().toDateString(); if (!N.ok || S.get('avd', '') === D0) return; const r = await N.do('avday'); if (r.err) return; S.put('avd', D0); if (r.g) APP.note(`🎭 ${t('avDay')}: ${r.bit > 0 ? '+' : ''}${bitS(r.bit)}${r.star ? ` · ${r.star > 0 ? '+' : ''}${r.star} ⭐` : ''} (${r.w}/${r.g})`, () => { tab = 'my'; APP.go('avatars'); }); }, 6000));
-const btn = () => N.has ? `<button class="pulb avbt" data-go="avatars"><span>${I3('avatar')}</span><b>${t('avT')}</b><small>${t('avBt')}</small><i>▶</i></button>` : '';
+const btn = () => N.has ? `<button class="gl g-pulh pulb avbt" data-go="avatars"><span>${I3('avatar')}</span><b>${t('avT')}</b><small>${t('avBt')}</small><i>▶</i></button>` : '';
 const lead = r => `<p class="mut">${t('avLd')}</p><div>${r.list.map(a => `<button class="row" data-h24="see" data-id="${a.id}"><b class="no0">${a.i}</b>${face(a)}<span class="rt"><b>${esc(a.name)}</b><small>${esc(a.own.nick)} · ${wl(a)}</small></span><span class="pz">🏆 ${a.v}</span></button>`).join('') || `<p class="emp">${t('avE')}</p>`}</div>`, setAL = L => { AL = L; };
 
 /* ================= 3. Oʻyinchilar chempionati ================= */

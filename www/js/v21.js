@@ -5,11 +5,11 @@ const $ = s => document.querySelector(s), C = CARDS, S = STORE, N = NET, { esc, 
 const dlg = (h, f) => APP.dlg(h, e => { const b = e.target.closest('button'); if (!b) return; if ('x' in b.dataset) return APP.dlg(); f?.(b, e); });
 
 /* ---------- 1. Bosh sahifa ---------- */
-const row5 = () => `<div class="r5">${[['data-go="mis"', I3('target'), 'h5m', `${(N.me && N.has ? N.me.mis : S.me.mis) || 0}`], ['data-go="kamp"', '🇺🇿', 'kampS'], ['data-go="earn"', I3('bag'), 'h5e'], ['data-go="an"', I3('lens'), 'h5a'], ['data-go="near"', I3('near'), 'h5n']].filter(Boolean).map(([d, i, k, n]) => `<button class="gl g-${k}" ${d}><span>${i}</span><b>${t(k)}</b>${+n ? `<i class="cnt">${n}</i>` : ''}</button>`).join('')}</div>${P.pulB()}`;
+const row5 = () => `<div class="r5">${[['data-go="mis"', I3('target'), 'h5m', `${(N.me && N.has ? N.me.mis : S.me.mis) || 0}`], ['data-go="kamp"', `<i class="bosn">${self.KAMP?.n?.() || 1}</i>`, 'kampS'], ['data-go="earn"', I3('bag'), 'h5e'], ['data-go="an"', I3('lens'), 'h5a'], ['data-go="near"', I3('near'), 'h5n']].filter(Boolean).map(([d, i, k, n]) => `<button class="gl g-${k}" ${d}><span>${i}</span><b>${t(k)}</b>${+n ? `<i class="cnt">${n}</i>` : ''}</button>`).join('')}</div>${P.pulB()}`;
 /* ---------- haqiqiy daromad: oʻz botidan ulush, dars videosi va reklama maslahatlari ---------- */
 const pc = () => N.conf?.pul, inApk = () => !!self.Capacitor?.isNativePlatform?.(); P.pulOk = () => !!(pc() && N.conf?.tg?.u && (pc().a || !inApk())); P.pulB = () => { const g = !!N.conf?.gdv, p = P.pulOk(); if (!g && !p) return '';
-  const guide = `<button class="pulb pulh" data-h20="guide"><span>${I3('clapper')}</span><b>${t('h5g')}</b><small>${t('gdS')}</small><i>▶</i></button>`;
-  const pul = `<button class="pulb pulh" data-go="pul"><span>${I3('cash')}</span><b>${t('pulT')}</b><small>${t('pulS', { n: pc().s })}</small><i>▶</i></button>`;
+  const guide = `<button class="gl g-pulh pulb pulh" data-h20="guide"><span>${I3('clapper')}</span><b>${t('h5g')}</b><small>${t('gdS')}</small><i>▶</i></button>`;
+  const pul = `<button class="gl g-pulh pulb pulh" data-go="pul"><span>${I3('cash')}</span><b>${t('pulT')}</b><small>${t('pulS', { n: pc().s })}</small><i>▶</i></button>`;
   return `<div class="pul2${g && p ? ' two' : ''}">${g ? guide : ''}${p ? pul : ''}</div>`; };
 P.pul = () => { const c = pc(); if (!P.pulOk()) return P.earn(); const st = (i, k) => `<div class="puls"><b>${i}</b><p>${t(k, { n: c.s, h: c.h, m: c.m })}</p></div>`; return `<div class="pg"><button class="pulv" data-h20="gpul" style="background-image:url('${N.base}/qollanma/pul-${['uz', 'ru', 'en'].includes(S.set.lang) ? S.set.lang : 'en'}.jpg')" aria-label="${t('pulV')}"><span>▶</span><b>${t('pulV')}</b></button>
   <section class="pap"><h2>💵 ${t('pulT')}</h2><p>${t('pul0', { n: c.s })}</p>${st(1, 'pul1')}${st(2, 'pul2')}${st(3, 'pul3')}<button class="btn go" data-h20="bown">🤖 ${t('pulO')}</button></section>

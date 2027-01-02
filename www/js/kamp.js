@@ -52,6 +52,7 @@ function banner() {
 
 let at = null;
 self.KAMP = {
+  n: () => Math.min(PLACES.length, (S.get('kamp', 0) || 0) + 1),
   page, banner, PLACES,
   play(i) { if (i !== S.get('kamp', 0)) return; at = i; APP.begin(stageCfg(i)); },
   won(i) { const d = S.get('kamp', 0); if (i === d && d < PLACES.length) { S.put('kamp', d + 1); try { S.sfx('win'); } catch {} } },

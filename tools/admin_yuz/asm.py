@@ -26,7 +26,8 @@ a=np.asarray(Image.open('rb_tex.png')).astype(np.float32).copy();bd=a[:,:2048];L
 f=np.asarray(Image.open('face0.png').resize((2048,2048),Image.LANCZOS)).astype(np.float32);yy=np.arange(2048)[:,None]*np.ones((1,2048));hand=(yy>1660)&(bd[...,0]-bd[...,2]>35)&(bd[...,1]>60)
 ref=np.median(f[900:1000,400:520].reshape(-1,3),0);hr=np.median(bd[hand],0);hm=nd.gaussian_filter(hand.astype(np.float32),2)[...,None];bd=bd*(1-hm)+np.clip(bd*(ref*.93/hr),0,250)*hm;print('teri',ref,'qoʻl',hr)
 tie=(yy>1700)&(bd[...,0]-bd[...,1]>45)&(bd[...,1]<60);bd=np.where(tie[...,None],bd*np.array([.82,.75,.85]),bd)
-H=a[:,2048:];blk=f.sum(2)<6;H=np.where(blk[...,None],H,f);a=np.concatenate([bd,H],1).clip(0,255).astype(np.uint8)
+H=a[:,2048:];blk=f.sum(2)<6;H=np.where((blk&(H.mean(2)>95))[...,None],H*np.array([.80,.78,.76]),H);H=np.where(blk[...,None],H,f);_y,_x=np.mgrid[0:2048,0:2048];_r=np.hypot(_x-(884-700)*2048/700,_y-652*2048/700);_w=np.clip((40-_r)/5,0,1)[...,None];H=H*(1-_w)+H*np.array([.62,.46,.34])*_w
+a=np.concatenate([bd,H],1).clip(0,255).astype(np.uint8)
 def old(i):v=j['bufferViews'][j['images'][i]['bufferView']];return Image.open(io.BytesIO(B[v['byteOffset']:v['byteOffset']+v['byteLength']])).convert('RGB')
 def web(i,q):o=io.BytesIO();i.save(o,'WEBP',quality=q,method=6);return o.getvalue()
 n1=np.asarray(old(1)).copy();s=n1.shape[0];fm=np.asarray(Image.fromarray((~blk*255).astype(np.uint8)).resize((s,s)))>128

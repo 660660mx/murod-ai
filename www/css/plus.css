@@ -57,20 +57,18 @@
 /* reklama joylari */
 .ad0.rk-page,.ad0.rk-chat{margin:0 0 10px}.ad0.rk-after{margin:10px 0;text-align:left}.ad0 .btn.sm{width:auto;flex:none}.rkp{text-align:center}.rkp .rkm{width:100%;max-height:46vh;object-fit:cover;border-radius:18px}.rkp p{white-space:pre-line}
 #bc:has(.yozq) .bct{display:none}
-/* ================= 2.5: boʻlimlar shisha vitrina ichida ================= */
-/* orqa devor, yuqoridan chiroq, pol va shisha qirralari — ::after; oldi oynadagi akslanish — ::before (aylantirilganda oʻzi siljiydi, doimiy animatsiya yoʻq: batareya tejaladi) */
-.gl{isolation:isolate;overflow:hidden;border-radius:20px!important;box-shadow:0 7px 14px -6px #000a,0 1px 0 #ffffff14!important;transition:transform .18s cubic-bezier(.2,.9,.3,1.2)}
-.gl::after{inset:0;z-index:-1;border-radius:inherit;background:radial-gradient(70% 34% at 50% -4%,color-mix(in srgb,var(--g1) 62%,#fff0),#fff0),radial-gradient(56% 13% at 50% 66%,color-mix(in srgb,var(--g1) 50%,#fff0),#fff0),linear-gradient(#0000 65%,color-mix(in srgb,var(--g1) 30%,#0000) 65.5%,#0005 67%,#0008),linear-gradient(color-mix(in srgb,var(--gb) 62%,#0d1a1c),color-mix(in srgb,var(--gb) 88%,#fff 5%) 64%);
-  box-shadow:inset 0 0 0 1px #ffffff38,inset 0 1.5px 0 #ffffffb0,inset 1.5px 0 1px #ffffff3d,inset -1.5px 0 1px #ffffff26,inset 0 -3px 0 -1px color-mix(in srgb,var(--g2) 75%,#fff0),inset 0 0 0 4px #ffffff0a,inset 0 0 16px #0007}
-.gl::before{left:-60%;top:0;width:220%;height:100%;aspect-ratio:auto;translate:none;z-index:2;pointer-events:none;animation:none!important;background:linear-gradient(112deg,#fff0 40%,#ffffff3b 40.4%,#ffffff12 50%,#fff0 50.3% 53%,#ffffff24 53.3%,#ffffff0d 57%,#fff0 57.3%)}
-@supports (animation-timeline:view()){@media(prefers-reduced-motion:no-preference){.gl::before{animation:oyna linear both!important;animation-timeline:view()!important}}}
-@keyframes oyna{from{transform:translateX(-17%)}to{transform:translateX(17%)}}
-.gl:active{transform:perspective(420px) rotateX(7deg) scale(.96);scale:none}
-.gl .i3,.gl span:has(>.i3){position:relative}.gl .i3{filter:drop-shadow(0 5px 4px #0009)}.gl b,.gl .ds{text-shadow:0 1px 3px #000c;color:#fff}.gl>i{z-index:3}
-.tiles.t3{gap:9px;padding:9px 10px 12px}.tiles.t3 button{min-height:118px;border-radius:20px!important;padding:9px 4px 10px}
-.r5{gap:6px;padding:7px 8px;border-bottom:0}.r5 button{border-radius:16px!important;min-height:80px}.q3{padding:0 10px 12px}.tgr6 button{border-radius:16px!important}
-.qk2{border-radius:22px;box-shadow:0 8px 18px -8px #000b}.qk2::before{animation-play-state:paused!important;background:linear-gradient(112deg,#ffffff66,#ffffff1f 30%,#f0b63a66 62%,#ffe9a8cc)!important;inset:0!important}
-.lit .gl::after{filter:none}@media(forced-colors:active){.gl::before{display:none}}
+/* ================= 2.8: katakchalar yopishgan, tiniq suv ostida (suv.js chizadi); suv boʻlmasa — rangli katak va aylanma hoshiya ================= */
+#view{position:relative}#suv{position:absolute;left:0;z-index:0;pointer-events:none;display:block}
+.gl .i3,.gl span:has(>.i3){position:relative}.gl b,.gl .ds{text-shadow:0 1px 3px #000d,0 0 7px #0009;color:#fff}.gl>i{z-index:3}
+.tiles.t3,.r5,.q3,.tgr6{gap:0!important;padding:0!important;border:0!important;margin:0}.tiles.t3 button,.r5 button,.q3 button,.tgr6 button{border-radius:0!important;border:0!important}
+.tiles.t3 button{min-height:116px;padding:8px 4px 9px}.r5 button{min-height:80px;box-shadow:none}.q3 button{min-height:102px}.tgr6 button{min-height:66px}
+.qkw{padding:0!important;margin:0!important;gap:0!important;border:0!important}.qkx{--g1:#9dffd9;--g2:#1fa88a;--gb:#06403a;position:relative;margin:0!important}.qk2{border-radius:0!important;box-shadow:none!important;margin:0!important}
+.suvli .gl,.suvli .qkx,.suvli .qk2{background:none!important;box-shadow:none!important;z-index:1}.suvli .gl::before,.suvli .gl::after,.suvli .qk2::before,.suvli .qk2::after{display:none!important}.suvli .gl .i3{visibility:hidden}.suvli .gl:active{scale:none}
+.g-kampS span{display:grid;place-items:center}.bosn{font:800 31px/1 Onest,sans-serif;color:#fff;text-shadow:0 2px 0 #0007,0 0 10px #000b,0 0 3px #000;font-style:normal}
+#view:not(.suvli) .g-kampS::after{background:linear-gradient(#0099b5 32%,#ce1126 32% 34.5%,#fff 34.5% 65.5%,#ce1126 65.5% 68%,#1eb53a 68%)}
+/* tepadagi va pastdagi panellar ixcham */
+.me{padding:calc(var(--sat) + 3px) 52px 4px 10px!important;gap:9px!important;grid-template-columns:42px 1fr}.me:has(.phb){grid-template-columns:34px auto 1fr!important}.me .av,.me>button .av{width:42px}.me h1{font-size:17px}.me p{font-size:12px;margin:0}.me .wal{font-size:14px;gap:0 12px;flex-wrap:nowrap}.phb,.phb .i3{width:34px;height:34px}.me .gb,.gb .i3{width:38px;height:38px}.me .gb{top:calc(var(--sat) + 9px)}.inst0+.me .gb{top:9px}.rkh{padding:3px 12px!important}
+#nav{padding-top:1px;padding-bottom:calc(var(--sab) + 1px)}#nav button{min-height:44px;gap:1px}#nav .i3{width:23px;height:23px}#nav .su{font-size:20px;line-height:1}#nav button span{font-size:11.5px;line-height:1.05}
 .qk2{gap:20px!important;padding-left:28px!important}.qk2 small{font-size:12.5px}
 
 /* ---- guruh va kanal boshqaruvi, ovozli yozish ---- */
@@ -81,3 +79,16 @@
 .gtk{text-align:left;margin:8px 0 14px;padding:0 0 0 6px;list-style:none;line-height:1.7}.gxa{background:#b3232f1f;border-radius:12px;padding:10px 12px;text-align:left;overflow-wrap:anywhere}.gok{background:#1f8a5526;border-radius:12px;padding:10px 12px;text-align:left}.gok small{display:block;opacity:.7}.sw span small{display:block;font-size:12.5px;font-weight:400;opacity:.75;line-height:1.3}#dlg .ic8{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}#dlg .ic8 button{font-size:20px;padding:0;min-width:0;height:42px}#dlg select.in{width:100%;margin:4px 0}#dlg .rw select.in{width:auto;flex:1}
 .gtop{display:flex;gap:7px;overflow-x:auto;padding:8px 10px;scrollbar-width:none;flex:none}.gtop button{flex:none;border:0;border-radius:15px;height:36px;padding:0 13px;background:#0b3c37;color:#e7f5f1;font:600 14px Onest,sans-serif;box-shadow:inset 0 0 0 1px #ffffff2e}.gtop [aria-selected=true]{background:#ffd977;color:#2a1a12}.gaib{align-self:center;flex:none;border:0;border-radius:14px;height:32px;padding:0 14px;margin:6px auto 2px;background:#0c3050;color:#cfeaff;font:600 13.5px Onest,sans-serif;box-shadow:inset 0 0 0 1px #7fc6ff66}
 .pol{display:grid;gap:7px;min-width:min(66vw,270px)}.pol>b{font-size:16px}.pol>button{position:relative;display:flex;justify-content:space-between;gap:8px;border:0;border-radius:12px;min-height:42px;padding:8px 12px;background:#0000001f;color:inherit;font:500 15px/1.25 Onest,sans-serif;text-align:left;overflow:hidden}.pol>button i{position:absolute;inset:0 auto 0 0;background:#2d9a6855;transition:width .35s}.pol>button span,.pol>button em{position:relative;font-style:normal}.pol>button.on{box-shadow:inset 0 0 0 1.5px #2d9a68}.pol small button{border:0;background:none;color:inherit;text-decoration:underline;font:inherit;padding:4px}
+.g-pulh{--g1:#fff0b8;--g2:#f0b02c;--gb:#7a4c08}.pul2{gap:0!important;margin:0!important;padding:0!important}.pulb.gl{width:100%!important;border-radius:0!important;margin:0!important;color:#fff;min-height:48px!important}.pulb.gl{background:none}
+/* stolda botga telefon: bot butun ekranda, oʻyin ustida */
+#bc.tab{position:absolute;z-index:3;pointer-events:none}#bc.tab .bcb,#bc.tab .bch,#bc.tab .bkb{display:none!important}
+#bc.tab .bcw{position:absolute;inset:0;padding:0;display:block;background:none}#bc.tab .bcw b,#bc.tab .bcw span{display:none}#bc.tab .bcw .av{width:100%!important;height:100%!important;border-radius:0;border:0;filter:brightness(.75)}#bc.tab .bcw .av img{width:100%;height:100%;object-fit:cover}
+#bc.tab video{width:72px;height:96px;right:10px;top:calc(var(--sat) + 62px);opacity:.95}
+#game.suh{background:linear-gradient(#041a19b0,#041a1930 12%,#0000 24%,#0000 52%,#041a1970 66%,#041a19c0)}#game.suh::before{display:none}#game.suh .mt .card{box-shadow:0 3px 14px #000b}#game.suh .msr .ms{background:#041a198f;border-radius:14px}#game.suh .gt .bk,#game.suh #gr{text-shadow:0 1px 3px #000}
+#game.suh .pl.vb{background:#041a1966;border-radius:14px}
+#bc.tab .bct{left:14px;right:14px;bottom:auto;top:calc(var(--sat) + 35%);font-size:14px;line-height:1.25;max-height:36px;overflow:hidden;text-shadow:0 1px 4px #000,0 0 3px #000}
+#bc.tab canvas{transform:translateY(-12%)}
+#game.suh .ctr{--w:min(74px,10vh)!important;align-self:end!important;gap:26px;margin-top:auto}#game.suh .mt{align-items:end;align-content:end}
+#game.suh .op:has(.pl:only-child){justify-content:start;justify-items:start;display:flex;padding-left:8px}#game.suh .op:has(.pl:only-child) .pl{width:auto;max-width:132px}
+#game.suh .dk span{top:auto;bottom:5px;z-index:3;text-shadow:0 1px 3px #000,0 0 6px #000;font-size:17px}
+#game.suh .op .pl .av{width:28px;margin-bottom:1px}#game.suh .op .pl .ttl,#game.suh .op .pl .pgn{display:none}#game.suh .op .pl small{height:1.35em;overflow:hidden}

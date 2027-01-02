@@ -1,0 +1,1 @@
+cd /tmp/claude-0/s/092651092607/scratchpad/md; python3 shakl.py ${1:-9} >/dev/null; S=2048 python3 bake2.py|tail -1; python3 asm.py /home/user/go108/server/jonli/adm_k.glb adm_m.glb|tail -1; cp adm_m.glb /home/user/go108/server/jonli/; cd ..; timeout 90 node yuz.js
