@@ -5,8 +5,8 @@
 const P = s => Object.fromEntries(s.trim().split('\n').map(l => { const i = l.indexOf('='); return [l.slice(0, i).trim(), l.slice(i + 1).split('|').map(x => x.trim()).filter(Boolean)]; }));
 self.VWORDS = {
   uz: {
-    r: [['olti', 'oltilik'], ['yetti', 'yettilik'], ['sakkiz', 'sakkizlik'], ["to'qqiz", "to'qqizlik"], ["o'n", "o'nlik"], ['valet', 'balet', 'vale', 'valent', 'halat'], ['dama', 'gama', 'lama', 'tama', 'rama', 'xonim'], ['karol', 'qirol', 'korol'], ['tuz', 'tus']],
-    s: [['pika', 'pi ka', 'tika', 'nika', 'mika', 'pik', 'qora', 'ka'], ['olma', 'yurak', 'cherva'], ['chir', 'chirva', 'krest', 'xoch'], ["g'isht", 'gisht', "g'ishtin"]],
+    r: [['olti', 'oltilik'], ['yetti', 'yettilik'], ['sakkiz', 'sakkizlik'], ["to'qqiz", "to'qqizlik"], ["o'n", "o'nlik"], ['valet', 'balet', 'vale', 'valent', 'salla', 'halat'], ['dama', 'gama', 'lama', 'tama', 'rama', 'xonim'], ['karol', 'qirol', 'korol'], ['tuz', 'tus']],
+    s: [['pika', 'qora', "qarg'a", 'pik', 'tika', 'nika', 'mika', 'pi ka', 'ka'], ['olma', "to'pon", 'yurak', 'cherva', 'toppon'], ['chir', 'chillak', 'krest', 'xoch', 'chirva', 'chillik'], ["g'isht", "g'ishtin", "g'ishtli", 'gisht']],
     n: P(`0=nol\n1=bir|bitta\n2=ikki|ikkita\n3=uch|uchta\n4=to'rt|to'rtta\n5=besh|beshta\n6=olti|oltita\n7=yetti|yettita\n8=sakkiz|sakkizta\n9=to'qqiz|to'qqizta\n10=o'n|o'nta\n20=yigirma\n30=o'ttiz\n40=qirq\n50=ellik\n60=oltmish\n70=yetmish\n80=sakson\n90=to'qson\n100=yuz\n1000=ming\n1000000=million`),
     o: ['birinchi', 'ikkinchi', 'uchinchi', "to'rtinchi", 'beshinchi', 'oltinchi', 'yettinchi', 'sakkizinchi', "to'qqizinchi", "o'ninchi"],
     c: P(`draw=olaman|karta olaman|olay|olamiz|karta ol

@@ -18,9 +18,10 @@ function dalil(T, w) {
 const toks = x => Array.isArray(x) ? x.filter(z => z.word !== '[unk]').flatMap(z => norm(z.word).split(' ').map(y => [y, .45 + .55 * (z.conf ?? 1)])) : norm(x || '').split(/\s+/).filter(y => y.length > 1).map(y => [y, 1]);
 /* m: { v: toʻliq lugʻat, h: qoʻldagi kartalar lugʻati, a: erkin matn }, qol: [[qiymat, belgi]], yur: [[..]] qonuniy yurishlar */
 function top(m, qol, w, yur = null) {
-  const D = [[toks(m.v), 1], [toks(m.h), .8], [toks(m.a), 1.15]].filter(x => x[0].length).map(([T, k]) => [dalil(T, w), k]); if (!D.length) return null; const all = D.reduce((a, x) => a + x[1], 0), E = { r: Array(9).fill(0), s: Array(4).fill(0) };
-  for (const [d, k] of D) for (const q of ['r', 's']) d[q].forEach((v, i) => { E[q][i] += v * v * k / all; }); const mr = Math.max(...E.r), ms = Math.max(...E.s), L = [], U = new Set();
-  for (const [r, s] of qol) { const k = r * 4 + s; if (U.has(k)) continue; U.add(k); const ok = !yur || yur.some(z => z[0] === r && z[1] === s); L.push({ r, s, n: E.r[r] * 1.1 + E.s[s] * .9 - .35 * Math.max(0, mr - E.r[r]) - .25 * Math.max(0, ms - E.s[s]) + (ok ? .1 : 0), er: E.r[r], es: E.s[s], ok }); }
+  const D = [[toks(m.v), 1], [toks(m.h), .8], [toks(m.a), 1.15]].filter(x => x[0].length).map(([T, k]) => [dalil(T, w), k]); if (!D.length && !m.o?.length) return null; const all = D.reduce((a, x) => a + x[1], 0), E = { r: Array(9).fill(0), s: Array(4).fill(0) };
+  for (const [d, k] of D) for (const q of ['r', 's']) d[q].forEach((v, i) => { E[q][i] += v * v * k / all; }); const oz0 = new Map((m.o || []).map(([k, d]) => [k, Math.max(0, Math.min(1, (1 - d) / .45))])), oz = (r, s) => Math.max(oz0.get('r' + r + 's' + s) || 0, (oz0.get('r' + r) || 0) * .6, (oz0.get('s' + s) || 0) * .45);
+  const mr = Math.max(...E.r), ms = Math.max(...E.s), L = [], U = new Set();
+  for (const [r, s] of qol) { const k = r * 4 + s; if (U.has(k)) continue; U.add(k); const ok = !yur || yur.some(z => z[0] === r && z[1] === s); L.push({ r, s, n: E.r[r] * 1.1 + E.s[s] * .9 - .35 * Math.max(0, mr - E.r[r]) - .25 * Math.max(0, ms - E.s[s]) + (ok ? .3 : 0) + oz(r, s) * .9, er: Math.max(E.r[r], oz(r, s)), es: Math.max(E.s[s], oz(r, s)), ok, oz: oz(r, s) }); }
   if (!L.length) return null; L.sort((a, b) => b.n - a.n); const [a, b] = L; 
   /* begona gap belgisi: ishonch bilan eshitilgan, lekin kartaga oʻxshamaydigan soʻzlar */
   const f = V0(w), uz = (Array.isArray(m.v) ? m.v : []).some(x => x.word === '[unk]' && x.end - x.start > .8) ? 1 : 0, beg = uz + toks(m.v).concat(toks(m.a)).filter(([t, c]) => c > .72 && t.length > 2 && Math.max(...f.map(z => part(t, z))) < .6).length; return { ...a, gap: a.n - (b?.n ?? 0), b, mr, ms, L, beg, sec: m.sec || 1 };

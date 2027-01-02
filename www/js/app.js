@@ -150,7 +150,7 @@ inset(); addEventListener('resize', inset); setTimeout(inset, 600);
 let yukSoraldi = false;
 function bootYukla() {
   try {
-    if (yukSoraldi || !S.me.ok || !self.UZAI || !UZAI.canYukla() || UZAI.bariBor()) return;
+    if (self.DEMO || yukSoraldi || !S.me.ok || !self.UZAI || !UZAI.canYukla() || UZAI.bariBor()) return;
     yukSoraldi = true;
     const L = ({ uz: 0, ru: 1 }[S.set.lang] ?? 2), W = (a, b, c) => [a, b, c][L];
     setTimeout(() => {

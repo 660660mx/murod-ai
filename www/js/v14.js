@@ -22,7 +22,7 @@ function ask() {
   if (TABLE.D.on) { TABLE.D.quiet({ a: 'tip' }); setTimeout(() => { if (!tip && asked === k && panel) { asked = -1; ask(); } }, 1500); } else { const g = TABLE.D.g; setTimeout(() => { if (asked !== k || !g || g.turn !== 0) return; const m = BOT108.search(g, 0, Math.random, 900, () => performance.now(), 14000, peek()); msg({ t: 'tip', a: m.a, c: m.c, s: m.s, v: m.v }); }, 60); }
 }
 function draw() {
-  const v = V(); if (!v?.v) return; self.VOICE?.gate(); const g = v.v, h = v.h; $('#mTip')?.classList.toggle('ac', panel && !!h); $('#mVc')?.classList.toggle('ac', !!self.VOICE?.on);
+  const v = V(); if (!v?.v) return; self.VOICE?.gate(); const g = v.v, h = v.h; $('#mTip')?.classList.toggle('ac', panel && !!h); 
   v.seats.forEach((x, i) => { const e = $('#p' + i + ' .pkc'); if (!e) return; const p = S.get('opx', 0) ? null : h?.p?.[i]; e.innerHTML = (x.pk ? '<b class="pe">👁</b>' : x.hx ? '<b class="pe">💡</b>' : '') + (p ? p.slice().sort((a, b) => suitOf(a) - suitOf(b) || rankOf(a) - rankOf(b)).slice(0, 14).map(mini).join('') : ''); });
   if (g.turn !== v.me) { tip = null; asked = -1; } if (panel && h) ask(); mark();
   let e = $('#hp'); if (!panel || !h) return e?.remove(); if (!e) { e = document.createElement('div'); e.id = 'hp'; $('#game').append(e); e.onclick = z => { const b = z.target.closest('button'); if (!b) return; if ('x' in b.dataset) { panel = false; draw(); } if ('do' in b.dataset) doTip(); if ('one' in b.dataset) { TABLE.act('say'); b.remove(); } if ('ox' in b.dataset) { S.put('opx', S.get('opx', 0) ? 0 : 1); draw(); } if ('b' in b.dataset) buyHelp(); if ('hx' in b.dataset) H20.buyX(); }; }
@@ -59,7 +59,7 @@ const up = () => { clearTimeout(pt); if (hold) end(); }; addEventListener('point
 
 function msg(d) { if (d.t === 'spk') return wave(d.i, d.to, !!d.on); if (d.t === 'tip') { tip = d; draw(); } }
 function frame() {
-  $('#mTip').onclick = toggle; $('#mInv').onclick = () => PLAY.invite(); $('#mVc').onclick = () => self.VOICE?.toggle(); const a = $('#mAll'); if (a) a.onclick = () => { if (Date.now() - wasHeld > 500) APP.toast(t('talkAll') + '. ' + t('talkHint')); };
+  $('#mTip').onclick = toggle; $('#mInv').onclick = () => PLAY.invite(); self.HRK?.paint(); const a = $('#mAll'); if (a) a.onclick = () => { if (Date.now() - wasHeld > 500) APP.toast(t('talkAll') + '. ' + t('talkHint')); };
   if (TABLE.D.on && !S.get('eyeok', 0)) { S.put('eyeok', 1); setTimeout(() => TABLE.open && $('#dlg').hidden && eyeInfo(), 900); }
 }
 /* Suhbat oynasida qizil chet: administrator hozir ichkarida */
