@@ -41,7 +41,7 @@ function bajar(g) {
 }
 /* ================= 3. Tugma va yoʻriqnoma ================= */
 const IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="5" width="8" height="14" rx="2"/><path d="M5 9 2.500 12 5 15M19 9l2.500 3-2.500 3"/></svg>';
-async function ruxsat() { try { if (self.DeviceMotionEvent?.requestPermission) return await DeviceMotionEvent.requestPermission() === 'granted'; } catch { return false; } return 'DeviceMotionEvent' in self; }
+async function ruxsat() { /* yangi Chromium ham shu funksiyani beradi, lekin Android ilovada ruxsat soʻralmaydi: rad javobi faqat iPhone uchun toʻsiq */ try { if (self.DeviceMotionEvent?.requestPermission) { const r = await DeviceMotionEvent.requestPermission(); if (ios < 0) return r === 'granted'; } } catch { if (ios < 0) return false; } return 'DeviceMotionEvent' in self; }
 async function tg() { if (cfg.on) { cfg.on = 0; keep(); paint(); ulan(false); return APP.toast(W('Harakat bilan oʻynash oʻchdi', 'Управление движением выключено', 'Motion play is off')); } if (!await ruxsat()) return APP.toast(W('Bu telefonda harakat sezgichi ochilmadi', 'Датчик движения недоступен', 'The motion sensor is not available')); cfg.on = 1; keep(); paint(); S.buzz(20); ulan(kerak()); if (!cfg.seen) { cfg.seen = 1; keep(); return yoriq(); } APP.toast(W('📱 Harakat bilan oʻynash yoqildi', '📱 Управление движением включено', '📱 Motion play is on')); }
 function yoriq() {
   const Q = [['tort', W('Oʻzingizga torting', 'Потяните к себе', 'Pull toward you'), W('karta olasiz; pas mumkin boʻlsa – pas', 'взять карту; если можно – пас', 'draw a card, or pass when allowed')], ['ong', W('Oʻngga yoki chapga suring', 'Сдвиньте вправо или влево', 'Move right or left'), W('tanlov bitta kartaga suriladi', 'выбор сдвигается на одну карту', 'the selection moves by one card')], ['it', W('Oldinga itaring', 'Толкните вперёд', 'Push forward'), W('tanlangan karta yuriladi', 'выбранная карта ходит', 'the selected card is played')]];
@@ -55,8 +55,11 @@ const MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 const ov = document.createElement('button'); ov.id = 'ovz'; ov.type = 'button'; ov.dataset.novoice = ''; ov.innerHTML = MIC; ov.hidden = true; $('#app').append(ov); ov.addEventListener('click', e => { e.stopPropagation(); VOICE.toggle(); paint(); setTimeout(paint, 500); });
 function paint() {
   const on = !!self.VOICE?.on, n = $('#nav'), b = TABLE.open ? $('#game .own') : n && n.offsetHeight > 20 && !n.hidden ? n : null; ov.hidden = !b; ov.classList.toggle('ac', on); ov.setAttribute('aria-pressed', on); ov.setAttribute('aria-label', W('Ovozli boshqaruv', 'Голосовое управление', 'Voice control') + (on ? ' ✓' : '')); ov.classList.toggle('st', !!TABLE.open); if (b) { const h = b.offsetHeight + 'px'; if (ov.style.height !== h) ov.style.height = h; }
-  const m = $('#mHr'); if (m && !m.onclick) { m.innerHTML = IC; let w = 0, t = 0; m.onclick = () => { if (Date.now() - w > 600) tg(); }; m.onpointerdown = () => { t = setTimeout(() => { w = Date.now(); yoriq(); }, 480); }; m.onpointerup = m.onpointercancel = m.onpointerleave = () => clearTimeout(t); } m?.classList.toggle('ac', !!cfg.on);
+const m = $('#mHr'); if (m) { if (!m.firstElementChild || !m.dataset.h) { m.dataset.h = 1; m.innerHTML = IC; } m.classList.toggle('ac', !!cfg.on); m.setAttribute('aria-pressed', !!cfg.on); }
 }
+/* stol qayta chizilsa ham tugma har doim ishlaydi: bosish hujjat darajasida ushlanadi */
+let hw = 0, ht = 0; document.addEventListener('pointerdown', e => { if (e.target.closest?.('#mHr')) { clearTimeout(ht); ht = setTimeout(() => { hw = Date.now(); yoriq(); }, 480); } }, true); for (const k of ['pointerup', 'pointercancel']) document.addEventListener(k, () => clearTimeout(ht), true);
+document.addEventListener('click', e => { if (!e.target.closest?.('#mHr')) return; e.stopPropagation(); if (Date.now() - hw > 600) tg(); }, true);
 setInterval(paint, 400); paint();
 self.HRK = { aniq, bajar, yoriq, tg, paint, get on() { return !!cfg.on; }, get n() { return son; }, set sinov(f) { sinov = f; } };
 })();
