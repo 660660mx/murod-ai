@@ -1,0 +1,11 @@
+/* Tayyor APK larni botga qoʻyish: node scripts/apkqoy.js 108-GO-172.apk 108-GO-admin-172.apk
+   Imzo, ilova nomi va versiya tekshiriladi; mos kelmasa hech narsa oʻzgarmaydi. Oʻyin APK: a*.bin (hammaga), admin APK: d*.bin (faqat egasiga) */
+const fs = require('fs'), path = require('path'), { createHash } = require('crypto'), { execFileSync } = require('child_process');
+const SHA1 = 'ec1aae0b082035e79ebe975f9475a43e82afb508', O = path.join(__dirname, '../server/fayl'), K = 20e6, h = b => createHash('sha256').update(b).digest('hex').slice(0, 16);
+const SDK = process.env.ANDROID_HOME || '/opt/sdk', BT = path.join(SDK, 'build-tools', fs.readdirSync(path.join(SDK, 'build-tools')).sort().at(-1)), run = (n, ...a) => execFileSync(path.join(BT, n), a, { encoding: 'utf8', maxBuffer: 5e7 });
+const M = JSON.parse(fs.readFileSync(path.join(O, 'm.json'))), yangi = []; for (const f of process.argv.slice(2)) {
+  const c = run('apksigner', 'verify', '--print-certs', f), s = (/SHA-1 digest: ([0-9a-f]{40})/.exec(c) || [])[1], b = /package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'/.exec(run('aapt', 'dump', 'badging', f)); if (s !== SHA1) throw Error(`${f}: imzo boshqa (${s}). Eski ilova ustiga oʻrnatilmaydi, qoʻyilmadi`);
+  const k = { 'uz.go108.app': 'apk', 'uz.go108.admin': 'adm' }[b?.[1]]; if (!k) throw Error(f + ': begona ilova ' + b?.[1]); const d = fs.readFileSync(f); if (d.length > 49e6) throw Error(f + ': 50 MB dan katta, bot yubora olmaydi'); if (M[k]?.c >= +b[2] && M[k].h !== h(d)) throw Error(`${f}: versiya eski (${b[2]}), botda ${M[k].c}`); yangi.push([k, b, d]);
+}
+for (const [k, b, d] of yangi) { const pre = k === 'apk' ? 'a' : 'd', p = []; for (const x of fs.readdirSync(O)) if (new RegExp(`^${pre}\\d+\\.bin$`).test(x)) fs.rmSync(path.join(O, x)); for (let i = 0; i < d.length; i += K) { const n = `${pre}${p.length}.bin`, q = d.subarray(i, i + K); fs.writeFileSync(path.join(O, n), q); p.push([n, q.length]); } M[k] = { n: `108-Card-club-${k === 'adm' ? 'admin-' : ''}${b[3]}.apk`, v: b[3], c: +b[2], s: d.length, h: h(d), ct: 'application/vnd.android.package-archive', p }; console.log('✓', M[k].n, (d.length / 1e6).toFixed(1) + ' MB'); }
+if (yangi.length) fs.writeFileSync(path.join(O, 'm.json'), JSON.stringify(M));

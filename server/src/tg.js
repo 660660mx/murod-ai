@@ -177,6 +177,7 @@ export function tgInstall(Hub, API, ADM) {
       case 'add': await say(this, tid, T('add', l), null, { reply_markup: { inline_keyboard: [[{ text: T('addg', l), url: `https://t.me/${b?.u}?startgroup=g` }], [{ text: T('addc', l), url: `https://t.me/${b?.u}?startchannel&admin=post_messages+edit_messages+invite_users` }]] } }); return {};
       case 'devices': await this.tgDev(tid, l); return {};
       case 'mybot': await this.tgOwn(tid, l); return {};
+      case 'adminka': this.ctx.waitUntil((async () => { if (!await this.tgAdmApk(tid)) await R('adm'); })().catch(() => { })); return {};
       case 'app': case 'ilova': case 'apk': this.ctx.waitUntil(this.tgApk(tid, l).catch(() => { })); return {}; case 'video': this.ctx.waitUntil(this.tgGuide(tid, l).catch(() => { })); return {};
       case 'play': await R('hi', { n: g.name }, appB(this, l)); return {};
       case 'top': { const L = this.q('SELECT u.nick,SUM(d.ball+d.buy) b FROM days d JOIN users u ON u.id=d.uid WHERE d.day>=? AND u.ban<? GROUP BY d.uid HAVING b>0 ORDER BY b DESC LIMIT 10', day(Date.now() - 6 * DAY), Date.now()); await say(this, tid, T('top', l) + '\n\n' + (L.map((x, i) => `${['🥇', '🥈', '🥉'][i] || i + 1 + '.'} ${x.nick} – ${fmt(x.b)} ${T('ball', l)}`).join('\n') || T('none', l)), appB(this, l, 'open', 'leader')); return {}; }
