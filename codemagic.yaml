@@ -17,6 +17,8 @@ workflows:
     instance_type: mac_mini_m2
     max_build_duration: 60
     environment:
+      vars:
+        VERSION_OFFSET: "200"
       groups:
       - go108
       node: 22
@@ -37,6 +39,8 @@ workflows:
     instance_type: mac_mini_m2
     max_build_duration: 60
     environment:
+      vars:
+        VERSION_OFFSET: "200"
       groups:
       - go108
       node: 22
@@ -58,6 +62,8 @@ workflows:
     environment:
       vars:
         VERSION_OFFSET: 100
+      vars:
+        VERSION_OFFSET: "200"
       groups:
       - go108
       node: 22
